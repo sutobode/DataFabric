@@ -210,7 +210,7 @@ def main() -> None:
             "fix the generator and regenerate.\n"
         )
         body = yaml.safe_dump(layout, sort_keys=False, allow_unicode=True, width=120)
-        target.write_text(header + body, encoding="utf-8")
+        target.write_text(header + body, encoding="utf-8", newline="\n")
         print(f"{target}: {len(layout['fields'])} fields")
 
 

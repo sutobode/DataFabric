@@ -1,0 +1,5 @@
+[{"page": 1, "pages": 1, "per_page": 20000, "total": 3, "sourceid": "2", "lastupdated": "2000-01-01"}, [
+{"indicator": {"id": "SH.DYN.NMRT", "value": "Synthetic indicator"}, "country": {"id": "AA", "value": "Synthetic A"}, "countryiso3code": "AAA", "date": "2024", "value": 8.80, "unit": "", "obs_status": "", "decimal": 0},
+{"indicator": {"id": "SH.DYN.NMRT", "value": "Synthetic indicator"}, "country": {"id": "AA", "value": "Synthetic A"}, "countryiso3code": "AAA", "date": "2025", "value": null, "unit": "", "obs_status": "", "decimal": 0},
+{"indicator": {"id": "SH.DYN.NMRT", "value": "Synthetic indicator"}, "country": {"id": "BB", "value": "Synthetic B"}, "countryiso3code": "BBB", "date": "2024", "value": 12, "unit": "", "obs_status": "", "decimal": 0}
+]]

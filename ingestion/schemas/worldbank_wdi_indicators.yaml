@@ -1,0 +1,33 @@
+# World Bank WDI indicators loaded into bronze.worldbank__wdi_observations.
+# Codes and names verified on api.worldbank.org/v2/indicator/<code> (03/12/2026).
+# Edit this list to add/remove indicators; the next DAG run picks it up (new version partition).
+# Not loaded: SH.STA.BRTW.ZS (Low-birthweight babies) - same series as UNICEF NT_BW_LBW, stops 2020.
+indicators:
+  # economy / poverty
+  - {code: NY.GDP.PCAP.CD, name: "GDP per capita (current US$)"}
+  - {code: NY.GNP.PCAP.CD, name: "GNI per capita, Atlas method (current US$)"}
+  - {code: SI.POV.DDAY, name: "Poverty headcount ratio at $3.00 a day (2021 PPP) (% of population)"}
+  # health system / financing
+  - {code: SH.XPD.CHEX.GD.ZS, name: "Current health expenditure (% of GDP)"}
+  - {code: SH.XPD.CHEX.PC.CD, name: "Current health expenditure per capita (current US$)"}
+  - {code: SH.XPD.OOPC.CH.ZS, name: "Out-of-pocket expenditure (% of current health expenditure)"}
+  # maternal care
+  - {code: SH.STA.ANVC.ZS, name: "Pregnant women receiving prenatal care (%)"}
+  - {code: SH.STA.BRTC.ZS, name: "Births attended by skilled health staff (% of total)"}
+  - {code: SH.PRG.ANEM, name: "Prevalence of anemia among pregnant women (%)"}
+  - {code: SH.ANM.ALLW.ZS, name: "Prevalence of anemia among women of reproductive age (% of women ages 15-49)"}
+  # mortality
+  - {code: SH.STA.MMRT, name: "Maternal mortality ratio (modeled estimate, per 100,000 live births)"}
+  - {code: SH.DYN.NMRT, name: "Mortality rate, neonatal (per 1,000 live births)"}
+  - {code: SP.DYN.IMRT.IN, name: "Mortality rate, infant (per 1,000 live births)"}
+  - {code: SH.DYN.MORT, name: "Mortality rate, under-5 (per 1,000 live births)"}
+  # fertility / population
+  - {code: SP.ADO.TFRT, name: "Adolescent fertility rate (births per 1,000 women ages 15-19)"}
+  - {code: SP.DYN.TFRT.IN, name: "Fertility rate, total (births per woman)"}
+  - {code: SP.DYN.CBRT.IN, name: "Birth rate, crude (per 1,000 people)"}
+  - {code: SP.POP.TOTL, name: "Population, total"}
+  - {code: SP.URB.TOTL.IN.ZS, name: "Urban population (% of total population)"}
+  # education / living conditions
+  - {code: SE.SEC.ENRR.FE, name: "School enrollment, secondary, female (% gross)"}
+  - {code: SH.H2O.BASW.ZS, name: "People using at least basic drinking water services (% of population)"}
+  - {code: SH.STA.BASS.ZS, name: "People using at least basic sanitation services (% of population)"}

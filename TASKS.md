@@ -154,13 +154,15 @@
   - `2024PE2023CO.zip` (432 MB, deflate) → 4 bảng: `bronze.nchs__linked_den_2024` (3.638.436), `__linked_den_2023` (3.605.081), `__linked_num_2024` (19.836), `__linked_num_2023` (19.947); layout YAML từ `24PE23CO_linkedUG.pdf`.
   - DoD: số dòng khớp guide.
 
-- [ ] **M4.4 WHO GHO** · S · Dep: M3.3
+- [x] **M4.4 WHO GHO** · S · Dep: M3.3
   - Endpoint cấu hình được (mặc định `ghoapi.azureedge.net`); `LBW_PREVALENCE` (4.368), `PRETERMBIRTH_RATE` (1.408), `PRETERMBIRTH_NUMBER` (1.408) + indicator catalog + dimension COUNTRY. JSON thô lưu raw.
   - DoD: số dòng khớp response; có dữ liệu Việt Nam.
+  - ✅ 03/12: `ingestion/sources/who_gho.py` + `ingestion/jsonapi.py` (JSON giữ nguyên chữ số, `parse_float=str`; nhiều file → một lần ghi partition). 3 bảng `who_gho__observations` (4.368 + 1.408 + 1.408), `__countries` (234), `__indicators` (3.095); VN 2020: LBW 6,3 %, PTB 8,59 %. DAG `who_gho_bronze` `@monthly`; DQ đạt toàn bộ; chạy lại không nhân bản. Tài liệu `docs/sources/who_gho.md`.
 
-- [ ] **M4.5 World Bank WDI** · S · Dep: M3.3
+- [x] **M4.5 World Bank WDI** · S · Dep: M3.3
   - Danh sách indicator YAML; `per_page=20000`; retry/backoff cho 5xx; fail nguyên batch nếu thiếu trang; metadata country/indicator.
   - DoD: số dòng khớp `total`.
+  - ✅ 03/12: 22 chỉ số trong `ingestion/schemas/worldbank_wdi_indicators.yaml` (mã kiểm trên API; bỏ `SH.STA.BRTW.ZS` trùng UNICEF). 3 bảng `worldbank__wdi_observations` (386.232 = 22 × 17.556), `__countries` (296), `__indicators` (22). Mỗi lời gọi phải gọn 1 trang, sai thì fail cả batch. DQ 94/94 đạt. Tài liệu `docs/sources/worldbank.md`.
 
 - [ ] **M4.6 PhysioNet TPEHG** · S · Dep: M3.3
   - Tải zip từ `physionet.org` (245,5 MB), kiểm tra với `SHA256SUMS.txt`, lưu `.hea`/`.dat` vào raw; `bronze.physionet__tpehg_records` (trường header + đường dẫn file).
