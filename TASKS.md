@@ -169,9 +169,15 @@
   - DoD: 300 bản ghi; 38 non / 262 đủ tháng.
   - ✅ 03/12: 606 file khớp `SHA256SUMS.txt`; `.hea`/`.dat` ở `raw-files/physionet/tpehgdb_files/1.0.1/`. `physionet__tpehg_records` 300 (38 non `Gestation < 37` / 262), `physionet__tpehg_signals` 3.600. DQ 11/11 đạt. Tài liệu `docs/sources/physionet_tpehg.md`.
 
-- [ ] **M4.7 Lịch nạp** · S · Dep: M4.2–M4.6
-  - NCHS: thủ công/kiểm tra năm mới mỗi quý; API: hàng tuần; PhysioNet: một lần.
+- [x] **M4.7 Lịch nạp** · S · Dep: M4.2–M4.6
+  - NCHS: thủ công/kiểm tra năm mới mỗi quý; API: hàng tháng; PhysioNet: một lần.
   - DoD: tất cả DAG chạy xanh trên môi trường sạch.
+  - ✅ 03/12:
+    - `unicef_bronze`, `who_gho_bronze`, `worldbank_bronze`: `@monthly`. Đổi từ "hàng tuần" vì mỗi lần chạy ghi một partition `_source_version` mới (bản chụp đầy đủ), mà nguồn chỉ cập nhật vài lần/năm; chạy hàng tuần nhân 4 dung lượng mà không có dữ liệu mới.
+    - `physionet_tpehg_bronze`: `@once`.
+    - `nchs_natality_bronze`: không lịch, trigger theo `data_year`.
+    - `nchs_natality_release_check` (`@quarterly`): chỉ HEAD, không tải. Fail + cảnh báo khi một năm đã nạp bị CDC phát hành lại, hoặc khi năm kế tiếp xuất hiện. Chạy thử 03/12: không có gì cần làm, 2026 chưa phát hành.
+    - Phần "môi trường sạch" kiểm trong e2e M7.
 
 ---
 

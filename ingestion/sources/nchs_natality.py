@@ -202,7 +202,12 @@ def extract(year: int, kind_code: str) -> dict:
         prefix = framework.raw_prefix(SOURCE, kind.dataset, version)
         manifest_key = f"{prefix}/{framework.MANIFEST}"
         if s3util.exists(s3, bucket, manifest_key):  # same release, re-published timestamp
-            return s3util.get_json(s3, bucket, manifest_key)
+            stored = s3util.get_json(s3, bucket, manifest_key)
+            if stored["sha256"] != got.sha256:
+                raise ValueError(f"{zip_name}: same member {member} but different SHA-256")
+            stored["extra"].update(fingerprint)  # remember the new HTTP fingerprint
+            s3util.put_json(s3, bucket, manifest_key, stored)
+            return stored
         key = f"{prefix}/{zip_name}"
         s3util.upload_file(s3, got.path, bucket, key)
         manifest = framework.RawManifest(
@@ -476,3 +481,55 @@ def validate(load_result: dict) -> list[dict]:
     s3 = s3util.client(settings)
     s3util.delete_object(s3, load_result["staging_bucket"], load_result["staging_key"])
     return [{"check": r.check_name, "severity": r.severity, "success": r.success} for r in results]
+
+
+# ---- release check (quarterly DAG) ----------------------------------------------------------
+
+FTP = "https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Datasets/DVS/natality"
+
+
+def candidate_urls(year: int, kind_code: str) -> list[str]:
+    """Possible names of a not-yet-known release (CDC changes the casing from year to year)."""
+    names = {f"{p}{year}{k}.zip" for p in ("Nat", "nat") for k in (kind_code, kind_code.upper())}
+    return [f"{FTP}/{n}" for n in sorted(names)]
+
+
+def _url_exists(url: str, user_agent: str) -> bool:
+    resp = requests.head(url, headers={"User-Agent": user_agent}, timeout=60, allow_redirects=True)
+    return resp.status_code == 200
+
+
+def release_check() -> dict:
+    """Detect CDC releases that need a (re)load; never downloads or writes anything.
+
+    - ``reissued``: a loaded year whose zip on the FTP no longer matches any stored manifest
+      (size / Last-Modified changed) -> re-run ``nchs_natality_bronze`` for that year.
+    - ``new_year``: the year after the last layout exists on the FTP -> a new layout YAML is
+      needed first (``ingestion/tools/nchs_layout.py`` + User Guide), then a load.
+    Raises (so the run fails and the alert callback fires) when there is something to do.
+    """
+    settings = Settings.from_env()
+    s3 = s3util.client(settings)
+    bucket = settings.buckets.raw
+    reissued: list[str] = []
+    for kind in KINDS.values():
+        loaded: set[int] = set()
+        for key in s3util.list_keys(s3, bucket, f"{SOURCE}/{kind.dataset}/"):
+            if key.endswith(framework.MANIFEST):
+                loaded.add(int(s3util.get_json(s3, bucket, key)["extra"]["data_year"]))
+        for year in sorted(loaded):
+            url = load_layout(year).files[kind.code]["url"]
+            fingerprint = remote_fingerprint(url, settings.http_user_agent)
+            if _stored_manifest(settings, kind, year, fingerprint) is None:
+                reissued.append(f"{year}/{kind.code}: {url} {fingerprint}")
+    next_year = max(YEARS) + 1
+    new_year = [
+        url
+        for kind_code in KINDS
+        for url in candidate_urls(next_year, kind_code)
+        if _url_exists(url, settings.http_user_agent)
+    ]
+    result = {"reissued": reissued, "new_year": new_year, "checked_next_year": next_year}
+    if reissued or new_year:
+        raise RuntimeError(f"NCHS release needs action: {result}")
+    return result

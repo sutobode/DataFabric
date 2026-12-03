@@ -21,7 +21,7 @@
 | Raw | `s3://raw-files/nchs/<natality_us\|natality_territories>/<version>/<zip gốc>` + `_manifest.json` (URL, SHA-256 của zip, kích thước, `Last-Modified`, tên file txt, năm) |
 | Staging | `s3://staging/nchs/<dataset>/<version>.txt` — file giải nén tạm, **xoá sau khi DQ đạt** |
 | Idempotent | DAG HEAD URL; nếu kích thước + `Last-Modified` trùng manifest đã lưu thì **không tải lại**; nạp lại một năm ghi đè đúng partition `data_year` đó |
-| Lịch | DAG `nchs_natality_bronze`, `schedule=None` (NCHS phát hành 1 lần/năm), tham số `data_year`; mỗi lần chạy nạp **lãnh thổ trước, US sau** |
+| Lịch | DAG `nchs_natality_bronze`, `schedule=None` (NCHS phát hành 1 lần/năm), tham số `data_year`; mỗi lần chạy nạp **lãnh thổ trước, US sau**. DAG `nchs_natality_release_check` (`@quarterly`, chỉ HEAD) báo lỗi khi CDC phát hành lại một năm đã nạp (đổi size/Last-Modified) hoặc khi có năm mới. Phát hành lại chỉ đổi timestamp, cùng nội dung: `extract` đối chiếu SHA-256 rồi cập nhật fingerprint trong manifest, không tạo version mới |
 | Tài liệu gốc | *User Guide to the <năm> Natality Public Use File* — https://www.cdc.gov/nchs/nvss/vital-statistics-online.htm (mục Birth Data) |
 
 Nạp thêm / nạp lại một năm:

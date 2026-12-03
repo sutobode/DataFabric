@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from ingestion.sources import nchs_natality as nchs
+from ingestion.tools import nchs_layout
 from ingestion.tools.nchs_layout import check_no_overlap
 
 YEARS = list(nchs.YEARS)
@@ -126,3 +127,13 @@ def test_inner_text_name(tmp_path: Path) -> None:
     with zipfile.ZipFile(zip_path, "w") as zf:
         zf.writestr("Nat2099PublicPS.c20990101.r20990102.txt", "x" * 10)
     assert nchs.inner_text_name(zip_path) == "Nat2099PublicPS.c20990101.r20990102.txt"
+
+
+def test_candidate_urls_cover_cdc_casings() -> None:
+    urls = nchs.candidate_urls(2026, "us")
+    names = {u.rsplit("/", 1)[1] for u in urls}
+    assert names == {"Nat2026us.zip", "Nat2026US.zip", "nat2026us.zip", "nat2026US.zip"}
+    # every known release name follows one of these casings
+    for year, kinds in nchs_layout.ZIP_NAMES.items():
+        for kind, zip_name in kinds.items():
+            assert any(u.endswith("/" + zip_name) for u in nchs.candidate_urls(year, kind))
