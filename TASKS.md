@@ -164,9 +164,10 @@
   - DoD: số dòng khớp `total`.
   - ✅ 03/12: 22 chỉ số trong `ingestion/schemas/worldbank_wdi_indicators.yaml` (mã kiểm trên API; bỏ `SH.STA.BRTW.ZS` trùng UNICEF). 3 bảng `worldbank__wdi_observations` (386.232 = 22 × 17.556), `__countries` (296), `__indicators` (22). Mỗi lời gọi phải gọn 1 trang, sai thì fail cả batch. DQ 94/94 đạt. Tài liệu `docs/sources/worldbank.md`.
 
-- [ ] **M4.6 PhysioNet TPEHG** · S · Dep: M3.3
+- [x] **M4.6 PhysioNet TPEHG** · S · Dep: M3.3
   - Tải zip từ `physionet.org` (245,5 MB), kiểm tra với `SHA256SUMS.txt`, lưu `.hea`/`.dat` vào raw; `bronze.physionet__tpehg_records` (trường header + đường dẫn file).
   - DoD: 300 bản ghi; 38 non / 262 đủ tháng.
+  - ✅ 03/12: 606 file khớp `SHA256SUMS.txt`; `.hea`/`.dat` ở `raw-files/physionet/tpehgdb_files/1.0.1/`. `physionet__tpehg_records` 300 (38 non `Gestation < 37` / 262), `physionet__tpehg_signals` 3.600. DQ 11/11 đạt. Tài liệu `docs/sources/physionet_tpehg.md`.
 
 - [ ] **M4.7 Lịch nạp** · S · Dep: M4.2–M4.6
   - NCHS: thủ công/kiểm tra năm mới mỗi quý; API: hàng tuần; PhysioNet: một lần.
