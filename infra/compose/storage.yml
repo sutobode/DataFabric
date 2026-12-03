@@ -27,9 +27,12 @@ services:
   seaweedfs:
     <<: *common
     image: chrislusf/seaweedfs:${SEAWEEDFS_VERSION:?}
-    mem_limit: 512m
+    # 512m was OOM-killed while Spark wrote the NCHS US year (4 parallel Parquet uploads).
+    # GOMEMLIMIT makes the Go GC work harder before the container limit is reached.
+    mem_limit: 1g
     entrypoint: ["/bin/sh", "/opt/entrypoint.sh"]
     environment:
+      GOMEMLIMIT: 768MiB
       S3_ADMIN_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?}
       S3_ADMIN_SECRET_KEY: ${S3_ADMIN_SECRET_KEY:?}
       S3_POLARIS_ACCESS_KEY: ${S3_POLARIS_ACCESS_KEY:?}

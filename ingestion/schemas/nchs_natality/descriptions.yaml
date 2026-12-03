@@ -1,0 +1,142 @@
+# Curated descriptions for NCHS Natality fields whose User Guide line could not be parsed
+# automatically (pdftotext -layout garbles multi-column tables). Each text was copied by hand
+# from the "Description" column of the NCHS Natality Public Use File User Guide (2016-2025).
+# Keys are case-insensitive field names. ingestion/tools/nchs_layout.py uses these texts in
+# preference to the automatically extracted ones (also to correct mis-aligned extractions).
+DOB_YY: Birth Year
+DOB_MM: Birth Month
+DOB_TT: Time of Birth
+DOB_WK: Birth Day of Week
+BFACIL: Birth Place
+MRACE6: Mother's Race Recode 6
+MHISP_R: Mother's Hispanic Origin Recode
+F_MHISP: Reporting Flag for Mother's Origin
+MRACEHISP: Mother's Race/Hispanic Origin
+MAR_P: Paternity Acknowledged
+DMAR: Marital Status
+FHISPX: Father's Hispanic Origin
+FHISP_R: Father's Hispanic Origin Recode
+F_FHISP: Reporting Flag for Father's Origin
+FRACEHISP: Father's Race/Hispanic Origin
+FEDUC: Father's Education
+ILOP_R: Interval Since Last Other Pregnancy Recode
+ILOP_R11: Interval Since Last Other Pregnancy Recode 11
+ILP_R: Interval Since Last Pregnancy Recode
+ILP_R11: Interval Since Last Pregnancy Recode 11
+CIG_1: Cigarettes 1st Trimester
+CIG_2: Cigarettes 2nd Trimester
+CIG_3: Cigarettes 3rd Trimester
+RF_PDIAB: Pre-pregnancy Diabetes
+RF_GDIAB: Gestational Diabetes
+RF_PHYPE: Pre-pregnancy Hypertension
+RF_GHYPE: Gestational Hypertension
+RF_EHYPE: Hypertension Eclampsia
+RF_PPTERM: Previous Preterm Birth
+F_RF_PDIAB: Reporting Flag for Pre-pregnancy Diabetes
+F_RF_GDIAB: Reporting Flag for Gestational Diabetes
+F_RF_PHYPER: Reporting Flag for Pre-pregnancy Hypertension
+F_RF_GHYPER: Reporting Flag for Gestational Hypertension
+F_RF_ECLAMP: Reporting Flag for Hypertension Eclampsia
+F_RF_PPB: Reporting Flag for Previous Preterm Birth
+RF_INFTR: Infertility Treatment Used
+RF_FEDRG: Fertility Enhancing Drugs
+RF_ARTEC: Asst. Reproductive Technology
+F_RF_INFT: Reporting Flag for Infertility Treatment
+F_RF_INF_DRG: Reporting Flag for Fertility Enhance Drugs
+F_RF_INF_ART: Reporting Flag for Reproductive Technology
+RF_CESAR: Previous Cesarean
+RF_CESARN: Number of Previous Cesareans
+F_RF_CESAR: Reporting Flag for Previous Cesarean
+F_RF_NCESAR: Reporting Flag for Number of Previous Cesareans
+NO_RISKS: No Risk Factors Reported
+IP_GON: Gonorrhea
+IP_SYPH: Syphilis
+IP_CHLAM: Chlamydia
+IP_HEPB: Hepatitis B
+IP_HEPC: Hepatitis C
+IP_HEPATB: Hepatitis B
+IP_HEPATC: Hepatitis C
+F_IP_GONOR: Reporting Flag for Gonorrhea
+F_IP_SYPH: Reporting Flag for Syphilis
+F_IP_CHLAM: Reporting Flag for Chlamydia
+F_IP_HEPATB: Reporting Flag for Hepatitis B
+F_IP_HEPATC: Reporting Flag for Hepatitis C
+NO_INFEC: No Infections Reported
+OB_ECVS: Successful External Cephalic Version
+OB_ECVF: Failed External Cephalic Version
+F_OB_SUCC: Reporting Flag for Successful External Cephalic Version
+F_OB_FAIL: Reporting Flag for Failed External Cephalic Version
+LD_INDL: Induction of Labor
+LD_AUGM: Augmentation of Labor
+LD_STER: Steroids
+LD_ANTB: Antibiotics
+LD_CHOR: Chorioamnionitis
+LD_ANES: Anesthesia
+F_LD_INDL: Reporting Flag for Induction of Labor
+F_LD_AUGM: Reporting Flag for Augmentation of Labor
+F_LD_STER: Reporting Flag for Steroids
+F_LD_ANTB: Reporting Flag for Antibiotics
+F_LD_CHOR: Reporting Flag for Chorioamnionitis
+F_LD_ANES: Reporting Flag for Anesthesia
+NO_LBRDLV: No Characteristics of Labor Reported
+ME_PRES: Fetal Presentation at Delivery
+ME_ROUT: Final Route & Method of Delivery
+ME_TRIAL: Trial of Labor Attempted (if cesarean)
+F_ME_PRES: Reporting Flag for Fetal Presentation
+F_ME_ROUT: Reporting Flag for Final Route and Method of Delivery
+F_ME_TRIAL: Reporting Flag for Trial of Labor Attempted
+RDMETH_REC: Delivery Method Recode (detailed)
+DMETH_REC: Delivery Method Recode
+F_DMETH_REC: Reporting Flag for Method of Delivery Recode
+MM_MTR: Maternal Transfusion
+MM_PLAC: Perineal Laceration
+MM_RUPT: Ruptured Uterus
+MM_UHYST: Unplanned Hysterectomy
+MM_AICU: Admit to Intensive Care
+F_MM_MTR: Reporting Flag for Maternal Transfusion
+F_MM_PLAC: Reporting Flag for Perineal Laceration
+F_MM_RUPT: Reporting Flag for Ruptured Uterus
+F_MM_UHYST: Reporting Flag for Unplanned Hysterectomy
+F_MM_AICU: Reporting Flag for Admission to Intensive Care
+NO_MMORB: No Maternal Morbidity Reported
+PAY: Payment Source for Delivery
+AB_AVEN1: Assisted Ventilation (immediately)
+AB_AVEN6: Assisted Ventilation > 6 hrs
+AB_NICU: Admission to NICU
+AB_SURF: Surfactant
+AB_ANTI: Antibiotics for Newborn
+AB_SEIZ: Seizures
+F_AB_VENT: Reporting Flag for Assisted Ventilation (immediately)
+F_AB_VENT6: Reporting Flag for Assisted Ventilation >6 hrs
+F_AB_NIUC: Reporting Flag for Admission to NICU
+F_AB_NICU: Reporting Flag for Admission to NICU
+F_AB_SURFAC: Reporting Flag for Surfactant
+F_AB_ANTIBIO: Reporting Flag for Antibiotics
+F_AB_SEIZ: Reporting Flag for Seizures
+NO_ABNORM: No Abnormal Conditions Checked
+CA_ANEN: Anencephaly
+CA_MNSB: Meningomyelocele / Spina Bifida
+CA_CCHD: Cyanotic Congenital Heart Disease
+CA_CDH: Congenital Diaphragmatic Hernia
+CA_OMPH: Omphalocele
+CA_GAST: Gastroschisis
+F_CA_ANEN: Reporting Flag for Anencephaly
+F_CA_MENIN: Reporting Flag for Meningomyelocele/Spina Bifida
+F_CA_HEART: Reporting Flag for Cyanotic Congenital Heart Disease
+F_CA_HERNIA: Reporting Flag for Congenital Diaphragmatic Hernia
+F_CA_OMPHA: Reporting Flag for Omphalocele
+F_CA_GASTRO: Reporting Flag for Gastroschisis
+CA_LIMB: Limb Reduction Defect
+CA_CLEFT: Cleft Lip w/ or w/o Cleft Palate
+CA_CLPAL: Cleft Palate alone
+CA_DOWN: Down Syndrome
+CA_DOWNS: Down Syndrome
+CA_DISOR: Suspected Chromosomal Disorder
+CA_HYPO: Hypospadias
+F_CA_LIMB: Reporting Flag for Limb Reduction Defect
+F_CA_CLEFTLP: Reporting Flag for Cleft Lip with or without Cleft Palate
+F_CA_CLEFT: Reporting Flag for Cleft Palate Alone
+F_CA_DOWNS: Reporting Flag for Down Syndrome
+F_CA_CHROM: Reporting Flag for Suspected Chromosomal Disorder
+F_CA_HYPOS: Reporting Flag for Hypospadias
+NO_CONGEN: No Congenital Anomalies Checked

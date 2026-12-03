@@ -67,13 +67,13 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 
 | Nhóm | Service | mem_limit |
 |---|---|---|
-| storage + catalog | seaweedfs · postgres · polaris | 0,5g · 0,5g · 0,75g |
+| storage + catalog | seaweedfs · postgres · polaris | 1g (`GOMEMLIMIT` 768MiB; 512m bị OOM khi ghi NCHS) · 0,5g · 0,75g |
 | compute | spark (Spark Connect, `local[4]`, driver 2g) | 3g |
 | query | trino (`-Xmx1G`) | 1,5g |
 | orchestration | airflow (`standalone`, 1 container) | 2g |
 | streaming | kafka (heap 512m) · kafka-ui · signal-replayer | 0,75g · 0,375g · 0,25g |
 | bi | superset · jupyterlab | 1g · 1g |
-| **Tổng trần** | | **≈ 11,5 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
+| **Tổng trần** | | **≈ 12 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
 
 Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạp NCHS mà thiếu RAM: `docker compose stop superset jupyter kafka-ui`. Muốn tăng tốc thì nâng `mem_limit`/driver memory của Spark trước.
 

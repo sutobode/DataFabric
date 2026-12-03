@@ -58,6 +58,17 @@ def upload_file(s3: BaseClient, path: Path, bucket: str, key: str) -> None:
     s3.upload_file(str(path), bucket, key)
 
 
+def list_keys(s3: BaseClient, bucket: str, prefix: str) -> list[str]:
+    keys: list[str] = []
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        keys += [obj["Key"] for obj in page.get("Contents", [])]
+    return keys
+
+
+def delete_object(s3: BaseClient, bucket: str, key: str) -> None:
+    s3.delete_object(Bucket=bucket, Key=key)
+
+
 def put_json(s3: BaseClient, bucket: str, key: str, payload: dict[str, Any]) -> None:
     body = json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True).encode("utf-8")
     s3.put_object(Bucket=bucket, Key=key, Body=body, ContentType="application/json")

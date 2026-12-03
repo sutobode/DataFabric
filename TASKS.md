@@ -136,17 +136,19 @@
 
 ## M4 — Nạp Bronze các nguồn lõi
 
-- [ ] **M4.1 NCHS Natality — layout YAML** · L · Dep: M3.3
+- [x] **M4.1 NCHS Natality — layout YAML** · L · Dep: M3.3
   - `ingestion/schemas/nchs_natality/<year>.yaml` (tên, vị trí, độ dài, mô tả) cho 2016–2025: sinh khung từ NBER `.dct` 2016–2024 (**không commit file `.dct`** — GPL), đối chiếu User Guide PDF; 2025 viết từ PDF.
   - Kiểm tra tự động: các trường không chồng lấn, không vượt cột 1345; vị trí then chốt (`MAGER` 75–76, `OEGest_Comb` 499–500, `OEGest_R3` 503, `DBWT` 504–507).
   - DoD: 10 file YAML được review.
+  - ✅ 03/12: generator `ingestion/tools/nchs_layout.py` (vị trí = hợp các `.dct` NBER; trường có mặt theo User Guide từng năm; sửa lỗi tài liệu `MRACE6` dài 1, `F_MM_ PLAC`; 7 cờ mới 2025 từ User Guide). Mô tả: tự trích từ User Guide + `descriptions.yaml` đối chiếu tay (126 trường, ưu tiên khi trích tự động lệch cột). 236–242 trường/năm, không trường nào thiếu mô tả. Unit test `tests/unit/test_nchs_natality.py` (chồng lấn, vị trí then chốt, thay đổi theo năm). Kiểm trên dữ liệu thật bằng DQ `uncovered_positions_blank` ở M4.2.
 
 - [ ] **M4.2 NCHS Natality — pipeline** · L · Dep: M4.1, M2.2
   - Tải `Nat{YYYY}us.zip` + `Nat{YYYY}ps.zip` (tên file khai báo từng năm vì hoa/thường không thống nhất) → `raw-files/nchs_natality/<year>/` + SHA-256.
   - `7z` giải nén (Deflate64) → `staging/` → `spark-submit` đọc text, kiểm `length == 1345`, cắt cột theo YAML, giữ chuỗi → `bronze.nchs__natality_us` / `__natality_territories` (partition `data_year`, overwrite partition) → xoá staging.
   - `version` = tên file `.txt` trong zip (NCHS có phát hành lại).
-  - Chạy năm 2025 trước, sau đó backfill 2016–2024 từng năm.
-  - DoD: số dòng khớp guide từng năm (2016: 3.956.112 … 2025: 3.619.990; territories 35.185 … 22.372); không OOM.
+  - Chạy năm 2025 trước, sau đó backfill **2020–2024** từng năm (phạm vi chốt 03/12/2026; layout 2016–2019 vẫn giữ để nạp thêm khi cần).
+  - DoD: số dòng khớp guide từng năm 2020–2025 (2020: 3.619.826 … 2025: 3.619.990; territories 23.484 … 22.372); không OOM.
+  - ✅ 03/12: 2025 xong (US 3.619.990, lãnh thổ 22.372; toàn bộ DQ đạt; PTB 10,41 % khớp CDC). Thiết kế thực tế: raw `raw-files/nchs/<dataset>/<version>/`, giải nén `7z e -so` stream thẳng lên `staging/` (không cần đĩa tạm), Spark Connect (không `spark-submit`). DQ phát hiện 2 vị trí không có trong User Guide 2025 (451, 513) → thêm `UNDOC_451`, `UNDOC_513`. SeaweedFS 512m bị OOM khi ghi → nâng 1g + `GOMEMLIMIT`. Chạy lại 2025: không tải lại zip, không nhân bản dòng. Backfill 2020–2024 đang chạy.
 
 - [ ] **M4.3 NCHS Linked Birth/Infant Death** · M · Dep: M4.2
   - `2024PE2023CO.zip` (432 MB, deflate) → 4 bảng: `bronze.nchs__linked_den_2024` (3.638.436), `__linked_den_2023` (3.605.081), `__linked_num_2024` (19.836), `__linked_num_2023` (19.947); layout YAML từ `24PE23CO_linkedUG.pdf`.

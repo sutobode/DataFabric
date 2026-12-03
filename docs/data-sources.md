@@ -37,7 +37,7 @@ Ghi chú:
 
 - Dòng thực tế dài **1345 ký tự + CRLF**, ASCII (User Guide ghi 1330; cột 571–1330 là FILLER, phần dư là khoảng trắng).
 - Vị trí chính (ổn định 2016–2025): `MAGER` 75–76, `OEGest_Comb` 499–500, `OEGest_R3` 503, `DBWT` 504–507.
-- Layout YAML (`ingestion/schemas/nchs_natality_<year>.yaml`) viết từ User Guide PDF; có thể đối chiếu file `.dct` của NBER nhưng **không commit `.dct`** (GPL). CSV của NBER mất số 0 đầu → không dùng cho Bronze.
+- Layout YAML (`ingestion/schemas/nchs_natality/<year>.yaml`) sinh bởi `ingestion/tools/nchs_layout.py` từ User Guide từng năm + từ điển `.dct` của NBER (chỉ dùng cục bộ, **không commit `.dct`** — GPL); chi tiết: `docs/sources/nchs_natality.md`. CSV của NBER mất số 0 đầu → không dùng cho Bronze.
 - Kiểm tra hợp lý: PTB (OE) 2025 = 10,41%.
 
 ## 3. NCHS Linked 2024PE2023CO

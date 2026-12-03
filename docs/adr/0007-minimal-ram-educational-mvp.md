@@ -16,7 +16,8 @@ Người dùng xác định MVP mang tính **giáo dục**, cần **ít RAM nh�
 | Kafka | 1,5 GB | 768 MB (heap 512 MB) |
 | kafka-ui | 512 MB | 384 MB |
 | Superset / Jupyter | 1 / 1,5 GB | 1 / 1 GB |
-| **Tổng trần** | ≈ 23 GB | **≈ 11,5 GB** |
+| SeaweedFS | 1 GB | 1 GB (thử 512 MB: OOM khi Spark ghi NCHS US 03/12/2026; `GOMEMLIMIT=768MiB`) |
+| **Tổng trần** | ≈ 23 GB | **≈ 12 GB** |
 
 - Job batch (kể cả NCHS) và Structured Streaming đều chạy qua Spark Connect trên container `spark`; không còn `spark-submit` vào cụm. Streaming dùng `trigger(availableNow=True)` do Airflow gọi định kỳ (không giữ query chạy liên tục).
 - NCHS xử lý **từng năm một**, `spark.sql.shuffle.partitions` nhỏ (8).

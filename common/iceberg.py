@@ -49,11 +49,17 @@ def ensure_bronze_table(
     *,
     comment: str,
     partition_by: str = "_source_version",
+    extra_columns: list[tuple[str, str, str]] | None = None,
 ) -> None:
-    """Create the table if missing; add new source columns (backward-compatible evolution)."""
+    """Create the table if missing; add new source columns (backward-compatible evolution).
+
+    ``extra_columns`` (name, type, comment) are technical columns specific to a source, e.g. the
+    ``data_year`` partition column of NCHS; they are placed after the standard technical columns.
+    """
     if not spark.catalog.tableExists(fq_table):
         cols = [f"`{c.name}` STRING COMMENT '{_q(c.comment)}'" for c in columns]
         cols += [f"`{n}` {t} COMMENT '{_q(d)}'" for n, t, d in TECHNICAL_COLUMNS]
+        cols += [f"`{n}` {t} COMMENT '{_q(d)}'" for n, t, d in extra_columns or []]
         props = ", ".join(f"'{k}'='{v}'" for k, v in TABLE_PROPERTIES.items())
         spark.sql(
             f"CREATE TABLE {fq_table} ({', '.join(cols)}) USING iceberg "
