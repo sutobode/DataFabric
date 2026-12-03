@@ -10,7 +10,7 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 Nguồn (CDC NCHS, WHO, UNICEF, World Bank, PhysioNet)
   │  Airflow 3.4 (ingestion code trong ingestion/)
   ▼
-SeaweedFS (S3)  raw-files/<source>/…  + manifest SHA-256
+SeaweedFS (lưu file cục bộ)  raw-files/<source>/…  + manifest SHA-256
   │  Spark 4.1.4 (Spark Connect)          Kafka 4.3 ← signal-replayer (EHG TPEHG)
   ▼                                          │ Structured Streaming (availableNow)
 Iceberg v2 tables (catalog Polaris REST) ◄───┘
@@ -21,7 +21,7 @@ Trino 484 (truy vấn) · GX Core (DQ → bronze._dq_results)
 
 | Thành phần | Version | License |
 |---|---|---|
-| SeaweedFS (S3) | 4.56 | Apache-2.0 |
+| SeaweedFS: lưu file trong Docker volume, giao thức S3 nội bộ (không phải AWS) | 4.56 | Apache-2.0 |
 | PostgreSQL | 17 | PostgreSQL |
 | Apache Polaris (Iceberg REST) | 1.9.1 | Apache-2.0 |
 | Apache Iceberg (format v2) | 1.12.0 | Apache-2.0 |
@@ -88,6 +88,12 @@ docker compose --profile test run --rm tests   # unit test
 docker compose --profile test run --rm e2e     # đối chiếu số dòng với tài liệu nguồn + DQ
 pre-commit run --all-files                     # ruff, detect-secrets…
 ```
+
+## Tài liệu cho người mới
+- **`docs/handoff.md`**: bắt đầu từ đây. Hiện trạng, đọc gì theo thứ tự nào, bẫy dữ liệu, cách làm tiếp Silver/Gold.
+- `docs/runbook/data-access.md`: xem và truy vấn dữ liệu (Trino CLI, DBeaver, Python, Spark Connect).
+- `docs/definitions.md`: định nghĩa PTB / LBW / SGA / tử vong sơ sinh.
+- `docs/sources/*.md`: từ điển cột, bảng mã, gợi ý ánh xạ Silver của từng nguồn.
 
 ## Vận hành
 

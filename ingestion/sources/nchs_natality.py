@@ -48,6 +48,17 @@ if TYPE_CHECKING:
 SOURCE = "nchs"
 LAYOUT_DIR = Path(__file__).resolve().parents[1] / "schemas" / "nchs_natality"
 YEARS = range(2016, 2026)
+
+# Files whose record count differs from the User Guide for a documented reason. The check
+# accepts exactly this count (any other count still fails); see docs/sources/nchs_natality.md.
+# (year, kind code) -> (accepted rows, reason)
+KNOWN_ROW_DIFFS: dict[tuple[int, str], tuple[int, str]] = {
+    (2021, "ps"): (
+        23_458,
+        "User Guide 2021 says 23,448 = 23,400 by occurrence + 48 foreign residents; the file "
+        "has the same 23,400 by occurrence but 58 RESTATUS=4 records (checked 03/12/2026)",
+    ),
+}
 SEVEN_ZIP = shutil.which("7z") or "7z"
 
 
@@ -337,6 +348,7 @@ def structural_checks(
     version: str,
 ) -> list[DqResult]:
     expected_rows = int(layout.files[kind.code]["expected_rows"])
+    accepted_rows, note = KNOWN_ROW_DIFFS.get((layout.year, kind.code), (expected_rows, ""))
     common = {"batch_id": batch_id, "table": kind.table, "source_version": version}
     share = profile["ptb"] / profile["ga_known"] if profile["ga_known"] else 0.0
     return [
@@ -344,8 +356,10 @@ def structural_checks(
                      success=staged["txt_lines"] == profile["rows"],
                      observed=profile["rows"], expected=staged["txt_lines"]),
         python_check(**common, name="row_count_matches_user_guide", severity="error",
-                     success=profile["rows"] == expected_rows,
-                     observed=profile["rows"], expected=expected_rows),
+                     success=profile["rows"] == accepted_rows,
+                     observed=profile["rows"],
+                     expected=f"{expected_rows} ({accepted_rows} accepted: {note})" if note
+                     else expected_rows),
         python_check(**common, name="record_length", severity="error",
                      success=profile["bad_length"] == 0,
                      observed=f"{profile['bad_length']} records with another length",

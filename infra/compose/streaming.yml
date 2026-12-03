@@ -1,0 +1,122 @@
+# Streaming (M5, ADR 0006/0007): Kafka KRaft 1 node + kafbat kafka-ui + signal-replayer.
+# Spark consumes the topic through Spark Connect (availableNow) from an Airflow DAG.
+x-common: &common
+  restart: unless-stopped
+  networks: [lakehouse-net]
+
+services:
+  kafka:
+    <<: *common
+    image: apache/kafka:${KAFKA_VERSION:?}
+    mem_limit: 768m
+    environment:
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID:?}
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"  # topics are created by kafka-init only
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xmx512m -Xms512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      # nc instead of kafka-*.sh: no second JVM inside the 768m limit.
+      test: ["CMD-SHELL", "nc -z localhost 9092"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # One-shot, idempotent: topic for the replayed TPEHG signals (7 days retention).
+  kafka-init:
+    image: apache/kafka:${KAFKA_VERSION:?}
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 384m
+    environment:
+      KAFKA_HEAP_OPTS: -Xmx256m
+    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    command:
+      - --bootstrap-server=kafka:9092
+      - --create
+      - --if-not-exists
+      - --topic=${TPEHG_TOPIC:?}
+      - --partitions=3
+      - --replication-factor=1
+      - --config=retention.ms=604800000
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  kafka-ui:
+    <<: *common
+    image: ghcr.io/kafbat/kafka-ui:${KAFKA_UI_VERSION:?}
+    mem_limit: 384m
+    environment:
+      KAFKA_CLUSTERS_0_NAME: datafabric
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:9092
+      DYNAMIC_CONFIG_ENABLED: "false"
+      JAVA_OPTS: -Xmx256m -XX:+UseSerialGC
+    ports:
+      - "127.0.0.1:${KAFKA_UI_HOST_PORT:-8089}:8080"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://localhost:8080/actuator/health || exit 1"]
+      interval: 20s
+      timeout: 10s
+      retries: 10
+      start_period: 60s
+    depends_on:
+      kafka:
+        condition: service_healthy
+
+  # Replays TPEHG records like bedside monitors (streaming/signal_replayer.py). Reuses the
+  # airflow image (confluent-kafka + wfdb), read-only S3 key on raw-files (ADR 0007).
+  signal-replayer:
+    <<: *common
+    image: datafabric/airflow:${AIRFLOW_VERSION:?}
+    mem_limit: 256m
+    working_dir: /opt/datafabric
+    entrypoint: ["python", "-m", "streaming.signal_replayer"]
+    environment:
+      PYTHONPATH: /opt/datafabric
+      KAFKA_BOOTSTRAP: kafka:9092
+      TPEHG_TOPIC: ${TPEHG_TOPIC:?}
+      REPLAY_RECORDS: ${REPLAY_RECORDS:?}
+      REPLAY_SPEED: ${REPLAY_SPEED:-10}
+      REPLAY_LOOP: ${REPLAY_LOOP:-false}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_REPLAYER_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_REPLAYER_SECRET_KEY:?}
+    volumes:
+      - ../../streaming:/opt/datafabric/streaming:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/replayer.alive"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      seaweedfs:
+        condition: service_healthy
+
+volumes:
+  kafka-data:
+
+networks:
+  lakehouse-net:
+    name: lakehouse-net
+    ipam:
+      config:
+        - subnet: ${LAKEHOUSE_SUBNET:-172.30.0.0/16}

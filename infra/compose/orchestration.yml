@@ -33,12 +33,15 @@ services:
       TRINO_PORT: "8080"
       TRINO_USER: airflow
       LAKEHOUSE_CATALOG: ${POLARIS_CATALOG:-lakehouse}
+      KAFKA_BOOTSTRAP: kafka:9092
+      TPEHG_TOPIC: ${TPEHG_TOPIC:?}
     volumes:
       - airflow-logs:/opt/airflow/logs
       - ../../orchestration/dags:/opt/airflow/dags:ro
       - ../../common:/opt/datafabric/common:ro
       - ../../ingestion:/opt/datafabric/ingestion:ro
       - ../../quality:/opt/datafabric/quality:ro
+      - ../../streaming:/opt/datafabric/streaming:ro
     ports:
       - "127.0.0.1:${AIRFLOW_HOST_PORT:-8088}:8080"
     healthcheck:

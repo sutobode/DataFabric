@@ -43,6 +43,8 @@ services:
       S3_TRINO_SECRET_KEY: ${S3_TRINO_SECRET_KEY:?}
       S3_INGESTION_ACCESS_KEY: ${S3_INGESTION_ACCESS_KEY:?}
       S3_INGESTION_SECRET_KEY: ${S3_INGESTION_SECRET_KEY:?}
+      S3_REPLAYER_ACCESS_KEY: ${S3_REPLAYER_ACCESS_KEY:?}
+      S3_REPLAYER_SECRET_KEY: ${S3_REPLAYER_SECRET_KEY:?}
     volumes:
       - seaweedfs-data:/data
       - ../config/seaweedfs/entrypoint.sh:/opt/entrypoint.sh:ro

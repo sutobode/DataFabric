@@ -1,0 +1,190 @@
+# Hướng dẫn bàn giao: làm tiếp Silver / Gold trên lakehouse
+
+Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Đọc file này trước, rồi đi theo các liên kết. Mục tiêu: **tự dựng được stack, hiểu Bronze, bắt đầu Silver mà không cần hỏi lại người làm Bronze.**
+
+## 1. Hiện trạng bàn giao
+
+| Hạng mục | Trạng thái |
+|---|---|
+| Hạ tầng MVP | Docker Compose một máy, 100% OSS, tổng `mem_limit` ≈ 10 GB, chạy bằng `docker compose up -d`. Gồm SeaweedFS (lưu file cục bộ, giao thức S3 nội bộ, không dùng cloud), PostgreSQL, Polaris (Iceberg REST), Spark Connect, Trino, Airflow, Kafka |
+| Bronze | 7 nguồn lõi đã nạp (mục 3), mỗi nguồn có tài liệu `docs/sources/<nguồn>.md` |
+| Kiểm soát chất lượng | Mỗi lần nạp ghi `bronze._ingestion_log`; kiểm tra DQ ghi `bronze._dq_results`; lỗi mức `error` chặn DAG |
+| Kiểm thử | Unit test: `docker compose --profile test run --rm tests`. End-to-end, đối chiếu số dòng với tài liệu nguồn: `docker compose --profile test run --rm e2e` |
+| Namespace | `bronze` (đã có dữ liệu); `silver` và `gold` **đã được tạo sẵn, đang trống** |
+| Chưa làm | Silver, Gold, dashboard, ML (Backlog), các hạng mục Sau MVP (mục 8) |
+
+Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS.md`.
+
+## 2. Đọc tài liệu theo thứ tự
+
+| # | Tài liệu | Để biết |
+|---|---|---|
+| 1 | `README.md` | Tổng quan, cấu trúc repo |
+| 2 | `CLAUDE.md` | **Quy ước bắt buộc**: stack, version, đặt tên, code style, pháp lý. Áp dụng cho cả người và AI |
+| 3 | `docs/compliance.md` | Điều khoản dữ liệu, **đọc trước khi dùng dữ liệu** |
+| 4 | `docs/runbook/local-setup.md` | Dựng stack, nạp Bronze từ đầu |
+| 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
+| 6 | `docs/sources/*.md` | Từ điển cột, bảng mã, bẫy, **gợi ý ánh xạ Silver (mục 8)** của từng nguồn |
+| 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0008) |
+| 8 | `docs/runbook/operations.md`, `docs/runbook/resources.md` | Vận hành hằng ngày, lỗi thường gặp, RAM/đĩa thực tế |
+| 9 | `docs/data-sources.md`, `docs/definitions.md` | Danh mục nguồn (cả nguồn mở rộng chưa nạp); định nghĩa PTB/LBW/SGA |
+
+## 3. Dữ liệu Bronze hiện có
+
+| Nguồn | Bảng `lakehouse.bronze.*` | 1 dòng = | Partition | Quy mô |
+|---|---|---|---|---|
+| CDC NCHS Natality 2020–2025 | `nchs__natality_us`, `nchs__natality_territories` | 1 ca sinh | `data_year` | ≈ 3,6 triệu ca/năm (US); ≈ 23 nghìn ca/năm (lãnh thổ) |
+| NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `nchs__linked_den_{us,territories}` (ca sinh), `nchs__linked_num_{us,territories}` (ca tử vong < 1 tuổi) | 1 ca sinh / 1 ca tử vong | `data_year` | den ≈ 3,6 triệu/năm; num ≈ 20 nghìn/năm |
+| WHO GHO | `who_gho__observations`, `__countries`, `__indicators` | 1 quan sát quốc gia × năm × chiều | `_source_version` | 7.184 quan sát/kỳ |
+| UNICEF SDMX | `unicef__nutrition_observations` | 1 quan sát | `_source_version` | 6.573 dòng |
+| World Bank WDI | `worldbank__wdi_observations`, `__countries`, `__indicators` | 1 quốc gia × chỉ số × năm | `_source_version` | 386.232 dòng (22 chỉ số) |
+| PhysioNet TPEHG | `physionet__tpehg_records` (thai phụ + kết cục), `physionet__tpehg_signals` (header kênh) | 1 bản ghi / 1 kênh | `_source_version` | 300 bản ghi (38 non), 3.600 kênh |
+| Streaming TPEHG (Kafka) | `stream__tpehg_signal` | 1 message = 1 giây tín hiệu 3 bản ghi demo | `event_date` | xem `docs/sources/stream_tpehg_signal.md` |
+
+Số dòng chính xác theo từng năm, file: mục 4 của từng `docs/sources/<nguồn>.md`. Cả 7 nguồn đã đối chiếu với tài liệu gốc.
+
+### Quy ước Bronze (ADR 0005), cần nắm trước khi đọc
+- **Cột nguồn đều là STRING, giữ nguyên mã gốc**:
+  - fixed-width được cắt đúng vị trí và không trim;
+  - giữ số 0 ở đầu;
+  - ô trống là chuỗi dấu cách;
+  - `NULL` chỉ có nghĩa "cột không tồn tại trong năm/phiên bản đó".
+- **Cột kỹ thuật:**
+  - `_source`
+  - `_source_file`: URI file gốc trong `raw-files`
+  - `_source_version`: tên file hoặc ngày phát hành
+  - `_ingested_at`
+  - `_batch_id`: tra trong `_ingestion_log` / `_dq_results`
+- **Bảng API giữ mọi kỳ nạp.** Silver phải lấy kỳ mới nhất, `max(_source_version)`, nếu không sẽ nhân bản. WHO hiện đã có 2 kỳ.
+- **Comment của cột** chứa mô tả theo tài liệu nguồn. Xem bằng `DESCRIBE` hoặc `SHOW CREATE TABLE` trên Trino.
+- **Bronze không sửa dữ liệu.** Mọi làm sạch, ép kiểu, đổi mã thành nhãn đều thuộc Silver.
+
+## 4. Bẫy dữ liệu quan trọng nhất (đọc kỹ)
+
+1. **NCHS: điều khoản.** Cấm tái định danh, cấm liên kết bản ghi NCHS với nguồn cá thể khác. Khi công bố, ẩn các ô có dưới 10 ca.
+2. **NCHS Linked `den` US trùng Natality US cùng năm** (cùng 3.638.436 ca năm 2024). **Không UNION hai bảng.** Dùng Natality làm `birth_event` chính; Linked dùng cho kết cục tử vong (`num`) và mẫu số.
+3. **Tuổi thai NCHS:**
+   - Dùng `OEGest_Comb` (ước tính sản khoa, `99` = không rõ) và `OEGest_R3` (`1` = < 37 tuần, `2` = ≥ 37, `3` = không rõ).
+   - `COMBGEST` là theo LMP, **không gộp** với OE (`ga_method` khác nhau).
+   - Tỷ lệ PTB US đã kiểm: 10,41% (2025), 10,40% (2024).
+4. **Cân nặng NCHS:** `DBWT` 4 chữ số, gram; `9999` = không rõ.
+5. **Lãnh thổ:**
+   - Natality lãnh thổ có PR, Guam, VI, AS, MP. Linked lãnh thổ chỉ có PR và Guam.
+   - Năm 2021 Natality lãnh thổ có 23.458 dòng, nhiều hơn User Guide 10 dòng `RESTATUS = 4`. Đây là ngoại lệ đã kiểm chứng (`docs/sources/nchs_natality.md` mục 4).
+6. **Cờ báo cáo `F_*`:** khi tính tỷ lệ một mục (hút thuốc, tiểu đường…), chỉ lấy khu vực có cờ tương ứng = `1`.
+7. **Chỉ số quốc gia là ước tính mô hình:**
+   - WHO PTB/LBW và UNICEF LBW không phải số đo trực tiếp.
+   - LBW của World Bank trùng UNICEF và dừng ở 2020. Chọn **một** nguồn cho mỗi chỉ số, đừng cộng hoặc trung bình chéo.
+8. **UNICEF / World Bank có dòng vùng/nhóm** (khu vực, nhóm thu nhập) lẫn với quốc gia. Lọc theo `REPORTING_LVL` (UNICEF) hoặc danh sách quốc gia (`worldbank__countries`, bỏ `trim(region__value) = 'Aggregates'`; giá trị vùng có dấu cách thừa).
+9. **TPEHG:**
+   - `gestation` là tuổi thai lúc sinh, dùng để xác định PTB; `rectime` là tuổi thai lúc ghi tín hiệu.
+   - Giá trị `None` là thiếu.
+   - Tín hiệu gốc là file WFDB trong `raw-files`; Bronze chỉ giữ header.
+10. **Streaming:** mỗi lần phát lại có `session` mới. Silver khử trùng theo (`record`, `session`, `second`).
+
+Danh sách đầy đủ: mục 7 trong từng `docs/sources/<nguồn>.md`.
+
+## 5. Bắt đầu Silver
+
+### 5.1 Mô hình đích (CLAUDE.md mục 3)
+- `silver.birth_event`, `silver.maternal_factor`, `silver.infant_outcome`, `silver.country_indicator`, `silver.signal_record`, `silver.ref__*` (bảng mã → nhãn).
+- `birth_event` luôn có `ga_method` (obstetric_estimate / lmp / unknown), `bw_method` (measured / card / recall / unknown), `sample_weight`, `strata`, `cluster` (cho khảo sát), `quality_flags`.
+- **Gợi ý ánh xạ từng cột** đã có trong mục 8 của mỗi `docs/sources/<nguồn>.md`: bắt đầu từ đó.
+- Gold: `gold.fact_birth_outcome`, `gold.dim_*`, `gold.mart_*`, `gold.ml_features_*`.
+
+### 5.2 Công cụ: chọn trước khi code
+- **PySpark qua Spark Connect:** có sẵn, phù hợp với NCHS (lớn) và tín hiệu (`mapInPandas`).
+- **SQL trên Trino:** có sẵn, ghi được vào `silver`/`gold`.
+- **dbt** (`dbt-core` + `dbt-trino`, Apache-2.0): CLAUDE.md đã có quy ước (`schema.yml`, test `not_null`/`unique`, incremental `merge`), nhưng **chưa có trong stack**. Muốn dùng thì viết ADR (`docs/adr/0009-…`), cài vào image `airflow` qua `infra/images/airflow/requirements.txt`, rồi chạy bằng task Airflow.
+
+### 5.3 Mẫu job Silver (PySpark, idempotent)
+Đặt logic trong `transform/silver/<entity>.py` (thư mục mới), DAG chỉ gọi hàm.
+```python
+"""silver.country_indicator from the latest WHO GHO version (example skeleton)."""
+
+from common.config import Settings
+from common.spark import get_spark
+
+
+def run(run_date: str) -> None:
+    settings = Settings.from_env()
+    spark = get_spark(settings)
+    src = settings.table("who_gho__observations")
+    spark.sql(f"""
+        MERGE INTO {settings.catalog}.silver.country_indicator t
+        USING (
+            SELECT spatialdim AS country_iso3, CAST(timedim AS INT) AS year,
+                   indicatorcode AS indicator_code, CAST(numericvalue AS DECIMAL(12,4)) AS value,
+                   'who_gho' AS source, _source_version AS lineage_version
+            FROM {src}
+            WHERE _source_version = (SELECT max(_source_version) FROM {src})
+              AND spatialdimtype = 'COUNTRY'
+        ) s
+        ON t.source = s.source AND t.country_iso3 = s.country_iso3
+           AND t.indicator_code = s.indicator_code AND t.year = s.year
+        WHEN MATCHED THEN UPDATE SET *
+        WHEN NOT MATCHED THEN INSERT *
+    """)
+```
+- Mẫu trên chỉ minh hoạ. Kiểm tra khoá duy nhất (có các chiều `dim1`/`dim2` không) theo `docs/sources/who_gho.md` trước khi dùng.
+- Tạo bảng trước bằng `CREATE TABLE IF NOT EXISTS … USING iceberg PARTITIONED BY (...)`, format v2.
+- Nguyên tắc bắt buộc (CLAUDE.md mục 5):
+  - Chỉ dùng Spark Connect: không `sparkContext`, không RDD.
+  - Không `collect()` / `toPandas()` trên dữ liệu lớn.
+  - Xử lý NCHS **từng năm một**: `WHERE data_year = …`, ghi bằng `overwritePartitions` hoặc `MERGE`.
+  - Endpoint, bucket, credential đọc qua `common/config.py`, không hardcode.
+- **Partition theo cách truy vấn thật**: NCHS theo `data_year`; chỉ số quốc gia theo `year` hoặc không partition (dữ liệu nhỏ). Tránh cột cardinality cao.
+
+### 5.4 DAG Airflow
+- Mẫu: `orchestration/dags/who_gho_bronze.py`. Quy ước:
+  - Import từ `airflow.sdk`; khai báo `catchup`, `max_active_runs`, `retries`, `on_failure_callback`.
+  - Một DAG một file.
+  - Task chỉ gọi hàm trong `transform/…`.
+  - Load NCHS nặng thì đặt `pool="spark_heavy"`.
+- **Nối Bronze → Silver bằng Asset.** Task `validate_*` của Bronze phát `Asset("iceberg://lakehouse/bronze/<table>")`. DAG Silver đặt `schedule=[Asset(...)]` để tự chạy khi Bronze có dữ liệu mới.
+- **Mount code mới:** thư mục mới (ví dụ `transform/`) phải được mount vào container `airflow`. Thêm vào `volumes` trong `infra/compose/orchestration.yml`, theo mẫu `../../ingestion:/opt/datafabric/ingestion:ro`.
+
+### 5.5 Kiểm thử, DQ và tài liệu
+- Unit test với dữ liệu giả nhỏ trong `tests/fixtures/`; e2e trong `tests/integration/`.
+- DQ Silver: `not_null` và `unique` cho khoá; số dòng Silver so với Bronze sau lọc; tỷ lệ PTB/LBW so với số công bố (ví dụ US 2024 PTB 10,40%). Dùng lại `quality/bronze_dq.py` (GX qua Trino) và ghi vào bảng kết quả DQ.
+- Mỗi bảng Silver/Gold cần mô tả cột, nguồn, quy tắc biến đổi. Đề xuất đặt ở `docs/silver/<entity>.md`.
+
+## 6. Quy trình làm việc trong repo
+- **Lint, test trước khi commit:**
+  - `pre-commit run --all-files`: ruff, detect-secrets…; Python trên host cần `pip install pre-commit ruff`.
+  - Test chạy trong container: `docker compose --profile test run --rm tests`.
+- **Commit:** message tiếng Anh, chỉ commit code đã chạy được.
+- **Không bao giờ commit:** `.env`, credential, dữ liệu tải về (`data/`, `*.zip`, `*.parquet`), file NBER `.dct` (GPL).
+- **Đổi kiến trúc** (engine, catalog, storage, partition, thêm công cụ) → viết ADR trước. Thêm service mới → kiểm tra license OSI, đặt `mem_limit`, cập nhật bảng RAM trong `CLAUDE.md`.
+- **Không xoá:**
+  - Bucket, bảng, snapshot, volume khi chưa thống nhất với nhóm.
+  - Không dùng `docker compose down -v`: lệnh này xoá sạch toàn bộ dữ liệu, phải nạp lại NCHS mất vài giờ.
+- **Tài liệu viết tiếng Việt;** tên biến, code tiếng Anh.
+- **Dùng Claude Code:** `CLAUDE.md` và `PROGRESS.md` được đọc tự động. Cập nhật `PROGRESS.md` khi kết thúc phiên để phiên sau làm tiếp được.
+
+## 7. Vận hành nhanh
+
+| Việc | Lệnh / tài liệu |
+|---|---|
+| Bật/tắt stack (giữ dữ liệu) | `docker compose up -d` / `docker compose down` |
+| Xem trạng thái, RAM | `docker compose ps`, `docker stats` |
+| Thiếu RAM | `docker compose stop kafka-ui signal-replayer` |
+| Nạp lại / thêm năm NCHS | `docs/runbook/operations.md` mục 2 |
+| Thêm nguồn Bronze mới | `docs/runbook/operations.md` mục 3 + `docs/sources/_template.md` |
+| CDC phát hành năm mới | DAG `nchs_natality_release_check` (hằng quý) sẽ fail để báo |
+| Bảo trì Iceberg | DAG `iceberg_maintenance` (mặc định chỉ báo cáo), `operations.md` mục 4 |
+| Lỗi thường gặp | `docs/runbook/operations.md` mục 6 |
+
+## 8. Việc tiếp theo đề xuất
+**Phân tích** (Backlog trong `TASKS.md`):
+1. `silver.ref__*` (bảng mã NCHS → nhãn theo User Guide) và `silver.country_indicator` (WHO + UNICEF + WB): dễ nhất, nên làm đầu.
+2. `silver.birth_event` / `maternal_factor` / `infant_outcome` từ NCHS (từng năm).
+3. `silver.signal_record` từ TPEHG và streaming.
+4. Gold: `fact_birth_outcome`, `mart_*` (ẩn ô < 10), `ml_features_*`.
+
+**Hạ tầng Sau MVP** (`CLAUDE.md` mục 2.2; chỉ làm khi nhóm thống nhất):
+- Superset/JupyterLab (ADR 0008).
+- Keycloak + phân quyền: **bắt buộc trước khi nạp dữ liệu hạn chế** (DHS, MICS, MIMIC).
+- OpenMetadata, monitoring, Write–Audit–Publish.
+
+**Nguồn mở rộng cần đăng ký** (DHS VN, MICS VN, MIMIC-III…): xem `docs/data-sources.md`. Dữ liệu này vào namespace `restricted_<source>_<project>` và **chỉ nạp sau khi có phân quyền**.

@@ -21,6 +21,7 @@ x-test: &test
     - ../../ingestion:/opt/datafabric/ingestion:ro
     - ../../quality:/opt/datafabric/quality:ro
     - ../../orchestration:/opt/datafabric/orchestration:ro
+    - ../../streaming:/opt/datafabric/streaming:ro
     - ../../pyproject.toml:/opt/datafabric/pyproject.toml:ro
 
 services:
@@ -53,6 +54,11 @@ services:
       S3_TRINO_SECRET_KEY: ${S3_TRINO_SECRET_KEY:?}
       S3_INGESTION_ACCESS_KEY: ${S3_INGESTION_ACCESS_KEY:?}
       S3_INGESTION_SECRET_KEY: ${S3_INGESTION_SECRET_KEY:?}
+      S3_REPLAYER_ACCESS_KEY: ${S3_REPLAYER_ACCESS_KEY:?}
+      S3_REPLAYER_SECRET_KEY: ${S3_REPLAYER_SECRET_KEY:?}
+      KAFKA_BOOTSTRAP: kafka:9092
+      TPEHG_TOPIC: ${TPEHG_TOPIC:?}
+      REPLAY_RECORDS: ${REPLAY_RECORDS:?}
 
 networks:
   lakehouse-net:

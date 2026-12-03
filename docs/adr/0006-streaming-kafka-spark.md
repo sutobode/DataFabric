@@ -1,6 +1,6 @@
 # ADR 0006 — Streaming: Kafka KRaft + Spark Structured Streaming
 
-- Trạng thái: Chấp nhận — 03/12/2026 (triển khai ở M5)
+- Trạng thái: Chấp nhận — 03/12/2026 (triển khai ở M5). **Một phần được thay bởi ADR 0007**: job Spark chạy qua Spark Connect với `trigger(availableNow=True)` do Airflow gọi 15 phút/lần (DAG `stream_tpehg_signal_bronze`), không dùng `spark-submit`/query chạy liên tục; Kafka heap 512 MB.
 
 ## Bối cảnh
 Cần minh hoạ luồng streaming (tín hiệu monitor đầu giường) vào Bronze. Nguồn thực: PhysioNet TPEHG (tín hiệu EHG, ODC-By) được phát lại.

@@ -48,16 +48,23 @@ Số dòng theo User Guide nằm trong `files.<us|ps>.expected_rows` của YAML 
 
 | Năm | US (User Guide) | Lãnh thổ (User Guide) | Bronze US | Bronze lãnh thổ |
 |---|---|---|---|---|
-| 2016 | 3.956.112 | 35.185 | | |
-| 2017 | 3.864.754 | 29.851 | | |
-| 2018 | 3.801.534 | 25.919 | | |
-| 2019 | 3.757.582 | 24.373 | | |
-| 2020 | 3.619.826 | 23.484 | | |
-| 2021 | 3.669.928 | 23.448 | | |
-| 2022 | 3.676.029 | 23.011 | | |
-| 2023 | 3.605.081 | 22.441 | | |
-| 2024 | 3.638.436 | 22.662 | | |
+| 2016 | 3.956.112 | 35.185 | — (ngoài phạm vi) | — |
+| 2017 | 3.864.754 | 29.851 | — (ngoài phạm vi) | — |
+| 2018 | 3.801.534 | 25.919 | — (ngoài phạm vi) | — |
+| 2019 | 3.757.582 | 24.373 | — (ngoài phạm vi) | — |
+| 2020 | 3.619.826 | 23.484 | 3.619.826 ✅ | 23.484 ✅ |
+| 2021 | 3.669.928 | 23.448 | 3.669.928 ✅ | 23.458 ✅ (ngoại lệ, xem dưới) |
+| 2022 | 3.676.029 | 23.011 | 3.676.029 ✅ | 23.011 ✅ |
+| 2023 | 3.605.081 | 22.441 | 3.605.081 ✅ | 22.441 ✅ |
+| 2024 | 3.638.436 | 22.662 | 3.638.436 ✅ | 22.662 ✅ |
 | 2025 | 3.619.990 | 22.372 | 3.619.990 ✅ | 22.372 ✅ |
+
+**Ngoại lệ đã kiểm chứng: lãnh thổ 2021 có 23.458 dòng, guide ghi 23.448.**
+- Bảng "Control Count of Records" của guide 2021 tách 23.448 thành 23.400 ca sinh theo nơi xảy ra và 48 ca của người cư trú nước ngoài (`RESTATUS = 4`).
+- File thật (`Nat2021PS`) cũng có đúng 23.400 dòng `RESTATUS` 1–3, nhưng có **58** dòng `RESTATUS = 4`. File không có dòng trùng, mọi dòng có `DOB_YY = 2021`, và các kiểm tra độ dài, vị trí đều đạt.
+- Không tìm thấy errata của NCHS cho lệch này (kiểm 03/12/2026). Bronze giữ nguyên cả 23.458 dòng, không lọc.
+- Code ghi ngoại lệ trong `KNOWN_ROW_DIFFS` (`ingestion/sources/nchs_natality.py`). Kiểm tra `row_count_matches_user_guide` chỉ chấp nhận **đúng** 23.458; số khác vẫn lỗi.
+- Gợi ý cho Silver: nếu cần khớp số công bố, phân tích theo nơi xảy ra (`RESTATUS` 1–3).
 
 ## 5. Từ điển cột
 ### 5.1 Quy tắc chung

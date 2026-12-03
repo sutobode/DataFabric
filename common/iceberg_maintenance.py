@@ -1,0 +1,129 @@
+"""Iceberg table maintenance for Bronze (CLAUDE.md "Iceberg": periodic maintenance).
+
+Per table, through Spark Connect + Iceberg Spark procedures:
+- ``rewrite_data_files``  only for streaming tables (many small files per micro-batch);
+  batch tables are written once per partition and are already at target file size.
+- ``rewrite_manifests``   every table (metadata only, cheap).
+- ``expire_snapshots``    snapshots older than ``older_than_days`` (keep at least
+  ``retain_last``) - **deletes** snapshots and the data files only they reference.
+- ``remove_orphan_files`` files under the table location not referenced by any snapshot (e.g.
+  left by a failed write) - **deletes** files.
+
+Deleting is guarded (CLAUDE.md: no snapshot deletion without confirmation): unless
+``apply_deletes`` is true, expire is only *reported* (snapshots that would expire) and orphan
+removal runs with ``dry_run => true``.
+"""
+
+from __future__ import annotations
+
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING
+
+from common.config import Settings
+from common.spark import get_spark
+
+if TYPE_CHECKING:
+    from pyspark.sql import SparkSession
+
+STREAMING_PREFIX = "stream__"
+
+
+@dataclass
+class TableReport:
+    table: str
+    compacted: dict = field(default_factory=dict)
+    manifests_rewritten: int = 0
+    snapshots_expirable: int = 0
+    snapshots_expired: int = 0
+    orphan_files: int = 0
+    orphans_deleted: bool = False
+
+
+def bronze_tables(spark: SparkSession, settings: Settings) -> list[str]:
+    ns = f"{settings.catalog}.{settings.bronze_namespace}"
+    return sorted(r["tableName"] for r in spark.sql(f"SHOW TABLES IN {ns}").collect())
+
+
+def _listing_location(spark: SparkSession, fq: str) -> str:
+    """Table location with the s3a:// scheme.
+
+    Iceberg's FileIO writes ``s3://`` paths, but remove_orphan_files lists files through Hadoop,
+    which only has the ``s3a`` driver (hadoop-aws). Iceberg treats s3/s3a as equal schemes when
+    comparing listed files with metadata, so listing via s3a is safe.
+    """
+    rows = spark.sql(f"DESCRIBE TABLE EXTENDED {fq}").collect()
+    location = next(r["data_type"] for r in rows if r["col_name"] == "Location")
+    return "s3a://" + location.split("://", 1)[1]
+
+
+def _ts(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def maintain_table(
+    spark: SparkSession,
+    settings: Settings,
+    table: str,
+    *,
+    older_than_days: int = 7,
+    retain_last: int = 5,
+    apply_deletes: bool = False,
+) -> TableReport:
+    from pyspark.sql import functions as sf
+
+    cat = settings.catalog
+    ident = f"{settings.bronze_namespace}.{table}"
+    fq = f"{cat}.{ident}"
+    cutoff = datetime.now(UTC) - timedelta(days=older_than_days)
+    report = TableReport(table)
+
+    if table.startswith(STREAMING_PREFIX):
+        row = spark.sql(f"CALL {cat}.system.rewrite_data_files(table => '{ident}')").collect()[0]
+        report.compacted = {k: int(v or 0) for k, v in row.asDict().items()}
+    row = spark.sql(f"CALL {cat}.system.rewrite_manifests(table => '{ident}')").collect()[0]
+    report.manifests_rewritten = int(row["rewritten_manifests_count"] or 0)
+
+    snapshots = spark.table(f"{fq}.snapshots")  # metadata table; no SQL string building
+    total = snapshots.count()
+    old = snapshots.where(sf.col("committed_at") < sf.lit(cutoff.replace(tzinfo=None))).count()
+    report.snapshots_expirable = max(0, min(old, total - retain_last))
+    if apply_deletes and report.snapshots_expirable:
+        row = spark.sql(
+            f"CALL {cat}.system.expire_snapshots(table => '{ident}', "
+            f"older_than => TIMESTAMP '{_ts(cutoff)}', retain_last => {retain_last})"
+        ).collect()[0]
+        report.snapshots_expired = report.snapshots_expirable
+        report.compacted["deleted_data_files"] = int(row["deleted_data_files_count"] or 0)
+
+    # Orphans younger than 3 days may belong to a write in progress: never touch them.
+    orphan_cutoff = datetime.now(UTC) - timedelta(days=max(3, older_than_days))
+    orphans = spark.sql(
+        f"CALL {cat}.system.remove_orphan_files(table => '{ident}', "
+        f"location => '{_listing_location(spark, fq)}', "
+        f"older_than => TIMESTAMP '{_ts(orphan_cutoff)}', "
+        f"dry_run => {'false' if apply_deletes else 'true'})"
+    ).collect()
+    report.orphan_files = len(orphans)
+    report.orphans_deleted = apply_deletes and bool(orphans)
+    return report
+
+
+def run(
+    *, older_than_days: int = 7, retain_last: int = 5, apply_deletes: bool = False
+) -> list[dict]:
+    settings = Settings.from_env()
+    spark = get_spark(settings)
+    return [
+        asdict(
+            maintain_table(
+                spark,
+                settings,
+                t,
+                older_than_days=older_than_days,
+                retain_last=retain_last,
+                apply_deletes=apply_deletes,
+            )
+        )
+        for t in bronze_tables(spark, settings)
+    ]

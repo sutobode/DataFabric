@@ -142,13 +142,14 @@
   - DoD: 10 file YAML được review.
   - ✅ 03/12: generator `ingestion/tools/nchs_layout.py` (vị trí = hợp các `.dct` NBER; trường có mặt theo User Guide từng năm; sửa lỗi tài liệu `MRACE6` dài 1, `F_MM_ PLAC`; 7 cờ mới 2025 từ User Guide). Mô tả: tự trích từ User Guide + `descriptions.yaml` đối chiếu tay (126 trường, ưu tiên khi trích tự động lệch cột). 236–242 trường/năm, không trường nào thiếu mô tả. Unit test `tests/unit/test_nchs_natality.py` (chồng lấn, vị trí then chốt, thay đổi theo năm). Kiểm trên dữ liệu thật bằng DQ `uncovered_positions_blank` ở M4.2.
 
-- [ ] **M4.2 NCHS Natality — pipeline** · L · Dep: M4.1, M2.2
+- [x] **M4.2 NCHS Natality — pipeline** · L · Dep: M4.1, M2.2
   - Tải `Nat{YYYY}us.zip` + `Nat{YYYY}ps.zip` (tên file khai báo từng năm vì hoa/thường không thống nhất) → `raw-files/nchs_natality/<year>/` + SHA-256.
   - `7z` giải nén (Deflate64) → `staging/` → `spark-submit` đọc text, kiểm `length == 1345`, cắt cột theo YAML, giữ chuỗi → `bronze.nchs__natality_us` / `__natality_territories` (partition `data_year`, overwrite partition) → xoá staging.
   - `version` = tên file `.txt` trong zip (NCHS có phát hành lại).
   - Chạy năm 2025 trước, sau đó backfill **2020–2024** từng năm (phạm vi chốt 03/12/2026; layout 2016–2019 vẫn giữ để nạp thêm khi cần).
   - DoD: số dòng khớp guide từng năm 2020–2025 (2020: 3.619.826 … 2025: 3.619.990; territories 23.484 … 22.372); không OOM.
   - ✅ 03/12: 2025 xong (US 3.619.990, lãnh thổ 22.372; toàn bộ DQ đạt; PTB 10,41 % khớp CDC). Thiết kế thực tế: raw `raw-files/nchs/<dataset>/<version>/`, giải nén `7z e -so` stream thẳng lên `staging/` (không cần đĩa tạm), Spark Connect (không `spark-submit`). DQ phát hiện 2 vị trí không có trong User Guide 2025 (451, 513) → thêm `UNDOC_451`, `UNDOC_513`. SeaweedFS 512m bị OOM khi ghi → nâng 1g + `GOMEMLIMIT`. Chạy lại 2025: không tải lại zip, không nhân bản dòng. Backfill 2020–2024 đang chạy.
+  - ✅ 03/12: backfill 2020–2024 xong. 12 file (6 năm × US/lãnh thổ) khớp User Guide, DQ đạt. PTB US: 2020 10,09 %, 2021 10,48 %, 2022 10,38 %, 2024 10,40 %. Ngoại lệ duy nhất: lãnh thổ 2021 có 23.458 dòng (guide 23.448; lệch ở số ca cư trú nước ngoài `RESTATUS=4`: 58 so với 48). Đã kiểm chứng, ghi `KNOWN_ROW_DIFFS`, tài liệu `docs/sources/nchs_natality.md` mục 4. Load lớn xếp hàng qua pool `spark_heavy`.
 
 - [x] **M4.3 NCHS Linked Birth/Infant Death** · M · Dep: M4.2
   - `2024PE2023CO.zip` (432 MB, deflate) → 4 bảng: `bronze.nchs__linked_den_2024` (3.638.436), `__linked_den_2023` (3.605.081), `__linked_num_2024` (19.836), `__linked_num_2023` (19.947); layout YAML từ `24PE23CO_linkedUG.pdf`.
@@ -184,18 +185,21 @@
 
 ## M5 — Streaming (Kafka)
 
-- [ ] **M5.1 Kafka 4.3.2 (KRaft) + kafka-ui** · S · Dep: M0.3
+- [x] **M5.1 Kafka 4.3.2 (KRaft) + kafka-ui** · S · Dep: M0.3
   - Một node `broker,controller`, `CLUSTER_ID` riêng, heap 1 GB, RF=1; kafbat kafka-ui v1.5.1.
   - Topic `physionet.tpehg.signal` (key = record id, retention 7 ngày).
   - DoD: tạo topic, gửi/nhận thử thành công; xem được trên kafka-ui.
+  - ✅ 03/12: `infra/compose/streaming.yml`: Kafka 4.3.2 KRaft (heap 512m, `mem_limit` 768m, RF=1), `kafka-init` tạo topic idempotent (3 partition, retention 7 ngày), kafka-ui `127.0.0.1:8089`.
 
-- [ ] **M5.2 signal-replayer** · M · Dep: M5.1, M4.6
+- [x] **M5.2 signal-replayer** · M · Dep: M5.1, M4.6
   - Python (confluent-kafka): đọc WFDB TPEHG từ `raw-files`, gửi **JSON** (MVP; Avro + registry sau MVP), 1 message = cửa sổ 1 giây tất cả kênh, tốc độ phát cấu hình được (x1, x10, x100).
   - DoD: phát lại đủ 1 bản ghi, số mẫu nhận được khớp file gốc.
+  - ✅ 03/12: `streaming/signal_replayer.py` chạy trên image `airflow` (không image riêng), key S3 chỉ đọc `raw-files`. Producer idempotent, 1 message = 1 giây × 12 kênh, giá trị ADC gốc. Phát lại 3 bản ghi ở tốc độ x10: 1.759 / 1.765 / 1.763 message, khớp `ceil(n_samples/20)`.
 
-- [ ] **M5.3 Spark Structured Streaming → Bronze** · M · Dep: M5.2, M2.2
+- [x] **M5.3 Spark Structured Streaming → Bronze** · M · Dep: M5.2, M2.2
   - `spark-submit` job: Kafka → `bronze.stream__tpehg_signal` (giữ nguyên payload JSON + key, partition, offset, timestamp Kafka + cột kỹ thuật); checkpoint `s3a://spark-checkpoints/`; trigger 1 phút.
   - DoD: dữ liệu xuất hiện trong bảng, truy vấn được bằng Trino; restart job không mất/không trùng (exactly-once theo checkpoint).
+  - ✅ 03/12: thay `spark-submit` bằng Spark Connect `trigger(availableNow=True)`, Airflow gọi mỗi 15 phút (ADR 0007). `streaming/tpehg_signal_bronze.py` → `bronze.stream__tpehg_signal` (partition `event_date`). Lần chạy 1 nạp 5.287 dòng, không trùng; lần 2 nạp 0 dòng (exactly-once theo checkpoint). DQ đạt. Tài liệu `docs/sources/stream_tpehg_signal.md`.
 
 ---
 
@@ -215,17 +219,20 @@
 
 ## M7 — Hoàn thiện MVP
 
-- [ ] **M7.1 Bảo trì Iceberg** · S · Dep: M4.7, M5.3
+- [x] **M7.1 Bảo trì Iceberg** · S · Dep: M4.7, M5.3
   - DAG hàng tuần: `rewrite_data_files` (quan trọng với bảng streaming), `expire_snapshots`, `remove_orphan_files`.
   - DoD: số file nhỏ của bảng streaming giảm.
+  - ✅ 03/12: DAG `iceberg_maintenance` (Chủ nhật 03:00) chạy đủ 18 bảng. Gồm `rewrite_data_files` cho `stream__*`, `rewrite_manifests`, đếm snapshot hết hạn, `remove_orphan_files` (liệt kê qua `s3a://`). Xoá thật chỉ khi Variable `iceberg_maintenance_apply_deletes=true` (mặc định chỉ báo cáo). DoD "file nhỏ giảm" chưa kiểm được: bảng streaming mới có 1 file, compaction chạy đúng nhưng chưa có gì để gộp.
 
-- [ ] **M7.2 Test end-to-end** · M · Dep: M3.4, M5.3
+- [x] **M7.2 Test end-to-end** · M · Dep: M3.4, M5.3
   - `docker compose --profile test run --rm e2e`: dựng stack → nạp UNICEF → DQ → Trino query → phát lại 1 bản ghi TPEHG → kiểm tra bảng streaming.
   - DoD: pass bằng một lệnh.
+  - ✅ 03/12: `tests/integration/` có 34 test pass: catalog, storage, compute; số dòng mọi bảng Bronze so với tài liệu nguồn (NCHS 2020–2025, Linked 8 file + cohort, TPEHG, API, giá trị VN); không còn DQ error; topic; quyền chỉ đọc của replayer; streaming exactly-once. Unit test 58 pass.
 
-- [ ] **M7.3 Đo tài nguyên & runbook** · S · Dep: M7.2
+- [x] **M7.3 Đo tài nguyên & runbook** · S · Dep: M7.2
   - `docs/runbook/local-setup.md`, `docs/runbook/operations.md` (khởi động/dừng, thêm nguồn mới, xử lý lỗi thường gặp), `docs/runbook/resources.md` (RAM/đĩa đo thực tế).
   - DoD: người mới dựng được MVP trong < 2 giờ.
+  - ✅ 03/12: `docs/runbook/local-setup.md`, `operations.md`, `data-access.md`, `resources.md` (RAM khi nạp ≈ 6,3 GiB, khi rảnh ≈ 7,3 GiB; dữ liệu ≈ 3,5 GB), tài liệu bàn giao `docs/handoff.md`, `docs/definitions.md`.
 
 ---
 

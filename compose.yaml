@@ -7,5 +7,6 @@ include:
   - infra/compose/catalog.yml
   - infra/compose/compute.yml
   - infra/compose/orchestration.yml
+  - infra/compose/streaming.yml
   - infra/compose/test.yml
-  # M5+: streaming.yml, bi.yml
+  # Post-MVP (ADR 0008): bi.yml (Superset, JupyterLab)
