@@ -1,0 +1,72 @@
+# Compute + query: Spark Connect (single container, local mode) and Trino (single node). ADR 0007.
+services:
+  spark:
+    build:
+      context: ../images/spark
+      args:
+        SPARK_BASE_IMAGE: apache/spark:${SPARK_VERSION:?}-scala2.13-java17-ubuntu
+        PYTHON_IMAGE: ${PYTHON_IMAGE:?}
+    image: datafabric/spark:${SPARK_VERSION:?}-py311
+    restart: unless-stopped
+    networks: [lakehouse-net]
+    mem_limit: 3g
+    environment:
+      SPARK_LOCAL_CORES: ${SPARK_LOCAL_CORES:-4}
+      SPARK_DRIVER_MEMORY: ${SPARK_DRIVER_MEMORY:-2g}
+      POLARIS_URI: http://polaris:8181/api/catalog
+      POLARIS_CATALOG: ${POLARIS_CATALOG:-lakehouse}
+      POLARIS_CLIENT_ID: ${POLARIS_ROOT_CLIENT_ID:?}
+      POLARIS_CLIENT_SECRET: ${POLARIS_ROOT_CLIENT_SECRET:?}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_SPARK_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_SPARK_SECRET_KEY:?}
+    ports:
+      - "127.0.0.1:${SPARK_CONNECT_HOST_PORT:-15002}:15002"
+      - "127.0.0.1:${SPARK_UI_HOST_PORT:-4040}:4040"
+    healthcheck:
+      test: ["CMD", "bash", "-c", "curl -fs http://127.0.0.1:4040/ >/dev/null && exec 3<>/dev/tcp/127.0.0.1/15002"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
+    depends_on:
+      polaris-init:
+        condition: service_completed_successfully
+
+  trino:
+    image: trinodb/trino:${TRINO_VERSION:?}
+    restart: unless-stopped
+    networks: [lakehouse-net]
+    mem_limit: 1536m
+    environment:
+      POLARIS_URI: http://polaris:8181/api/catalog
+      POLARIS_CATALOG: ${POLARIS_CATALOG:-lakehouse}
+      POLARIS_CLIENT_ID: ${POLARIS_ROOT_CLIENT_ID:?}
+      POLARIS_CLIENT_SECRET: ${POLARIS_ROOT_CLIENT_SECRET:?}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ACCESS_KEY: ${S3_TRINO_ACCESS_KEY:?}
+      S3_SECRET_KEY: ${S3_TRINO_SECRET_KEY:?}
+    volumes:
+      - ../config/trino/jvm.config:/etc/trino/jvm.config:ro
+      - ../config/trino/config.properties:/etc/trino/config.properties:ro
+      - ../config/trino/catalog/lakehouse.properties:/etc/trino/catalog/lakehouse.properties:ro
+    ports:
+      - "127.0.0.1:${TRINO_HOST_PORT:-8080}:8080"
+    healthcheck:
+      test: ["CMD", "/usr/lib/trino/bin/health-check"]
+      interval: 15s
+      timeout: 10s
+      retries: 12
+      start_period: 40s
+    depends_on:
+      polaris-init:
+        condition: service_completed_successfully
+
+networks:
+  lakehouse-net:
+    name: lakehouse-net
+    ipam:
+      config:
+        - subnet: ${LAKEHOUSE_SUBNET:-172.30.0.0/16}

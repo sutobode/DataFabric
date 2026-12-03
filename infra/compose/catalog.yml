@@ -1,0 +1,76 @@
+# Catalog layer: Apache Polaris (Iceberg REST) on PostgreSQL, storage on SeaweedFS.
+services:
+  polaris-bootstrap:
+    image: apache/polaris-admin-tool:${POLARIS_VERSION:?}
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 512m
+    entrypoint: ["/bin/bash", "/opt/bootstrap.sh"]
+    environment: &polaris-db
+      POLARIS_PERSISTENCE_TYPE: relational-jdbc
+      POLARIS_PERSISTENCE_RELATIONAL_JDBC_DATABASE_TYPE: postgresql
+      QUARKUS_DATASOURCE_JDBC_URL: jdbc:postgresql://postgres:5432/polaris?currentSchema=polaris
+      QUARKUS_DATASOURCE_USERNAME: polaris
+      QUARKUS_DATASOURCE_PASSWORD: ${POLARIS_DB_PASSWORD:?}
+      POLARIS_REALM: ${POLARIS_REALM:-POLARIS}
+      POLARIS_ROOT_CLIENT_ID: ${POLARIS_ROOT_CLIENT_ID:?}
+      POLARIS_ROOT_CLIENT_SECRET: ${POLARIS_ROOT_CLIENT_SECRET:?}
+    volumes:
+      - ../config/polaris/bootstrap.sh:/opt/bootstrap.sh:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  polaris:
+    image: apache/polaris:${POLARIS_VERSION:?}
+    restart: unless-stopped
+    networks: [lakehouse-net]
+    mem_limit: 768m
+    environment:
+      <<: *polaris-db
+      POLARIS_REALM_CONTEXT_REALMS: ${POLARIS_REALM:-POLARIS}
+      AWS_REGION: ${S3_REGION:-us-east-1}
+      AWS_ACCESS_KEY_ID: ${S3_POLARIS_ACCESS_KEY:?}
+      AWS_SECRET_ACCESS_KEY: ${S3_POLARIS_SECRET_KEY:?}
+      JAVA_OPTS_APPEND: -XX:MaxRAMPercentage=70.0
+    ports:
+      - "127.0.0.1:${POLARIS_HOST_PORT:-8181}:8181"
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8182 && printf 'GET /q/health/ready HTTP/1.0\r\n\r\n' >&3 && grep -q '\"UP\"' <&3"]
+      interval: 10s
+      timeout: 5s
+      retries: 18
+      start_period: 30s
+    depends_on:
+      polaris-bootstrap:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
+
+  polaris-init:
+    build:
+      context: ../images/toolbox
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:?}
+    image: datafabric/toolbox:0.1.0
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 256m
+    command: ["init_polaris.py"]
+    environment:
+      POLARIS_URL: http://polaris:8181
+      POLARIS_CATALOG: ${POLARIS_CATALOG:-lakehouse}
+      POLARIS_ROOT_CLIENT_ID: ${POLARIS_ROOT_CLIENT_ID:?}
+      POLARIS_ROOT_CLIENT_SECRET: ${POLARIS_ROOT_CLIENT_SECRET:?}
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+    depends_on:
+      polaris:
+        condition: service_healthy
+
+networks:
+  lakehouse-net:
+    name: lakehouse-net
+    ipam:
+      config:
+        - subnet: ${LAKEHOUSE_SUBNET:-172.30.0.0/16}

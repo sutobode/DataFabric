@@ -1,0 +1,45 @@
+# Test containers (profile "test"; not started by `docker compose up -d`).
+#   docker compose --profile test run --rm e2e
+services:
+  e2e:
+    profiles: [test]
+    build:
+      context: ../images/toolbox
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:?}
+    image: datafabric/toolbox:0.1.0
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 512m
+    working_dir: /work
+    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider", "-v"]
+    command: ["tests/integration"]
+    volumes:
+      - ../../tests:/work/tests:ro
+      - ../../pyproject.toml:/work/pyproject.toml:ro
+    environment:
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      POLARIS_URL: http://polaris:8181
+      SPARK_REMOTE: sc://spark:15002
+      TRINO_HOST: trino
+      POLARIS_CATALOG: ${POLARIS_CATALOG:-lakehouse}
+      POLARIS_ROOT_CLIENT_ID: ${POLARIS_ROOT_CLIENT_ID:?}
+      POLARIS_ROOT_CLIENT_SECRET: ${POLARIS_ROOT_CLIENT_SECRET:?}
+      S3_ADMIN_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?}
+      S3_ADMIN_SECRET_KEY: ${S3_ADMIN_SECRET_KEY:?}
+      S3_POLARIS_ACCESS_KEY: ${S3_POLARIS_ACCESS_KEY:?}
+      S3_POLARIS_SECRET_KEY: ${S3_POLARIS_SECRET_KEY:?}
+      S3_SPARK_ACCESS_KEY: ${S3_SPARK_ACCESS_KEY:?}
+      S3_SPARK_SECRET_KEY: ${S3_SPARK_SECRET_KEY:?}
+      S3_TRINO_ACCESS_KEY: ${S3_TRINO_ACCESS_KEY:?}
+      S3_TRINO_SECRET_KEY: ${S3_TRINO_SECRET_KEY:?}
+      S3_INGESTION_ACCESS_KEY: ${S3_INGESTION_ACCESS_KEY:?}
+      S3_INGESTION_SECRET_KEY: ${S3_INGESTION_SECRET_KEY:?}
+
+networks:
+  lakehouse-net:
+    name: lakehouse-net
+    ipam:
+      config:
+        - subnet: ${LAKEHOUSE_SUBNET:-172.30.0.0/16}

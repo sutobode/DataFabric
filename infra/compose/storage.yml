@@ -1,0 +1,83 @@
+# Storage layer: PostgreSQL (metadata DBs) + SeaweedFS (S3 API) + bucket init.
+x-common: &common
+  restart: unless-stopped
+  networks: [lakehouse-net]
+
+services:
+  postgres:
+    <<: *common
+    image: postgres:${POSTGRES_VERSION:?}
+    mem_limit: 512m
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POLARIS_DB_PASSWORD: ${POLARIS_DB_PASSWORD:?}
+      AIRFLOW_DB_PASSWORD: ${AIRFLOW_DB_PASSWORD:?}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?}
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ../config/postgres/init-databases.sh:/docker-entrypoint-initdb.d/10-init-databases.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d polaris"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+
+  seaweedfs:
+    <<: *common
+    image: chrislusf/seaweedfs:${SEAWEEDFS_VERSION:?}
+    mem_limit: 512m
+    entrypoint: ["/bin/sh", "/opt/entrypoint.sh"]
+    environment:
+      S3_ADMIN_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?}
+      S3_ADMIN_SECRET_KEY: ${S3_ADMIN_SECRET_KEY:?}
+      S3_POLARIS_ACCESS_KEY: ${S3_POLARIS_ACCESS_KEY:?}
+      S3_POLARIS_SECRET_KEY: ${S3_POLARIS_SECRET_KEY:?}
+      S3_SPARK_ACCESS_KEY: ${S3_SPARK_ACCESS_KEY:?}
+      S3_SPARK_SECRET_KEY: ${S3_SPARK_SECRET_KEY:?}
+      S3_TRINO_ACCESS_KEY: ${S3_TRINO_ACCESS_KEY:?}
+      S3_TRINO_SECRET_KEY: ${S3_TRINO_SECRET_KEY:?}
+      S3_INGESTION_ACCESS_KEY: ${S3_INGESTION_ACCESS_KEY:?}
+      S3_INGESTION_SECRET_KEY: ${S3_INGESTION_SECRET_KEY:?}
+    volumes:
+      - seaweedfs-data:/data
+      - ../config/seaweedfs/entrypoint.sh:/opt/entrypoint.sh:ro
+    ports:
+      - "127.0.0.1:${S3_HOST_PORT:-8333}:8333"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  storage-init:
+    build:
+      context: ../images/toolbox
+      args:
+        PYTHON_IMAGE: ${PYTHON_IMAGE:?}
+    image: datafabric/toolbox:0.1.0
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 256m
+    command: ["init_buckets.py"]
+    environment:
+      S3_ENDPOINT: http://seaweedfs:8333
+      S3_REGION: ${S3_REGION:-us-east-1}
+      S3_ADMIN_ACCESS_KEY: ${S3_ADMIN_ACCESS_KEY:?}
+      S3_ADMIN_SECRET_KEY: ${S3_ADMIN_SECRET_KEY:?}
+    depends_on:
+      seaweedfs:
+        condition: service_healthy
+
+volumes:
+  pg-data:
+  seaweedfs-data:
+
+networks:
+  lakehouse-net:
+    name: lakehouse-net
+    ipam:
+      config:
+        - subnet: ${LAKEHOUSE_SUBNET:-172.30.0.0/16}

@@ -1,0 +1,10 @@
+# DataFabric lakehouse (MVP) - start everything from the repo root with:  docker compose up -d
+# Secrets/versions come from .env (copy from .env.example).
+name: datafabric
+
+include:
+  - infra/compose/storage.yml
+  - infra/compose/catalog.yml
+  - infra/compose/compute.yml
+  - infra/compose/test.yml
+  # M3+: orchestration.yml, streaming.yml, bi.yml
