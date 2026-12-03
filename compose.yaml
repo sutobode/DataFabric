@@ -6,5 +6,6 @@ include:
   - infra/compose/storage.yml
   - infra/compose/catalog.yml
   - infra/compose/compute.yml
+  - infra/compose/orchestration.yml
   - infra/compose/test.yml
-  # M3+: orchestration.yml, streaming.yml, bi.yml
+  # M5+: streaming.yml, bi.yml

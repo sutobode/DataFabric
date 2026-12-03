@@ -49,14 +49,17 @@ services:
 
   polaris-init:
     build:
-      context: ../images/toolbox
+      context: ../images/airflow
       args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:?}
-    image: datafabric/toolbox:0.1.0
+        AIRFLOW_IMAGE: apache/airflow:${AIRFLOW_VERSION:?}-python3.11
+        AIRFLOW_VERSION: ${AIRFLOW_VERSION:?}
+    image: datafabric/airflow:${AIRFLOW_VERSION:?}
     restart: "no"
     networks: [lakehouse-net]
     mem_limit: 256m
-    command: ["init_polaris.py"]
+    entrypoint: ["python", "/opt/datafabric/infra/scripts/init_polaris.py"]
+    volumes:
+      - ../scripts:/opt/datafabric/infra/scripts:ro
     environment:
       POLARIS_URL: http://polaris:8181
       POLARIS_CATALOG: ${POLARIS_CATALOG:-lakehouse}

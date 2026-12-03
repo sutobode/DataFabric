@@ -39,11 +39,11 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | Catalog | Apache Polaris (Iceberg REST) | 1.9.1 | Apache-2.0 | relational-jdbc trên PostgreSQL; `stsUnavailable=true`, không credential vending; principal riêng cho Spark/Trino |
 | Xử lý batch + streaming | Spark **1 container** (`local[4]`) chạy **Spark Connect** + Structured Streaming (ADR 0007) | 4.1.4 | Apache-2.0 | Image tự build từ `python:3.11-slim` + JDK 17 và `/opt/spark` copy từ `apache/spark:4.1.4` (image chính thức không có Python); JAR tải sẵn: `iceberg-spark-runtime-4.1_2.13:1.12.0`, `iceberg-aws-bundle:1.12.0`, `hadoop-aws:3.4.2`, `spark-sql-kafka-0-10_2.13:4.1.4` (+ `kafka-clients` 3.9.1, `commons-pool2` 2.12.1), `s3-transfer-manager` + `apache-client` AWS SDK 2.54.17 (cho `s3a`, phải cùng bản SDK trong `iceberg-aws-bundle`). **Không dùng Spark 4.2/4.3** |
 | Query engine | Trino | 484 | Apache-2.0 | `iceberg.catalog.type=rest` (OAuth2 tới Polaris), `fs.native-s3.enabled=true`, `vended-credentials-enabled=false`. MVP chưa bật xác thực, chỉ bind `127.0.0.1` |
-| Orchestration | Apache Airflow (LocalExecutor) | 3.4.0 | Apache-2.0 | Image tự build (Python 3.11 + `pyspark-client==4.1.4`) |
-| Data quality | GX Core | 1.25.x | Apache-2.0 | Kiểm tra Bronze: checksum, số dòng, schema, không trùng |
+| Orchestration | Apache Airflow (`standalone`, LocalExecutor) | 3.4.0 | Apache-2.0 | Image tự build từ `apache/airflow:3.4.0-python3.11` + `7zip` + `pyspark-client==4.1.4`, GX, `trino[sqlalchemy]`. **Dùng chung** cho task ingestion, service init, container test (ADR 0007) |
+| Data quality | GX Core | 1.25.0 | Apache-2.0 | Chạy SQL qua **Trino** (table asset + `row_condition` theo `_source_version`; query asset không đọc được cột trên Trino). Checksum/header kiểm bằng Python |
 | Streaming broker | Apache Kafka (KRaft, 1 node) + kafbat kafka-ui | 4.3.2 / v1.5.1 | Apache-2.0 | Topic `physionet.tpehg.signal`; message JSON |
 | Streaming producer | `signal-replayer` (confluent-kafka 2.16.2, wfdb) | — | Apache-2.0 / MIT | Phát lại tín hiệu EHG TPEHG như monitor đầu giường |
-| Ingestion | Image Python 3.11 + `p7zip` (Deflate64) + requests/boto3/wfdb/pyreadstat | — | OSI | Dùng cho tải/giải nén trong DAG |
+| Ingestion | **Code** trong `ingestion/` chạy trên image `airflow` (gói `7zip` 25.01, LGPL, giải Deflate64) | — | OSI | Không có image ingestion riêng |
 | BI | Apache Superset | 6.1.0 | Apache-2.0 | Image tự build từ `6.1.0-py311` + `trino`, `psycopg2-binary`; chưa dùng cache |
 | Notebook | JupyterLab | 4.x | BSD | Python 3.11 + `pyspark-client`, `trino`, `wfdb` |
 | Secret | File `.env` | — | — | Không commit; `.env.example` giá trị giả; `detect-secrets`; service chỉ đọc qua biến môi trường |
@@ -70,10 +70,10 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | storage + catalog | seaweedfs · postgres · polaris | 0,5g · 0,5g · 0,75g |
 | compute | spark (Spark Connect, `local[4]`, driver 2g) | 3g |
 | query | trino (`-Xmx1G`) | 1,5g |
-| orchestration | airflow (`standalone`, 1 container) | 1,5g |
+| orchestration | airflow (`standalone`, 1 container) | 2g |
 | streaming | kafka (heap 512m) · kafka-ui · signal-replayer | 0,75g · 0,375g · 0,25g |
 | bi | superset · jupyterlab | 1g · 1g |
-| **Tổng trần** | | **≈ 11 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
+| **Tổng trần** | | **≈ 11,5 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
 
 Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạp NCHS mà thiếu RAM: `docker compose stop superset jupyter kafka-ui`. Muốn tăng tốc thì nâng `mem_limit`/driver memory của Spark trước.
 
@@ -112,7 +112,7 @@ Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạ
 - **Pin version** mọi image (không `latest`); version đặt trong `.env`.
 - Mỗi service: `healthcheck`, `restart: unless-stopped`, `mem_limit`, `depends_on: condition: service_healthy`.
 - Named volume cho dữ liệu bền vững; network nội bộ `lakehouse-net`; chỉ expose cổng UI/API cần thiết, bind `127.0.0.1`.
-- Image tự build: `infra/images/<service>/Dockerfile`. File cấu hình mount: `infra/config/<service>/`.
+- Chỉ build image cho **dịch vụ** (`infra/images/<service>/Dockerfile`: hiện `spark`, `airflow`). **Luồng dữ liệu là code** mount vào container, không tạo image theo pipeline. File cấu hình mount: `infra/config/<service>/`; script khởi tạo: `infra/scripts/`.
 
 ### Python / PySpark
 - Python 3.11+, `ruff` (lint + format), type hint đầy đủ, `pytest`.

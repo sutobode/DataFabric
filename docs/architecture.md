@@ -134,7 +134,7 @@ flowchart TB
         end
 
         subgraph G_ORC["orchestration"]
-            AFA["airflow standalone :8088<br/>1,5g"]
+            AFA["airflow standalone :8088<br/>2g"]
         end
 
         subgraph G_STR["streaming"]
@@ -280,7 +280,7 @@ flowchart LR
 |---|---|---|
 | storage + catalog | SeaweedFS 0,5 · PostgreSQL 0,5 · Polaris 0,75 | 1,75 GB |
 | compute + query | Spark (1 container) 3 · Trino 1,5 | 4,5 GB |
-| orchestration | Airflow standalone | 1,5 GB |
+| orchestration | Airflow standalone | 2 GB |
 | streaming | Kafka 0,75 · kafka-ui 0,375 · replayer 0,25 | 1,4 GB |
 | bi | Superset 1 · JupyterLab 1 | 2 GB |
-| **Tổng** | | **≈ 11 GB** |
+| **Tổng** | | **≈ 11,5 GB** |

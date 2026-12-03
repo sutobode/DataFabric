@@ -111,24 +111,26 @@
 
 ## M3 — Orchestration + khung ingestion
 
-- [ ] **M3.1 Image ingestion** · S · Dep: M0.2
-  - Python 3.11 + `p7zip-full` (giải nén Deflate64) + `requests`, `boto3`, `wfdb`, `pyreadstat`, `confluent-kafka==2.16.2`, `pyspark-client==4.1.4`.
-  - DoD: `7z x` giải nén được file Deflate64 mẫu.
+- [x] ~~**M3.1 Image ingestion**~~ — **gộp vào image `airflow`** (ADR 0007: chỉ build image dịch vụ, luồng dữ liệu là code). Image `airflow` có `7zip` 25.01 (Deflate64). `confluent-kafka`, `wfdb` thêm khi làm M4.6/M5.
+  - DoD còn lại: `7z x` giải nén file Deflate64 — kiểm ở M4.2 với zip NCHS thật.
 
-- [ ] **M3.2 Airflow 3.4.0** · M · Dep: M1.1, M2.2, M3.1
+- [x] **M3.2 Airflow 3.4.0** · M · Dep: M1.1, M2.2, M3.1
   - Image `apache/airflow:3.4.0` (Python 3.11) + `pyspark-client==4.1.4`, provider `trino`, `great-expectations`, thư viện `common/` + `ingestion/`.
   - Compose dựa trên bản chính thức, đổi sang **LocalExecutor** (bỏ Redis/Celery/flower); api-server, scheduler, dag-processor, triggerer.
   - DoD: DAG `smoke_test` (Airflow 3 SDK) gọi Spark Connect + Trino thành công.
+  - ✅ 03/12: `airflow standalone` 1 container (ADR 0007), LocalExecutor, metadata PostgreSQL, UI `127.0.0.1:8088` không đăng nhập (MVP). DAG `unicef_bronze` gọi Spark Connect + Trino thành công (thay cho DAG smoke riêng). RAM rảnh 1,1 GB / đỉnh 1,6 GB, trần 2 GB.
 
-- [ ] **M3.3 Thư viện `common/` + khung ingestion** · M · Dep: M3.1
+- [x] **M3.3 Thư viện `common/` + khung ingestion** · M · Dep: M3.1
   - `config.py`, `s3.py`, `download.py` (retry/backoff, resume, SHA-256), `spark.py` (session Spark Connect), `iceberg.py` (create-if-not-exists, overwrite partition, cột kỹ thuật), `ingestion_log.py`, `dq.py` (GX: số dòng, schema, không trùng, checksum).
   - Cấu hình nguồn YAML (`ingestion/sources/<source>.yaml`) → DAG sinh từ template.
   - DoD: unit test pass.
+  - ✅ 03/12: `common/{config,s3,download,spark,iceberg,ingestion_log}.py`, `ingestion/framework.py` (raw + manifest SHA-256 idempotent, load, log), `quality/bronze_dq.py` (GX qua Trino + check Python). Cấu hình nguồn bằng **module Python** (`ingestion/sources/<source>.py`) thay YAML — đơn giản hơn cho MVP; YAML chỉ dùng cho layout fixed-width NCHS (M4.1). Unit test: `docker compose --profile test run --rm tests` (7 pass).
 
-- [ ] **M3.4 Nguồn đầu tiên: UNICEF SDMX** · S · Dep: M3.2, M3.3
+- [x] **M3.4 Nguồn đầu tiên: UNICEF SDMX** · S · Dep: M3.2, M3.3
   - `NT_BW_LBW` (CSV, ~6.573 dòng, `labels=both`) + snapshot DSD/codelist. `NT_BW_UNW` không có dữ liệu → bỏ.
   - Bảng `bronze.unicef__nutrition_observations`, `bronze.unicef__codelists`.
   - DoD: đạt "Bronze xong"; giá trị Việt Nam khớp data.unicef.org; chạy lại không trùng.
+  - ✅ 03/12: 6.573 dòng = file gốc; chạy lại cùng version vẫn 6.573; 8 check DQ đạt; VNM 2000 = 9,9095%, 2020 = 6,3112%; tài liệu `docs/sources/unicef.md`. `bronze.unicef__codelists` **không cần**: `labels=both` đã kèm nhãn trong từng dòng. ⚠️ Đối chiếu tay với data.unicef.org chưa làm (trang chặn truy cập tự động) — nhờ bạn kiểm 1 giá trị.
 
 ---
 

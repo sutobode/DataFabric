@@ -1,23 +1,40 @@
-# Test containers (profile "test"; not started by `docker compose up -d`).
-#   docker compose --profile test run --rm e2e
+# Test containers (profile "test"; not started by `docker compose up -d`). They reuse the
+# airflow image (same Python deps as the pipelines) and run code mounted from the repo.
+#   docker compose --profile test run --rm tests   # unit tests (no stack needed)
+#   docker compose --profile test run --rm e2e     # integration tests on the running stack
+x-test: &test
+  profiles: [test]
+  build:
+    context: ../images/airflow
+    args:
+      AIRFLOW_IMAGE: apache/airflow:${AIRFLOW_VERSION:?}-python3.11
+      AIRFLOW_VERSION: ${AIRFLOW_VERSION:?}
+  image: datafabric/airflow:${AIRFLOW_VERSION:?}
+  restart: "no"
+  networks: [lakehouse-net]
+  mem_limit: 1g
+  working_dir: /opt/datafabric
+  entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider", "-v"]
+  volumes:
+    - ../../tests:/opt/datafabric/tests:ro
+    - ../../common:/opt/datafabric/common:ro
+    - ../../ingestion:/opt/datafabric/ingestion:ro
+    - ../../quality:/opt/datafabric/quality:ro
+    - ../../orchestration:/opt/datafabric/orchestration:ro
+    - ../../pyproject.toml:/opt/datafabric/pyproject.toml:ro
+
 services:
-  e2e:
-    profiles: [test]
-    build:
-      context: ../images/toolbox
-      args:
-        PYTHON_IMAGE: ${PYTHON_IMAGE:?}
-    image: datafabric/toolbox:0.1.0
-    restart: "no"
-    networks: [lakehouse-net]
-    mem_limit: 512m
-    working_dir: /work
-    entrypoint: ["python", "-m", "pytest", "-p", "no:cacheprovider", "-v"]
-    command: ["tests/integration"]
-    volumes:
-      - ../../tests:/work/tests:ro
-      - ../../pyproject.toml:/work/pyproject.toml:ro
+  tests:
+    <<: *test
+    command: ["tests/unit"]
     environment:
+      PYTHONPATH: /opt/datafabric
+
+  e2e:
+    <<: *test
+    command: ["tests/integration"]
+    environment:
+      PYTHONPATH: /opt/datafabric
       S3_ENDPOINT: http://seaweedfs:8333
       S3_REGION: ${S3_REGION:-us-east-1}
       POLARIS_URL: http://polaris:8181
