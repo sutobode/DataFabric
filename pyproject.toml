@@ -1,0 +1,24 @@
+[project]
+name = "datafabric-lakehouse"
+version = "0.1.0"
+description = "Open-source lakehouse for preterm birth (PTB) and low birth weight (LBW) data - Bronze ingestion"
+requires-python = ">=3.11"
+license = { text = "Apache-2.0" }
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8", "boto3>=1.35", "requests>=2.32"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "N", "S", "ANN"]
+ignore = ["S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "ANN"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["integration: needs the running Docker Compose stack"]
