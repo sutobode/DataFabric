@@ -4,7 +4,7 @@
 > **Phân công:** phần này (lakehouse + Bronze đầy đủ + tài liệu nguồn) do mình làm; Silver/Gold/dashboard/ML do các thành viên khác đảm nhận, dựa trên tài liệu `docs/sources/`.
 > Làm theo hai mức: **MVP** (làm trước) và **Sau MVP** (bổ sung khi MVP chạy ổn). Silver/Gold/dashboard phân tích/ML nằm trong [Backlog](#backlog--ngoài-phạm-vi-hiện-tại).
 >
-> **Stack MVP:** SeaweedFS 4.56 · PostgreSQL 17 · Apache Polaris 1.9.1 · Iceberg 1.12.0 (v2) · Spark 4.1.4 (master/worker + Spark Connect, Python 3.11) · Trino 484 · Airflow 3.4.0 (LocalExecutor) · GX Core 1.25 · Kafka 4.3.2 (KRaft) + kafka-ui · Superset 6.1.0 · JupyterLab.
+> **Stack MVP:** SeaweedFS 4.56 · PostgreSQL 17 · Apache Polaris 1.9.1 · Iceberg 1.12.0 (v2) · Spark 4.1.4 (1 container local[4] + Spark Connect, ADR 0007) · Trino 484 · Airflow 3.4.0 (LocalExecutor) · GX Core 1.25 · Kafka 4.3.2 (KRaft) + kafka-ui. Superset, JupyterLab: Sau MVP (ADR 0008).
 > Chi tiết kỹ thuật, cấu hình và rủi ro: `docs/implementation-analysis.md`.
 >
 > Ký hiệu: `[ ]` chưa làm · `[x]` xong · **Effort**: S (≤ 1 ngày), M (2–3 ngày), L (≥ 1 tuần) · **Dep**: phụ thuộc · ❓ = phải chứng minh bằng smoke test.
@@ -22,7 +22,7 @@
 | M3 | Orchestration + khung ingestion | DAG nạp nguồn nhỏ (UNICEF) end-to-end |
 | M4 | Nạp Bronze các nguồn lõi | Mọi nguồn lõi đạt "Bronze xong" |
 | M5 | Streaming | Tín hiệu TPEHG phát lại xuất hiện trong Bronze |
-| M6 | Khai thác | Superset & Jupyter đọc Bronze |
+| M6 | ~~Khai thác~~ | Chuyển Sau MVP (ADR 0008) |
 | M7 | Hoàn thiện MVP | Test e2e pass, runbook |
 
 **Tiêu chí "Bronze xong" cho một nguồn:**
@@ -52,7 +52,7 @@
   - `compose.yaml` ở thư mục gốc, `include` `infra/compose/{storage,catalog,compute,orchestration,streaming,bi}.yml`; `.env` ở thư mục gốc; network `lakehouse-net` (subnet cố định); cổng bind `127.0.0.1`.
   - Service MVP không gắn profile; profile `test` cho container `tests`/`e2e`.
   - Quy ước service khởi tạo chạy một lần (`depends_on: service_completed_successfully`, script idempotent).
-  - DoD: `docker compose config` hợp lệ; `docker compose up -d` trên máy sạch dựng được toàn bộ stack đã có (tăng dần theo từng bước M1–M6).
+  - DoD: `docker compose config` hợp lệ; `docker compose up -d` trên máy sạch dựng được toàn bộ stack đã có (tăng dần theo từng bước M1–M5).
   - ✅ 03/12: `compose.yaml` include `storage.yml`, `catalog.yml`, `test.yml`; subnet `172.30.0.0/16`; `down` → `up` chạy lại init không lỗi.
 
 - [x] **M0.4 ADR** · S
@@ -150,9 +150,10 @@
   - DoD: số dòng khớp guide từng năm 2020–2025 (2020: 3.619.826 … 2025: 3.619.990; territories 23.484 … 22.372); không OOM.
   - ✅ 03/12: 2025 xong (US 3.619.990, lãnh thổ 22.372; toàn bộ DQ đạt; PTB 10,41 % khớp CDC). Thiết kế thực tế: raw `raw-files/nchs/<dataset>/<version>/`, giải nén `7z e -so` stream thẳng lên `staging/` (không cần đĩa tạm), Spark Connect (không `spark-submit`). DQ phát hiện 2 vị trí không có trong User Guide 2025 (451, 513) → thêm `UNDOC_451`, `UNDOC_513`. SeaweedFS 512m bị OOM khi ghi → nâng 1g + `GOMEMLIMIT`. Chạy lại 2025: không tải lại zip, không nhân bản dòng. Backfill 2020–2024 đang chạy.
 
-- [ ] **M4.3 NCHS Linked Birth/Infant Death** · M · Dep: M4.2
+- [x] **M4.3 NCHS Linked Birth/Infant Death** · M · Dep: M4.2
   - `2024PE2023CO.zip` (432 MB, deflate) → 4 bảng: `bronze.nchs__linked_den_2024` (3.638.436), `__linked_den_2023` (3.605.081), `__linked_num_2024` (19.836), `__linked_num_2023` (19.947); layout YAML từ `24PE23CO_linkedUG.pdf`.
   - DoD: số dòng khớp guide.
+  - ✅ 03/12: zip có 8 file (US + lãnh thổ PR/Guam), nên thiết kế lại thành 4 bảng `nchs__linked_{den,num}_{us,territories}` partition `data_year`. Layout sinh từ guide (`ingestion/tools/nchs_linked_layout.py`, 284 trường; sửa lỗi guide, thêm `EXTRA_FIELDS` 1330–1345 và `UNDOC_1643`). File stream thẳng từ zip lên S3 (`ingestion/fixedwidth.py`). Cả 8 file khớp số dòng guide; cohort 2023 có 19.772 dòng `CO_SEQNUM` (khớp guide); PTB US 2024 = 10,4008 % (trùng Natality); DQ đạt toàn bộ. Tài liệu `docs/sources/nchs_linked.md`.
 
 - [x] **M4.4 WHO GHO** · S · Dep: M3.3
   - Endpoint cấu hình được (mặc định `ghoapi.azureedge.net`); `LBW_PREVALENCE` (4.368), `PRETERMBIRTH_RATE` (1.408), `PRETERMBIRTH_NUMBER` (1.408) + indicator catalog + dimension COUNTRY. JSON thô lưu raw.
@@ -198,13 +199,15 @@
 
 ---
 
-## M6 — Khai thác
+## M6 — Khai thác → **chuyển Sau MVP** (ADR 0008, chủ dự án quyết định 03/12/2026)
 
-- [ ] **M6.1 Superset 6.1.0** · S · Dep: M2.3, M1.1
+> Phạm vi là lakehouse + Bronze; dashboard/khai thác thuộc Silver/Gold. Khai thác Bronze trong MVP qua Trino (CLI hoặc `127.0.0.1:8080`) và Spark Connect. Kế hoạch cũ giữ lại bên dưới để làm sau.
+
+- [-] **M6.1 Superset 6.1.0** · S · Dep: M2.3, M1.1
   - Image tự build từ `apache/superset:6.1.0-py311` + `trino`, `psycopg2-binary`; kết nối Trino; dashboard "Data inventory" (số dòng theo nguồn/năm, lần nạp gần nhất, kết quả DQ từ `_ingestion_log`, `_dq_results`). Export dashboard vào repo.
   - DoD: dashboard hiển thị đúng sau khi nạp.
 
-- [ ] **M6.2 JupyterLab** · S · Dep: M2.2, M2.3
+- [-] **M6.2 JupyterLab** · S · Dep: M2.2, M2.3
   - Image Python 3.11 + `pyspark-client==4.1.4`, `trino`, `pandas`, `wfdb`, `matplotlib`; notebook mẫu: truy vấn NCHS qua Trino, vẽ một bản ghi TPEHG, đọc bảng streaming.
   - DoD: notebook chạy từ đầu đến cuối trên stack sạch.
 
@@ -216,7 +219,7 @@
   - DAG hàng tuần: `rewrite_data_files` (quan trọng với bảng streaming), `expire_snapshots`, `remove_orphan_files`.
   - DoD: số file nhỏ của bảng streaming giảm.
 
-- [ ] **M7.2 Test end-to-end** · M · Dep: M3.4, M5.3, M6.1
+- [ ] **M7.2 Test end-to-end** · M · Dep: M3.4, M5.3
   - `docker compose --profile test run --rm e2e`: dựng stack → nạp UNICEF → DQ → Trino query → phát lại 1 bản ghi TPEHG → kiểm tra bảng streaming.
   - DoD: pass bằng một lệnh.
 
@@ -258,6 +261,6 @@
 | SeaweedFS thiếu API S3 cho Iceberg/Trino | M1.2, M2.2–M2.3 | Tinh chỉnh cấu hình `s3.*`; cuối cùng: Garage/Ceph RGW (ADR) |
 | `CALL` Iceberg qua Spark Connect | M2.2 | ✅ Đã kiểm chứng chạy được (03/12) |
 | Layout NCHS sai | M4.1–M4.2 | Kiểm số dòng, độ dài dòng, phân bố trường với guide |
-| Thiếu RAM khi backfill NCHS | M4.2 | Một năm/lần; `docker compose stop superset jupyter` khi backfill |
+| Thiếu RAM khi backfill NCHS | M4.2 | Một năm/lần; pool Airflow `spark_heavy` (1 slot) cho mọi load lớn |
 | World Bank 502, WHO đổi API | M4.4–M4.5 | Retry/backoff, endpoint cấu hình được |
 | CPU laptop giới hạn nhiệt | M4.2 | Giới hạn core Spark, chạy backfill ngoài giờ |

@@ -9,7 +9,7 @@ Kiểm chứng 02–03/12/2026 (chi tiết: `docs/verification-report.md`). Khi 
 | Nguồn | Truy cập | Định dạng | Quy mô | License / điều khoản | Bảng Bronze |
 |---|---|---|---|---|---|
 | CDC NCHS Natality 2016–2025 | `https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Datasets/DVS/natality/Nat{YYYY}us.zip` (+ `Nat{YYYY}ps.zip` lãnh thổ) — tên file viết hoa không đồng nhất, khai báo theo năm | zip **Deflate64** (giải bằng `7z`), 1 file `.txt` fixed-width | ~3,6–4,0 triệu dòng/năm | Public use; **cấm tái định danh, cấm liên kết** | `nchs__natality_us`, `nchs__natality_territories` |
-| NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `2024PE2023CO.zip` (432 MB, deflate thường) + file `-PS` lãnh thổ | 4 file fixed-width | xem bảng 3 | như trên | `nchs__linked_den_*`, `nchs__linked_num_*` |
+| NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `2024PE2023CO.zip` (432 MB, deflate thường) + file `-PS` lãnh thổ | 8 file fixed-width (4 mỗi zip) | xem bảng 3 | như trên | `nchs__linked_den_*`, `nchs__linked_num_*` |
 | WHO GHO | `https://ghoapi.azureedge.net/api/<IndicatorCode>` (OData, không phân trang). Endpoint cũ sắp ngừng → URL cấu hình được | JSON | LBW_PREVALENCE 4368 · PRETERMBIRTH_RATE 1408 · PRETERMBIRTH_NUMBER 1408 dòng | WHO terms (ghi nguồn) | `who_gho__observations` |
 | UNICEF SDMX | `https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/data/UNICEF,NUTRITION,1.0/.NT_BW_LBW.......?format=csv&labels=both` | CSV | 6573 dòng | UNICEF terms (ghi nguồn) | `unicef__nutrition_observations` |
 | World Bank WDI | API v2, `per_page=20000`; endpoint dữ liệu có lúc trả 502 → retry/backoff | JSON | tuỳ chỉ số | CC BY 4.0 | `worldbank__wdi_observations` |
@@ -42,12 +42,16 @@ Ghi chú:
 
 ## 3. NCHS Linked 2024PE2023CO
 
-| File | Số dòng | Độ dài dòng |
-|---|---|---|
-| Denominator 2024 | 3.638.436 | 1346 |
-| Denominator 2023 | 3.605.081 | 1346 |
-| Numerator 2024 | 19.836 | 1743 |
-| Numerator 2023 | 19.947 | 1743 |
+2 zip (`2024PE2023CO.zip` US, `2024PE2023CO-PS.zip` Puerto Rico + Guam) × 4 file. Chi tiết, lỗi layout đã sửa và cách nối cohort: `docs/sources/nchs_linked.md`.
+
+| File | US | Lãnh thổ | Độ dài dòng |
+|---|---|---|---|
+| Denominator 2024 | 3.638.436 | 20.524 | 1346 |
+| Numerator 2024 (tử vong 2024) | 19.836 | 162 | 1743 |
+| Denominator 2023 (cohort, có `CO_SEQNUM`) | 3.605.081 | 21.026 | 1346 |
+| Numerator 2023 (tử vong 2023) | 19.947 | 170 | 1743 |
+
+Cohort 2023 = 19.772 ca tử vong (den 2023 có `CO_SEQNUM`).
 
 ## 4. Tuỳ chọn (chỉ demo/test pipeline — KHÔNG dùng làm nguồn PTB/LBW)
 PhysioNet CTU-CHB (chỉ ≥ 36 tuần), UCI CTG, UCI Maternal Health Risk (1013 dòng, không có kết cục PTB/LBW), Synthea (không có tuổi thai/cân nặng).

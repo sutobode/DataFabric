@@ -57,6 +57,20 @@ services:
       trino:
         condition: service_healthy
 
+  # One-shot, idempotent: Airflow objects that DAGs rely on (``pools set`` is an upsert).
+  # spark_heavy = 1 slot: multi-GB Spark loads (NCHS) never run concurrently (RAM, ADR 0007).
+  airflow-init:
+    image: datafabric/airflow:${AIRFLOW_VERSION:?}
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 512m
+    environment: *airflow-env
+    entrypoint: ["airflow"]
+    command: ["pools", "set", "spark_heavy", "1", "Multi-GB Spark loads, one at a time (ADR 0007)"]
+    depends_on:
+      airflow:
+        condition: service_healthy
+
 volumes:
   airflow-logs:
 

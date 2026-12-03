@@ -64,7 +64,7 @@ def nchs_natality_bronze() -> None:
 
             return nchs_natality.stage(manifest)
 
-        @task(task_id=f"load_{kind}")
+        @task(task_id=f"load_{kind}", pool="spark_heavy")  # one multi-GB load at a time
         def load(staged: dict, run_id: str | None = None) -> dict:
             from ingestion.sources import nchs_natality
 

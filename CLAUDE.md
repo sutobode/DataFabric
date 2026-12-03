@@ -2,6 +2,8 @@
 
 Hướng dẫn cho Claude Code khi làm việc trong repo này. Trả lời và viết tài liệu bằng **tiếng Việt**; tên biến, code, commit message bằng **tiếng Anh**.
 
+**Bắt đầu mỗi phiên: đọc `PROGRESS.md`** (trạng thái hiện tại, việc đang chạy, bước tiếp theo) và cập nhật nó khi xong việc hoặc trước khi kết thúc phiên.
+
 Tài liệu liên quan: `TASKS.md` (kế hoạch MVP), `docs/implementation-analysis.md` (phân tích kỹ thuật trước triển khai), `docs/architecture.md` (sơ đồ), `docs/verification-report.md` (kiểm chứng nguồn dữ liệu).
 
 ## 1. Tổng quan dự án
@@ -44,8 +46,6 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | Streaming broker | Apache Kafka (KRaft, 1 node) + kafbat kafka-ui | 4.3.2 / v1.5.1 | Apache-2.0 | Topic `physionet.tpehg.signal`; message JSON |
 | Streaming producer | `signal-replayer` (confluent-kafka 2.16.2, wfdb) | — | Apache-2.0 / MIT | Phát lại tín hiệu EHG TPEHG như monitor đầu giường |
 | Ingestion | **Code** trong `ingestion/` chạy trên image `airflow` (gói `7zip` 25.01, LGPL, giải Deflate64) | — | OSI | Không có image ingestion riêng |
-| BI | Apache Superset | 6.1.0 | Apache-2.0 | Image tự build từ `6.1.0-py311` + `trino`, `psycopg2-binary`; chưa dùng cache |
-| Notebook | JupyterLab | 4.x | BSD | Python 3.11 + `pyspark-client`, `trino`, `wfdb` |
 | Secret | File `.env` | — | — | Không commit; `.env.example` giá trị giả; `detect-secrets`; service chỉ đọc qua biến môi trường |
 
 ### 2.2 Sau MVP (thiết kế đích — chưa làm)
@@ -58,6 +58,7 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | Phân quyền 3 lớp + audit | Trino file-based (+ group sync từ Keycloak), Polaris RBAC, key S3 theo service; audit → Loki |
 | Monitoring | Prometheus (Apache-2.0), Grafana, Loki (AGPL), Alloy, cAdvisor, JMX exporter |
 | Streaming mở rộng | Kafka Connect (Debezium 3.7.1) + Iceberg sink 1.12.0 (build từ mã nguồn) + Apicurio Registry 3.3.6, Avro |
+| BI / notebook (ADR 0008) | Apache Superset 6.1.0 (image từ `6.1.0-py311` + `trino`, `psycopg2-binary`), JupyterLab 4.x (BSD; `pyspark-client`, `trino`, `wfdb`) |
 | Tiện ích | Spark History Server, Valkey (BSD) |
 | Vận hành | Backup/khôi phục, registry image nội bộ (CNCF Distribution) |
 
@@ -72,10 +73,9 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | query | trino (`-Xmx1G`) | 1,5g |
 | orchestration | airflow (`standalone`, 1 container) | 2g |
 | streaming | kafka (heap 512m) · kafka-ui · signal-replayer | 0,75g · 0,375g · 0,25g |
-| bi | superset · jupyterlab | 1g · 1g |
-| **Tổng trần** | | **≈ 12 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
+| **Tổng trần** | | **≈ 10 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
 
-Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạp NCHS mà thiếu RAM: `docker compose stop superset jupyter kafka-ui`. Muốn tăng tốc thì nâng `mem_limit`/driver memory của Spark trước.
+Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạp NCHS mà thiếu RAM: `docker compose stop kafka-ui signal-replayer`. Muốn tăng tốc thì nâng `mem_limit`/driver memory của Spark trước.
 
 ## 3. Kiến trúc dữ liệu — Medallion
 
@@ -162,7 +162,7 @@ docker compose up -d --build                  # build lại sau khi sửa Docker
 docker compose up -d seaweedfs polaris        # chỉ bật một số service (khi phát triển)
 docker compose ps                             # trạng thái + health
 docker compose logs -f trino                  # log một service
-docker compose stop superset jupyter          # tạm dừng để nhường RAM
+docker compose stop kafka-ui signal-replayer  # tạm dừng để nhường RAM
 docker compose down                           # tắt, GIỮ dữ liệu
 docker compose down -v                        # tắt và XOÁ SẠCH dữ liệu — chỉ khi được xác nhận
 docker stats                                  # RAM/CPU từng container

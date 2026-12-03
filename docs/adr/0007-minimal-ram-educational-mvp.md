@@ -15,17 +15,17 @@ Người dùng xác định MVP mang tính **giáo dục**, cần **ít RAM nh�
 | PostgreSQL | 1 GB | 512 MB |
 | Kafka | 1,5 GB | 768 MB (heap 512 MB) |
 | kafka-ui | 512 MB | 384 MB |
-| Superset / Jupyter | 1 / 1,5 GB | 1 / 1 GB |
+| Superset / Jupyter | 1 / 1,5 GB | — (Sau MVP, ADR 0008) |
 | SeaweedFS | 1 GB | 1 GB (thử 512 MB: OOM khi Spark ghi NCHS US 03/12/2026; `GOMEMLIMIT=768MiB`) |
-| **Tổng trần** | ≈ 23 GB | **≈ 12 GB** |
+| **Tổng trần** | ≈ 23 GB | **≈ 10 GB** (bỏ Superset/Jupyter, ADR 0008) |
 
 - Job batch (kể cả NCHS) và Structured Streaming đều chạy qua Spark Connect trên container `spark`; không còn `spark-submit` vào cụm. Streaming dùng `trigger(availableNow=True)` do Airflow gọi định kỳ (không giữ query chạy liên tục).
 - NCHS xử lý **từng năm một**, `spark.sql.shuffle.partitions` nhỏ (8).
 
 ## Image
-Chỉ build image cho **dịch vụ** cần thêm thứ mà image chính thức không có: `spark` (Python 3.11 + JAR), `airflow` (7zip + Spark Connect client + GX + Trino client); sau này `superset`, `jupyter`. **Luồng dữ liệu là code** (`ingestion/`, `quality/`, `orchestration/dags/`, `streaming/`, `infra/scripts/`) mount vào container, không đóng image riêng. Image `airflow` dùng chung cho task ingestion, service khởi tạo một lần (`storage-init`, `polaris-init`), container test (`tests`, `e2e`) và sau này `signal-replayer`.
+Chỉ build image cho **dịch vụ** cần thêm thứ mà image chính thức không có: `spark` (Python 3.11 + JAR), `airflow` (7zip + Spark Connect client + GX + Trino client); `superset`, `jupyter` chuyển Sau MVP (ADR 0008). **Luồng dữ liệu là code** (`ingestion/`, `quality/`, `orchestration/dags/`, `streaming/`, `infra/scripts/`) mount vào container, không đóng image riêng. Image `airflow` dùng chung cho task ingestion, service khởi tạo một lần (`storage-init`, `polaris-init`), container test (`tests`, `e2e`) và sau này `signal-replayer`.
 
 ## Hệ quả
 - Không minh hoạ được cụm phân tán thật; muốn mở rộng thì thêm lại master/worker (đổi `spark.master`), code job không đổi vì đi qua Spark Connect.
 - Nạp NCHS chậm hơn (4 core, 2 GB) — chấp nhận cho mục đích giáo dục.
-- Không cần `.wslconfig`; có thể dừng `superset`, `jupyter`, `kafka-ui` khi không dùng.
+- Không cần `.wslconfig`; có thể dừng `kafka-ui`, `signal-replayer` khi không dùng.
