@@ -20,7 +20,7 @@ Tin nhắn mẫu:
 >
 > Sau đó đọc mục "Tài liệu cho người mới" trong README (lộ trình 7 bước), phần vai trò của bạn trong `docs/team-guide.md`. Chi tiết cài đặt và xử lý sự cố: `docs/runbook/local-setup.md`.
 
-Sau khi gửi, người bàn giao vẫn cần quyết định: dựng Superset theo ADR 0008 hay chưa; phân công ai làm bảng nào (Backlog trong `TASKS.md`). Có Bronze mới (năm NCHS mới) thì xuất snapshot mới (`docs/runbook/snapshot.md`) và gửi lại.
+Các thành viên tự tổ chức việc của mình theo `docs/team-guide.md`. Có Bronze mới (năm NCHS mới) thì xuất snapshot mới (`docs/runbook/snapshot.md`) và gửi lại.
 
 ## 1. Hiện trạng bàn giao
 

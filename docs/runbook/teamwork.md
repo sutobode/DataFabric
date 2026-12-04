@@ -32,7 +32,7 @@ Có hai cách tổ chức:
   - `docker compose exec airflow dbt build -s <model>+` chạy đạt, gồm cả test;
   - `docker compose --profile test run --rm tests` đạt;
   - lint đạt (`pre-commit run --all-files`, hoặc `ruff check` và `ruff format --check`).
-- **Chia việc theo bảng** để tránh sửa trùng file. Mỗi bảng Silver/Gold có một người chịu trách nhiệm. Ghi phân công vào Backlog trong `TASKS.md`.
+- Mỗi người làm trong thư mục và nhánh của vai trò mình (`docs/team-guide.md` A6) để tránh sửa trùng file.
 - **Đặt tên** theo CLAUDE.md mục 3: `silver.<entity>`, `gold.<fact|dim|mart|ml>_<name>`. Bảng thử nghiệm cá nhân đặt tiền tố `zz_<tên>_`, không merge vào `master`.
 - **Đổi tên/xoá cột** của bảng đã có người dùng: viết ADR, báo cả nhóm.
 - **Không commit:** `backups/`, file `.tar`, dữ liệu tải về, kết quả chứa số liệu cá thể.

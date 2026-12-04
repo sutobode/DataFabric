@@ -38,9 +38,9 @@
 - Snapshot chia sẻ: `backups/datafabric-snapshot-20261204T033805Z.tar` (3,6 GB, chứa `.env`, không commit). Xem `docs/runbook/snapshot.md`.
 - `silver`, `gold` đang trống. Bảng thử của e2e và dbt đã được xoá sau khi chạy.
 
-## 4. Việc tiếp theo (cần chủ dự án quyết định)
-1. Cách nhóm cùng khai thác: (A) mỗi người một bản (snapshot + Git), dùng được ngay; hay (B) một máy chủ dùng chung trong LAN, cần mở cổng ra LAN và bật xác thực (Keycloak hoặc mật khẩu Trino/Airflow), là hạng mục Sau MVP. Đang chờ trả lời.
-2. Giai đoạn sau (nhóm khác): Silver/Gold theo `docs/handoff.md` và `transform/README.md`; các hạng mục Sau MVP trong `CLAUDE.md` mục 2.2 chỉ làm khi được yêu cầu.
+## 4. Việc tiếp theo
+- Bàn giao: chủ dự án gửi repo + snapshot cho thành viên (`docs/handoff.md` mục 0). Nhóm làm theo cách A (mỗi người một bản). **Không phân công**: các thành viên tự tổ chức theo `docs/team-guide.md`.
+- Giai đoạn sau (nhóm khác): Silver/Gold/Model/Visualization. Các hạng mục Sau MVP (`CLAUDE.md` mục 2.2, gồm Superset theo ADR 0008) chỉ làm khi được yêu cầu.
 
 ## 5. Quyết định và bẫy cần nhớ
 - **RAM** (ADR 0007/0008): tổng `mem_limit` ≈ 10 GB. SeaweedFS 1g + `GOMEMLIMIT` (512m bị OOM khi Spark ghi NCHS). Spark 3g, 1 container `local[4]`. Airflow 2g: upload stream giới hạn `max_in_memory_upload_chunks=3`.
@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | Bỏ nội dung phân công trong tài liệu (chủ dự án: không phân công) |
 | 04/12/2026 | Hoàn thiện tài liệu bàn giao: `handoff.md` mục 0 (gửi gì, tin nhắn mẫu cho thành viên); `local-setup.md`, README, `snapshot.md` khớp với `.env` đã commit (bỏ bước tạo/lấy `.env`, sửa thông báo lỗi, mục 8 theo lộ trình 7 bước); bỏ gợi ý `host.docker.internal` |
 | 04/12/2026 | Thử lại bản clone sạch từ GitHub + snapshot (project `dftest`, đã xoá): 14 service OK, `21829290`, dbt debug OK, e2e 38/38, unit 63/63, 4 UI trả về 200/302. Commit `.env` theo quyết định chủ dự án (ADR 0011), bước lấy `.env` từ snapshot thành tuỳ chọn |
 | 04/12/2026 | Một lộ trình đọc duy nhất 7 bước cho thành viên mới (README, `docs/README.md`, `handoff.md` mục 2, `team-guide.md`): cài đặt → kiến trúc → điều khoản → chuẩn làm việc/vai trò → dữ liệu Bronze → công cụ |
