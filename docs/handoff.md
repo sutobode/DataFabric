@@ -1,6 +1,6 @@
 # Hướng dẫn bàn giao: làm tiếp Silver / Gold trên lakehouse
 
-Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Đọc file này trước, rồi đi theo các liên kết. Mục lục toàn bộ tài liệu: `docs/README.md`. Mục tiêu: **dựng được stack bằng một lệnh, hiểu Bronze, rồi bắt đầu Silver/Gold mà không cần cài thêm gì hay hỏi lại người làm Bronze.**
+Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Lộ trình đọc cho thành viên mới: mục 2 (giống `docs/team-guide.md`). Mục lục toàn bộ tài liệu: `docs/README.md`. Mục tiêu: **dựng được stack bằng một lệnh, hiểu Bronze, rồi bắt đầu Silver/Gold mà không cần cài thêm gì hay hỏi lại người làm Bronze.**
 
 ## 1. Hiện trạng bàn giao
 
@@ -17,21 +17,17 @@
 Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS.md`.
 
 ## 2. Đọc tài liệu theo thứ tự
-
-| # | Tài liệu | Để biết |
+| Bước | Tài liệu | Để làm gì |
 |---|---|---|
-| 1 | `README.md` | Tổng quan, cấu trúc repo |
-| 2 | `CLAUDE.md` | **Quy ước bắt buộc**: stack, version, đặt tên, code style, pháp lý. Áp dụng cho cả người và AI |
-| 3 | `docs/compliance.md` | Điều khoản dữ liệu, **đọc trước khi dùng dữ liệu** |
-| 3a | `docs/team-guide.md` | **Hướng dẫn theo vai trò**: Silver, Gold, Model, Visualization theo domain |
-| 3b | `docs/runbook/teamwork.md` | Làm việc nhóm: mỗi người một bản, quy trình Git, đồng bộ, khôi phục bảng |
-| 4 | `docs/runbook/local-setup.md`, `docs/runbook/snapshot.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp, hoặc nhập snapshot trong ~10 phút); bắt đầu dbt |
-| 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
-| 5b | `docs/bronze-catalog.md` | Danh mục Bronze sinh tự động: bảng, số dòng, partition, kỳ nạp, mô tả từng cột |
-| 6 | `docs/sources/*.md` | Từ điển cột, bảng mã, bẫy, **gợi ý ánh xạ Silver (mục 8)** của từng nguồn |
-| 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0010) |
-| 8 | `docs/runbook/operations.md`, `docs/runbook/resources.md` | Vận hành hằng ngày, lỗi thường gặp, RAM/đĩa thực tế |
-| 9 | `docs/data-sources.md`, `docs/definitions.md` | Danh mục nguồn (cả nguồn mở rộng chưa nạp); định nghĩa PTB/LBW/SGA |
+| 1 | `README.md` | Tổng quan, sơ đồ kiến trúc, địa chỉ truy cập |
+| 2 | `docs/runbook/local-setup.md` mục 3A, 4 | **Cài đặt** từ repo + file snapshot nhận từ nhóm, kiểm tra cài thành công |
+| 3 | `docs/architecture.md` mục 1–6 | **Lakehouse hoạt động ra sao**: các thành phần, dữ liệu được nạp vào Bronze thế nào (batch, streaming), các tầng |
+| 4 | `docs/compliance.md` | Điều khoản dữ liệu, **bắt buộc trước khi dùng dữ liệu** |
+| 5 | `docs/team-guide.md` | **Chuẩn làm việc** (đặt tên, công cụ, nối tầng, kiểm thử, Git) và hướng dẫn **theo vai trò**: Silver, Gold, Model, Visualization |
+| 6 | `docs/handoff.md` mục 3–5, `docs/bronze-catalog.md`, `docs/sources/<nguồn>.md` | **Hiểu dữ liệu Bronze**: có gì, bẫy dữ liệu, từ điển cột, gợi ý ánh xạ Silver |
+| 7 | `transform/README.md`, `docs/runbook/data-access.md` | **Dùng công cụ**: dbt / PySpark để xây Silver/Gold; Trino, DBeaver, Python, Spark để khai thác |
+
+Tra cứu khi cần: `CLAUDE.md` (quy ước bắt buộc), `docs/adr/` (lý do các quyết định), `docs/runbook/operations.md` (vận hành, lỗi thường gặp), `docs/runbook/teamwork.md` (đồng bộ, khôi phục bảng), `docs/definitions.md`.
 
 ## 3. Dữ liệu Bronze hiện có
 

@@ -2,15 +2,20 @@
 
 Toàn bộ tài liệu viết bằng tiếng Việt, cập nhật 04/12/2026. Tìm theo việc bạn cần làm.
 
-## Tôi mới vào nhóm
-| Thứ tự | Tài liệu | Nội dung |
+## Tôi mới vào nhóm: đọc theo thứ tự
+Đây là lộ trình duy nhất (giống `team-guide.md`).
+
+| Bước | Tài liệu | Để làm gì |
 |---|---|---|
-| 1 | [`../README.md`](../README.md) | Tổng quan, bắt đầu nhanh (2 lệnh) |
-| 2 | [`handoff.md`](handoff.md) | **Bắt đầu từ đây:** hiện trạng, Bronze có gì, 10 bẫy dữ liệu, cách làm Silver/Gold |
-| 3 | [`compliance.md`](compliance.md) | Điều khoản dữ liệu, **bắt buộc đọc trước khi dùng dữ liệu** |
-| 3b | [`team-guide.md`](team-guide.md) | **Hướng dẫn theo vai trò**: Silver, Gold, Model, Visualization theo domain |
-| 4 | [`runbook/teamwork.md`](runbook/teamwork.md) | Làm việc nhóm: mỗi người một bản, quy trình Git, đồng bộ dữ liệu, khôi phục bảng |
-| 5 | [`../CLAUDE.md`](../CLAUDE.md) | Quy ước bắt buộc: stack, version, đặt tên, code style |
+| 1 | `../README.md` | Tổng quan, sơ đồ kiến trúc, địa chỉ truy cập |
+| 2 | `runbook/local-setup.md` mục 3A, 4 | **Cài đặt** từ repo + file snapshot nhận từ nhóm, kiểm tra cài thành công |
+| 3 | `architecture.md` mục 1–6 | **Lakehouse hoạt động ra sao**: các thành phần, dữ liệu được nạp vào Bronze thế nào (batch, streaming), các tầng |
+| 4 | `compliance.md` | Điều khoản dữ liệu, **bắt buộc trước khi dùng dữ liệu** |
+| 5 | `team-guide.md` | **Chuẩn làm việc** (đặt tên, công cụ, nối tầng, kiểm thử, Git) và hướng dẫn **theo vai trò**: Silver, Gold, Model, Visualization |
+| 6 | `handoff.md` mục 3–5, `bronze-catalog.md`, `sources/<nguồn>.md` | **Hiểu dữ liệu Bronze**: có gì, bẫy dữ liệu, từ điển cột, gợi ý ánh xạ Silver |
+| 7 | `../transform/README.md`, `runbook/data-access.md` | **Dùng công cụ**: dbt / PySpark để xây Silver/Gold; Trino, DBeaver, Python, Spark để khai thác |
+
+Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do các quyết định), `runbook/operations.md` (vận hành, lỗi thường gặp), `runbook/teamwork.md` (đồng bộ, khôi phục bảng), `definitions.md`.
 
 ## Dựng và chạy lakehouse
 | Tài liệu | Nội dung |

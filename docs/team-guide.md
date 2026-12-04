@@ -4,6 +4,19 @@ Tài liệu chung cho mọi thành viên khai thác lakehouse. Mọi quy định
 
 Đọc **Phần A** (chung), rồi phần vai trò của mình ở **Phần B**.
 
+## Lộ trình cho thành viên mới (nhận repo + file dữ liệu)
+| Bước | Tài liệu | Để làm gì |
+|---|---|---|
+| 1 | `README.md` | Tổng quan, sơ đồ kiến trúc, địa chỉ truy cập |
+| 2 | `docs/runbook/local-setup.md` mục 3A, 4 | **Cài đặt** từ repo + file snapshot nhận từ nhóm, kiểm tra cài thành công |
+| 3 | `docs/architecture.md` mục 1–6 | **Lakehouse hoạt động ra sao**: các thành phần, dữ liệu được nạp vào Bronze thế nào (batch, streaming), các tầng |
+| 4 | `docs/compliance.md` | Điều khoản dữ liệu, **bắt buộc trước khi dùng dữ liệu** |
+| 5 | `docs/team-guide.md` | **Chuẩn làm việc** (đặt tên, công cụ, nối tầng, kiểm thử, Git) và hướng dẫn **theo vai trò**: Silver, Gold, Model, Visualization |
+| 6 | `docs/handoff.md` mục 3–5, `docs/bronze-catalog.md`, `docs/sources/<nguồn>.md` | **Hiểu dữ liệu Bronze**: có gì, bẫy dữ liệu, từ điển cột, gợi ý ánh xạ Silver |
+| 7 | `transform/README.md`, `docs/runbook/data-access.md` | **Dùng công cụ**: dbt / PySpark để xây Silver/Gold; Trino, DBeaver, Python, Spark để khai thác |
+
+Tra cứu khi cần: `CLAUDE.md` (quy ước bắt buộc), `docs/adr/` (lý do các quyết định), `docs/runbook/operations.md` (vận hành, lỗi thường gặp), `docs/runbook/teamwork.md` (đồng bộ, khôi phục bảng), `docs/definitions.md`.
+
 | Vai trò | Làm gì | Đọc từ | Ghi ra |
 |---|---|---|---|
 | **Silver** | Làm sạch, ép kiểu, giải mã, hợp nhất Bronze thành mô hình chung đa nguồn | `bronze.*` | `silver.<entity>`, `silver.ref__*` |
@@ -16,6 +29,7 @@ Tài liệu chung cho mọi thành viên khai thác lakehouse. Mọi quy định
 # Phần A — Chung cho mọi người
 
 ## A1. Kiến trúc bạn đang làm việc trên đó
+Chi tiết từng thành phần và luồng nạp Bronze: `docs/architecture.md` mục 1–6.
 
 ```mermaid
 flowchart TB
