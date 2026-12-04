@@ -2,7 +2,7 @@
 
 Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một máy cá nhân**, không dùng dịch vụ cloud. Dự án tích hợp dữ liệu về **sinh non** (PTB, < 37 tuần) và **nhẹ cân khi sinh** (LBW, < 2500 g) từ CDC NCHS, WHO, UNICEF, World Bank và PhysioNet vào tầng **Bronze**, sẵn sàng để nhóm xây Silver, Gold, mô hình và dashboard.
 
-| | |
+| Hạng mục | Hiện trạng |
 |---|---|
 | **Trạng thái** | MVP hoàn tất: 14 service, 18 bảng Bronze đã nạp và kiểm chứng (unit 63, e2e 38 test đạt) |
 | **Dữ liệu** | 7 nguồn, ≈ 29,7 triệu dòng; NCHS 2020–2025 (21,8 triệu ca sinh) |
