@@ -40,7 +40,7 @@
 
 ## 4. Việc tiếp theo
 - Bàn giao: chủ dự án gửi repo + snapshot cho thành viên (`docs/handoff.md` mục 0). Nhóm làm theo cách A (mỗi người một bản). **Không phân công**: các thành viên tự tổ chức theo `docs/team-guide.md`.
-- Giai đoạn sau (nhóm khác): Silver/Gold/Model/Visualization. Các hạng mục Sau MVP (`CLAUDE.md` mục 2.2, gồm Superset theo ADR 0008) chỉ làm khi được yêu cầu.
+- Giai đoạn sau (nhóm khác): Silver/Gold/Model/Visualization. Superset (ADR 0008) do người làm Visualization tự dựng khi cần; các hạng mục Sau MVP khác (`CLAUDE.md` mục 2.2) chỉ làm khi được yêu cầu.
 
 ## 5. Quyết định và bẫy cần nhớ
 - **RAM** (ADR 0007/0008): tổng `mem_limit` ≈ 10 GB. SeaweedFS 1g + `GOMEMLIMIT` (512m bị OOM khi Spark ghi NCHS). Spark 3g, 1 container `local[4]`. Airflow 2g: upload stream giới hạn `max_in_memory_upload_chunks=3`.
