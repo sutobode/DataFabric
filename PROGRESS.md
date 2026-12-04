@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | `data-access.md` mục 8: ví dụ PTB/LBW theo năm (NCHS) và LBW Việt Nam (WHO, kỳ mới nhất) đã chạy thử, khớp số kiểm chứng; tin nhắn mẫu trỏ tới `data-access.md` |
 | 04/12/2026 | Bỏ nội dung phân công trong tài liệu (chủ dự án: không phân công) |
 | 04/12/2026 | Hoàn thiện tài liệu bàn giao: `handoff.md` mục 0 (gửi gì, tin nhắn mẫu cho thành viên); `local-setup.md`, README, `snapshot.md` khớp với `.env` đã commit (bỏ bước tạo/lấy `.env`, sửa thông báo lỗi, mục 8 theo lộ trình 7 bước); bỏ gợi ý `host.docker.internal` |
 | 04/12/2026 | Thử lại bản clone sạch từ GitHub + snapshot (project `dftest`, đã xoá): 14 service OK, `21829290`, dbt debug OK, e2e 38/38, unit 63/63, 4 UI trả về 200/302. Commit `.env` theo quyết định chủ dự án (ADR 0011), bước lấy `.env` từ snapshot thành tuỳ chọn |

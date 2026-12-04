@@ -30,7 +30,7 @@ Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do c�
 ## Khai thác dữ liệu
 | Tài liệu | Nội dung |
 |---|---|
-| [`runbook/data-access.md`](runbook/data-access.md) | Xem/truy vấn: Trino CLI, DBeaver, Python, Spark Connect, file gốc |
+| [`runbook/data-access.md`](runbook/data-access.md) | **Dùng dữ liệu Bronze**: Trino CLI, DBeaver, Python, Spark Connect, file gốc, quy ước khi truy vấn, ví dụ PTB/LBW đã chạy thử |
 | [`../transform/README.md`](../transform/README.md) | Viết ELT Silver/Gold bằng dbt (có sẵn) hoặc PySpark |
 | [`definitions.md`](definitions.md) | Định nghĩa PTB, LBW, SGA, tử vong sơ sinh |
 | [`bronze-catalog.md`](bronze-catalog.md) | **Danh mục Bronze sinh tự động**: 18 bảng, số dòng, partition, kỳ nạp, mô tả từng cột (xem được trên GitHub, không cần bật stack) |

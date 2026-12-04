@@ -123,3 +123,42 @@ FROM bronze._dq_results WHERE NOT success ORDER BY checked_at DESC;
   - Khi công bố, ẩn các ô có dưới 10 ca.
   - PhysioNet, World Bank: ghi nguồn.
   - Không xuất dữ liệu cá thể ra ngoài máy.
+
+## 8. Ví dụ đầu tiên trên Bronze (đã chạy thử ngày 04/12/2026)
+Hai truy vấn dưới đây cho thấy cách dùng đúng quy ước Bronze (mục 7). Kết quả dùng để tự kiểm tra máy mình đã có dữ liệu đúng. Chạy trong Trino CLI, DBeaver hoặc Python (mục 2–4).
+
+**Tỷ lệ sinh non (PTB) và nhẹ cân (LBW) ở Mỹ theo năm** (NCHS, lọc theo mã gốc, bỏ mã "không rõ"):
+```sql
+SELECT
+    data_year,
+    count(*) AS n_births,
+    round(100.0 * count_if(oegest_r3 = '1') / count_if(oegest_r3 IN ('1', '2')), 2) AS ptb_pct,
+    round(100.0 * count_if(CAST(dbwt AS INTEGER) < 2500) / count_if(dbwt <> '9999'), 2) AS lbw_pct
+FROM lakehouse.bronze.nchs__natality_us
+GROUP BY data_year
+ORDER BY data_year;
+```
+| data_year | n_births | ptb_pct | lbw_pct |
+|---|---|---|---|
+| 2020 | 3.619.826 | 10,09 | 8,24 |
+| 2021 | 3.669.928 | 10,48 | 8,52 |
+| 2022 | 3.676.029 | 10,38 | 8,60 |
+| 2023 | 3.605.081 | 10,40 | 8,58 |
+| 2024 | 3.638.436 | 10,40 | 8,52 |
+| 2025 | 3.619.990 | 10,41 | 8,42 |
+
+- `oegest_r3`: `1` = < 37 tuần, `2` = ≥ 37 tuần, `3` = không rõ (`docs/sources/nchs_natality.md`). `dbwt = '9999'` = không rõ cân nặng.
+- Truy vấn quét 21,8 triệu dòng nhưng chỉ đọc 3 cột nên chạy khoảng 15 giây.
+
+**Tỷ lệ LBW của Việt Nam theo WHO** (bảng API: **luôn lọc kỳ nạp mới nhất**):
+```sql
+SELECT indicatorcode, timedim AS year, numericvalue
+FROM lakehouse.bronze.who_gho__observations
+WHERE _source_version = (SELECT max(_source_version) FROM lakehouse.bronze.who_gho__observations)
+  AND spatialdim = 'VNM'
+ORDER BY indicatorcode, timedim DESC;
+```
+Kết quả đầu: `LBW_PREVALENCE` 2020 = 6,3; 2019 = 6,4; 2018 = 6,6 (%; ước tính mô hình của WHO, không so trực tiếp với số NCHS).
+
+Đây là khám phá trên Bronze. Bảng dùng lâu dài (ép kiểu, giải mã, hợp nhất nguồn) thuộc Silver: làm theo `docs/team-guide.md`.
+

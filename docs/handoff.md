@@ -18,7 +18,7 @@ Tin nhắn mẫu:
 > 3. `docker compose --profile snapshot run --rm snapshot-import datafabric-snapshot-20261204T033805Z.tar`
 > 4. `docker compose up -d` (lần đầu ≈ 15 phút), rồi kiểm tra: `docker compose --profile test run --rm e2e` phải ra `38 passed`.
 >
-> Sau đó đọc mục "Tài liệu cho người mới" trong README (lộ trình 7 bước), phần vai trò của bạn trong `docs/team-guide.md`. Chi tiết cài đặt và xử lý sự cố: `docs/runbook/local-setup.md`.
+> Sau đó đọc mục "Tài liệu cho người mới" trong README (lộ trình 7 bước), phần vai trò của bạn trong `docs/team-guide.md`. Xem và truy vấn dữ liệu Bronze (Trino, DBeaver, Python, Spark; có ví dụ chạy sẵn): `docs/runbook/data-access.md`. Chi tiết cài đặt và xử lý sự cố: `docs/runbook/local-setup.md`.
 
 Các thành viên tự tổ chức việc của mình theo `docs/team-guide.md`. Có Bronze mới (năm NCHS mới) thì xuất snapshot mới (`docs/runbook/snapshot.md`) và gửi lại.
 
@@ -56,7 +56,7 @@ Tra cứu khi cần: `CLAUDE.md` (quy ước bắt buộc), `docs/adr/` (lý do 
 | CDC NCHS Natality 2020–2025 | `nchs__natality_us`, `nchs__natality_territories` | 1 ca sinh | `data_year` | ≈ 3,6 triệu ca/năm (US); ≈ 23 nghìn ca/năm (lãnh thổ) |
 | NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `nchs__linked_den_{us,territories}` (ca sinh), `nchs__linked_num_{us,territories}` (ca tử vong < 1 tuổi) | 1 ca sinh / 1 ca tử vong | `data_year` | den ≈ 3,6 triệu/năm; num ≈ 20 nghìn/năm |
 | WHO GHO | `who_gho__observations`, `__countries`, `__indicators` | 1 quan sát quốc gia × năm × chiều | `_source_version` | 7.184 quan sát/kỳ |
-| UNICEF SDMX | `unicef__nutrition_observations` | 1 quan sát | `_source_version` | 6.573 dòng |
+| UNICEF SDMX | `unicef__nutrition_observations` | 1 quan sát | `_source_version` | 6.573 dòng/kỳ |
 | World Bank WDI | `worldbank__wdi_observations`, `__countries`, `__indicators` | 1 quốc gia × chỉ số × năm | `_source_version` | 386.232 dòng (22 chỉ số) |
 | PhysioNet TPEHG | `physionet__tpehg_records` (thai phụ + kết cục), `physionet__tpehg_signals` (header kênh) | 1 bản ghi / 1 kênh | `_source_version` | 300 bản ghi (38 non), 3.600 kênh |
 | Streaming TPEHG (Kafka) | `stream__tpehg_signal` | 1 message = 1 giây tín hiệu 3 bản ghi demo | `event_date` | xem `docs/sources/stream_tpehg_signal.md` |
