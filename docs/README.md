@@ -8,6 +8,7 @@ Toàn bộ tài liệu viết bằng tiếng Việt, cập nhật 04/12/2026. T�
 | 1 | [`../README.md`](../README.md) | Tổng quan, bắt đầu nhanh (2 lệnh) |
 | 2 | [`handoff.md`](handoff.md) | **Bắt đầu từ đây:** hiện trạng, Bronze có gì, 10 bẫy dữ liệu, cách làm Silver/Gold |
 | 3 | [`compliance.md`](compliance.md) | Điều khoản dữ liệu, **bắt buộc đọc trước khi dùng dữ liệu** |
+| 3b | [`team-guide.md`](team-guide.md) | **Hướng dẫn theo vai trò**: Silver, Gold, Model, Visualization theo domain |
 | 4 | [`runbook/teamwork.md`](runbook/teamwork.md) | Làm việc nhóm: mỗi người một bản, quy trình Git, đồng bộ dữ liệu, khôi phục bảng |
 | 5 | [`../CLAUDE.md`](../CLAUDE.md) | Quy ước bắt buộc: stack, version, đặt tên, code style |
 

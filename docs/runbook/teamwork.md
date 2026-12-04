@@ -69,6 +69,8 @@ Với Silver/Gold, cách đơn giản nhất thường là chạy lại `dbt bui
 - Dữ liệu hạn chế (DHS, MICS, MIMIC…) **chưa được nạp** trong MVP. Khi nạp phải có phân quyền (cách B) và namespace `restricted_*`.
 
 ## 3. Vai trò gợi ý
+Hướng dẫn chi tiết cho từng vai trò Silver, Gold, Model, Visualization: `docs/team-guide.md`.
+
 | Vai trò | Việc |
 |---|---|
 | Người giữ dữ liệu | Theo dõi DAG Bronze và cảnh báo `DATAFABRIC ALERT`; xuất snapshot; nạp năm NCHS mới (`operations.md` mục 2) |

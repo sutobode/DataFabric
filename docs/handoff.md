@@ -23,6 +23,7 @@ Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS
 | 1 | `README.md` | Tổng quan, cấu trúc repo |
 | 2 | `CLAUDE.md` | **Quy ước bắt buộc**: stack, version, đặt tên, code style, pháp lý. Áp dụng cho cả người và AI |
 | 3 | `docs/compliance.md` | Điều khoản dữ liệu, **đọc trước khi dùng dữ liệu** |
+| 3a | `docs/team-guide.md` | **Hướng dẫn theo vai trò**: Silver, Gold, Model, Visualization theo domain |
 | 3b | `docs/runbook/teamwork.md` | Làm việc nhóm: mỗi người một bản, quy trình Git, đồng bộ, khôi phục bảng |
 | 4 | `docs/runbook/local-setup.md`, `docs/runbook/snapshot.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp, hoặc nhập snapshot trong ~10 phút); bắt đầu dbt |
 | 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
