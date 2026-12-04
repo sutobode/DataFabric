@@ -13,7 +13,7 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 
 ### Thành phần
 
-Đọc từ trái sang phải: ① tải dữ liệu nguồn → ② Airflow điều phối nạp (batch) và Kafka nhận tín hiệu (streaming) → ③ Spark ghi, Trino truy vấn → ④ bảng Iceberg nằm trong SeaweedFS, quản lý bởi catalog Polaris → ⑤ người dùng khai thác qua Trino. Số cổng là địa chỉ `127.0.0.1:<cổng>`.
+Đọc từ trái sang phải: ① tải dữ liệu nguồn → ② Airflow điều phối nạp (batch) và Kafka nhận tín hiệu (streaming) → ③ Spark ghi, Trino truy vấn → ④ bảng Iceberg nằm trong SeaweedFS, quản lý bởi catalog Polaris → ⑤ người dùng khai thác qua Trino (SQL) hoặc Spark Connect (Python). Mũi tên nét đứt: Airflow ghi file gốc vào `raw-files`/`staging`, signal-replayer đọc WFDB từ `raw-files`. Số cổng là địa chỉ `127.0.0.1:<cổng>`.
 
 <p align="center"><img src="docs/images/architecture.png" alt="Kiến trúc DataFabric Lakehouse: nguồn, nạp và điều phối, xử lý và truy vấn, lưu trữ và catalog, khai thác" width="100%"></p>
 
@@ -34,7 +34,7 @@ Bronze đã nạp; Silver, Gold (khung nét đứt) do các thành viên làm ti
 
 | Thành phần | Version | License | `mem_limit` | Vai trò |
 |---|---|---|---|---|
-| SeaweedFS | 4.56 | Apache-2.0 | 1 GB | Lưu file trong Docker volume; giao thức S3 nội bộ, **không phải AWS** |
+| SeaweedFS | 4.56 | Apache-2.0 | 1 GB | Lưu file trong Docker volume; giao thức S3 nội bộ, **không phải AWS**. Bucket: `raw-files`, `staging`, `warehouse`, `spark-checkpoints` |
 | PostgreSQL | 17 | PostgreSQL | 0,5 GB | Metadata của Polaris và Airflow |
 | Apache Polaris | 1.9.1 | Apache-2.0 | 0,75 GB | Catalog Iceberg REST `lakehouse` |
 | Apache Iceberg | 1.12.0 (format v2) | Apache-2.0 | — | Định dạng bảng: ACID, time travel, schema evolution |
