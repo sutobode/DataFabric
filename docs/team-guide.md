@@ -96,6 +96,7 @@ PTB khớp số CDC công bố; LBW tính từ Bronze ngày 04/12/2026 (mẫu s�
 
 **Đọc trước:**
 - `docs/handoff.md` mục 3–4: Bronze có gì, **10 bẫy dữ liệu**.
+- `docs/bronze-catalog.md`: danh mục toàn bộ bảng/cột Bronze (sinh tự động từ lakehouse).
 - `docs/sources/<nguồn>.md`: từ điển cột, bảng mã; **mục 8 là gợi ý ánh xạ sang Silver**.
 - `transform/README.md`: cách viết model dbt.
 
@@ -201,7 +202,7 @@ PTB khớp số CDC công bố; LBW tính từ Bronze ngày 04/12/2026 (mẫu s�
 | Vấn đề | Xem |
 |---|---|
 | Cài đặt, stack không lên | `docs/runbook/local-setup.md` mục 7 |
-| Bảng hoặc cột Bronze có nghĩa gì, mã gì | `docs/sources/<nguồn>.md` |
+| Bảng hoặc cột Bronze có nghĩa gì, mã gì | `docs/bronze-catalog.md`, `docs/sources/<nguồn>.md` |
 | Lỡ làm hỏng một bảng Silver/Gold | `docs/runbook/teamwork.md` mục 1.4 (Iceberg giữ lịch sử 60 ngày); hoặc chạy lại `dbt build` |
 | Cần Bronze mới (năm NCHS mới, kỳ WHO mới) | Người giữ dữ liệu xuất snapshot mới (`docs/runbook/snapshot.md`) |
 | Máy chậm, thiếu RAM | `docker compose stop kafka-ui signal-replayer`; `docs/runbook/resources.md` |

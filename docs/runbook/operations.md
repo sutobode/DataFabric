@@ -34,6 +34,11 @@ Cảnh báo: mọi task lỗi ghi log `DATAFABRIC ALERT` (`docker compose logs a
 3. Một DAG một file trong `orchestration/dags/`. Load nặng thì dùng `pool="spark_heavy"`.
 4. Unit test với fixture giả nhỏ trong `tests/fixtures/`, rồi bổ sung test e2e đối chiếu số dòng **theo tài liệu nguồn**.
 5. Viết `docs/sources/<source>.md` theo `docs/sources/_template.md`.
+6. Sinh lại danh mục Bronze (cũng làm sau khi nạp năm/kỳ mới):
+   ```bash
+   docker compose exec airflow python -m ingestion.bronze_catalog
+   docker compose cp airflow:/tmp/bronze-catalog.md docs/bronze-catalog.md
+   ```
 
 ## 4. Bảo trì Iceberg
 - DAG `iceberg_maintenance` (Chủ nhật 03:00 UTC) **có xoá thật** (chủ dự án duyệt 04/12/2026): `airflow-init` đặt Variable `iceberg_maintenance_apply_deletes=true` nếu biến chưa có. Chỉ xoá snapshot cũ hơn 60 ngày, luôn giữ tối thiểu 5 snapshot.
@@ -59,4 +64,5 @@ Cảnh báo: mọi task lỗi ghi log `DATAFABRIC ALERT` (`docker compose logs a
 | Task kẹt ở `scheduled` | Pool `spark_heavy` chưa tạo | `docker compose up -d airflow-init` |
 | DQ `row_count_matches_user_guide` lỗi | CDC phát hành lại file | Kiểm tra guide mới, cập nhật `EXPECTED_ROWS`/layout |
 | Bảng streaming không có dòng mới | Replayer đang chờ file WFDB (log `waiting for … TPEHG files`) hoặc đã phát xong | Chờ DAG `physionet_tpehg_bronze` chạy xong, replayer tự phát. Muốn phát lại: `docker compose restart signal-replayer`. Xem `docker compose logs signal-replayer` |
+| Airflow hiện 1 lần chạy đỏ của `iceberg_maintenance` (03/12/2026) | Lần chạy thử khi phát triển, trước khi sửa: `remove_orphan_files` liệt kê file qua Hadoop, không có driver cho scheme `s3` (`UnsupportedFileSystemException: No FileSystem for scheme "s3"`). Code hiện tại liệt kê qua `s3a://` (`_listing_location` trong `common/iceberg_maintenance.py`) | Không cần làm gì: các lần chạy sau đều thành công. Nếu lỗi này xuất hiện lại, kiểm tra `iceberg_maintenance.py` còn truyền `location => 's3a://…'` |
 | Thiếu RAM | Docker Desktop < 12 GB | `docker compose stop kafka-ui signal-replayer`; nạp NCHS từng năm |

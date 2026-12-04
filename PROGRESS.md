@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | `docs/bronze-catalog.md` sinh tự động từ metadata (`ingestion/bronze_catalog.py`, 18 bảng, 1.821 cột, 0 thiếu mô tả; unit 63); README: sơ đồ Mermaid + bảng truy cập (đã mở thử 4 UI bằng trình duyệt); ghi nhận lần chạy lỗi cũ của `iceberg_maintenance` (lỗi khi phát triển, đã sửa) vào `operations.md` |
 | 04/12/2026 | `docs/team-guide.md`: hướng dẫn cả nhóm theo vai trò (Silver, Gold, Model, Visualization theo domain), hợp đồng giữa các tầng, quy ước Git/thư mục, số kiểm chứng PTB/LBW; thử tải NCHS đầy đủ vào silver bằng Trino (21,8 triệu dòng, 77 giây; đã xoá bảng thử) |
 | 04/12/2026 | Hướng dẫn cài đặt đầy đủ (`local-setup.md` viết lại: chuẩn bị máy, 2 cách, lệnh theo terminal, checklist 4 bước, xử lý sự cố); lấy `.env` từ snapshot bằng tar trong Docker (tar của Git trên Windows lỗi với `C:`); import chỉ so secret, chấp nhận CRLF và đổi cổng; kiểm bằng import thật trên PowerShell + checklist (e2e 38/38) |
 | 04/12/2026 | Hoàn thiện tài liệu: `docs/README.md` (mục lục), `docs/runbook/teamwork.md` (làm việc nhóm, Git, khôi phục bảng: đã thử rollback trên Trino), viết lại `architecture.md` theo hệ thống thực tế, `compliance.md` mục 5 (snapshot), đánh dấu tài liệu lịch sử |

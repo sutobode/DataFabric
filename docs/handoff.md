@@ -27,6 +27,7 @@ Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS
 | 3b | `docs/runbook/teamwork.md` | Làm việc nhóm: mỗi người một bản, quy trình Git, đồng bộ, khôi phục bảng |
 | 4 | `docs/runbook/local-setup.md`, `docs/runbook/snapshot.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp, hoặc nhập snapshot trong ~10 phút); bắt đầu dbt |
 | 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
+| 5b | `docs/bronze-catalog.md` | Danh mục Bronze sinh tự động: bảng, số dòng, partition, kỳ nạp, mô tả từng cột |
 | 6 | `docs/sources/*.md` | Từ điển cột, bảng mã, bẫy, **gợi ý ánh xạ Silver (mục 8)** của từng nguồn |
 | 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0010) |
 | 8 | `docs/runbook/operations.md`, `docs/runbook/resources.md` | Vận hành hằng ngày, lỗi thường gặp, RAM/đĩa thực tế |

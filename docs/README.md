@@ -26,6 +26,7 @@ Toàn bộ tài liệu viết bằng tiếng Việt, cập nhật 04/12/2026. T�
 | [`runbook/data-access.md`](runbook/data-access.md) | Xem/truy vấn: Trino CLI, DBeaver, Python, Spark Connect, file gốc |
 | [`../transform/README.md`](../transform/README.md) | Viết ELT Silver/Gold bằng dbt (có sẵn) hoặc PySpark |
 | [`definitions.md`](definitions.md) | Định nghĩa PTB, LBW, SGA, tử vong sơ sinh |
+| [`bronze-catalog.md`](bronze-catalog.md) | **Danh mục Bronze sinh tự động**: 18 bảng, số dòng, partition, kỳ nạp, mô tả từng cột (xem được trên GitHub, không cần bật stack) |
 | [`sources/`](sources/) | Từng nguồn: từ điển cột, bảng mã, số dòng đối chiếu, bẫy, **gợi ý ánh xạ Silver** |
 
 Tài liệu nguồn: [`nchs_natality.md`](sources/nchs_natality.md) · [`nchs_linked.md`](sources/nchs_linked.md) · [`who_gho.md`](sources/who_gho.md) · [`unicef.md`](sources/unicef.md) · [`worldbank.md`](sources/worldbank.md) · [`physionet_tpehg.md`](sources/physionet_tpehg.md) · [`stream_tpehg_signal.md`](sources/stream_tpehg_signal.md). Mẫu cho nguồn mới: [`_template.md`](sources/_template.md).

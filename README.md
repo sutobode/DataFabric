@@ -165,6 +165,7 @@ Mục lục đầy đủ: **`docs/README.md`**.
 - `docs/runbook/snapshot.md`: xuất/nhập snapshot để chia sẻ Bronze trong nhóm.
 - **`docs/team-guide.md`**: hướng dẫn cho cả nhóm theo vai trò (Silver, Gold, Model, Visualization theo domain).
 - `docs/runbook/teamwork.md`: làm việc nhóm (Git, đồng bộ dữ liệu, khôi phục bảng).
+- `docs/bronze-catalog.md`: danh mục Bronze sinh tự động (bảng, số dòng, mô tả từng cột), đọc được ngay trên GitHub.
 - `docs/runbook/data-access.md`: xem và truy vấn dữ liệu (Trino CLI, DBeaver, Python, Spark Connect).
 - `docs/definitions.md`: định nghĩa PTB / LBW / SGA / tử vong sơ sinh.
 - `docs/sources/*.md`: từ điển cột, bảng mã, gợi ý ánh xạ Silver của từng nguồn.
