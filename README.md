@@ -13,68 +13,51 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 
 ### Thành phần
 
+Đọc từ trái sang phải: dữ liệu đi từ nguồn, qua Airflow, được Spark ghi thành bảng Iceberg trong SeaweedFS (catalog Polaris), rồi được khai thác qua Trino.
+
 ```mermaid
-flowchart TB
-    subgraph SRC["Nguồn dữ liệu công khai"]
-        direction LR
-        NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Infant Death"]
-        API["WHO GHO · UNICEF SDMX<br/>World Bank WDI"]
-        PN["PhysioNet TPEHG<br/>tín hiệu EHG (WFDB)"]
-    end
-
-    subgraph HOST["Máy cá nhân · Docker Compose · mạng lakehouse-net"]
+flowchart LR
+    subgraph SRC["① Nguồn công khai"]
         direction TB
-        subgraph ORCH["Điều phối"]
-            AF["Airflow 3.4 · :8088<br/>code nạp ingestion/ · GX Core DQ · dbt"]
-        end
-        subgraph STREAM["Streaming"]
-            direction LR
-            RP["signal-replayer<br/>monitor giả lập"]
-            KF["Kafka 4.3 KRaft<br/>physionet.tpehg.signal"]
-            KUI["kafka-ui · :8089"]
-        end
-        subgraph COMPUTE["Xử lý và truy vấn"]
-            direction LR
-            SP["Spark 4.1.4 · Spark Connect<br/>:15002 · UI :4040<br/>batch + Structured Streaming"]
-            TR["Trino 484 · :8080<br/>SQL engine"]
-        end
-        subgraph CAT["Catalog"]
-            direction LR
-            PO["Apache Polaris 1.9<br/>Iceberg REST · :8181"]
-            PG[("PostgreSQL 17<br/>metadata Polaris, Airflow")]
-        end
-        subgraph STORE["SeaweedFS 4.56 · giao thức S3 nội bộ · :8333"]
-            direction LR
-            RAW[("raw-files<br/>file gốc + SHA-256")]
-            STG[("staging<br/>file đã giải nén")]
-            WH[("warehouse<br/>bảng Iceberg v2")]
-            CK[("spark-checkpoints")]
-        end
+        NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Death"]
+        API["WHO GHO<br/>UNICEF SDMX<br/>World Bank WDI"]
+        PN["PhysioNet TPEHG<br/>tín hiệu EHG"]
     end
 
-    subgraph USE["Khai thác"]
-        direction LR
-        Q["DBeaver · Trino CLI<br/>Python"]
-        ML["Model<br/>notebooks/ml"]
-        BI["Visualization<br/>Superset (ADR 0008)"]
+    subgraph ING["② Nạp và điều phối"]
+        direction TB
+        AF["<b>Airflow 3.4</b> :8088<br/>code nạp · GX DQ · dbt"]
+        RP["<b>signal-replayer</b><br/>monitor giả lập"]
+        KF["<b>Kafka 4.3</b> + kafka-ui :8089<br/>topic physionet.tpehg.signal"]
+        RP --> KF
     end
 
-    NCHS & API & PN -->|tải về| AF
-    AF -->|lưu nguyên vẹn| RAW
-    AF -->|giải nén NCHS| STG
-    AF -->|Spark Connect: job nạp,<br/>dòng API và TPEHG| SP
-    RAW -->|đọc .dat| RP --> KF
-    KF --- KUI
-    KF -->|availableNow, 15 phút| SP
-    SP --> CK
-    STG -->|đọc NCHS| SP
-    SP -->|ghi bảng| WH
-    TR <-->|đọc / ghi| WH
-    SP & TR <-->|metadata bảng| PO
-    PO --- PG
-    AF --- PG
-    AF -->|GX, dbt| TR
-    TR --> Q & ML & BI
+    subgraph STORE["③ Lưu trữ và catalog"]
+        direction TB
+        SW[("<b>SeaweedFS 4.56</b><br/>giao thức S3 nội bộ<br/>raw-files · staging<br/>warehouse · checkpoints")]
+        PO["<b>Polaris 1.9</b> :8181<br/>Iceberg REST catalog"]
+        PG[("<b>PostgreSQL 17</b><br/>metadata")]
+        PO --- PG
+    end
+
+    subgraph COMP["④ Xử lý và truy vấn"]
+        direction TB
+        SP["<b>Spark 4.1.4</b><br/>Spark Connect :15002<br/>batch + streaming<br/>UI :4040"]
+        TR["<b>Trino 484</b> :8080<br/>SQL engine"]
+    end
+
+    subgraph USE["⑤ Khai thác"]
+        direction TB
+        Q["DBeaver · CLI · Python"]
+        ML["Model"]
+        BI["Visualization"]
+    end
+
+    SRC ==>|tải về| ING
+    ING ==>|file gốc + SHA-256| STORE
+    ING ==>|job nạp, GX, dbt| COMP
+    COMP <==>|bảng Iceberg v2| STORE
+    COMP ==>|SQL| USE
 
     classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
@@ -82,8 +65,8 @@ flowchart TB
     classDef meta fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
     classDef use fill:#fafafa,stroke:#757575,color:#424242
     class NCHS,API,PN src
-    class AF,RP,KF,KUI,SP,TR engine
-    class RAW,STG,WH,CK store
+    class AF,RP,KF,SP,TR engine
+    class SW store
     class PO,PG meta
     class Q,ML,BI use
 ```
@@ -92,18 +75,26 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    S["Nguồn"] --> R[("raw-files<br/>file gốc")]
-    R --> B["bronze.*<br/>18 bảng · mã gốc<br/>ĐÃ NẠP"]
-    R -.->|phát lại| K["Kafka"] -.-> B
-    B -->|"dbt / PySpark"| SV["silver.*<br/>sạch · đúng kiểu<br/>đa nguồn"]
-    SV -->|"dbt / PySpark"| GD["gold.*<br/>fact · dim · mart · ml"]
-    GD --> M["Model"]
-    GD --> V["Visualization"]
+    S["Nguồn<br/>NCHS · WHO · UNICEF<br/>World Bank · PhysioNet"] --> R[("raw-files<br/>file gốc + SHA-256")]
+    R -->|batch| B["<b>BRONZE</b><br/>18 bảng · mã gốc<br/>✅ đã nạp"]
+    R -.->|phát lại qua Kafka| B
+    B -->|dbt / PySpark| SV["<b>SILVER</b><br/>sạch · đúng kiểu<br/>đa nguồn"]
+    SV -->|dbt / PySpark| GD["<b>GOLD</b><br/>fact · dim<br/>mart · ml_features"]
+    GD -->|Trino| M["Model"]
+    GD -->|Trino| V["Visualization"]
 
-    classDef done fill:#d7ccc8,stroke:#6d4c41,color:#3e2723
-    classDef next fill:#fafafa,stroke:#9e9e9e,color:#616161,stroke-dasharray: 5 5
-    class R,B,K done
-    class SV,GD,M,V next
+    classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    classDef raw fill:#fff8e1,stroke:#f9a825,color:#5d4037
+    classDef bronze fill:#d7a86e,stroke:#8d5524,color:#3e2723
+    classDef silver fill:#e0e0e0,stroke:#757575,color:#212121,stroke-dasharray: 5 5
+    classDef gold fill:#ffe082,stroke:#c79100,color:#5d4037,stroke-dasharray: 5 5
+    classDef use fill:#fafafa,stroke:#9e9e9e,color:#616161,stroke-dasharray: 5 5
+    class S src
+    class R raw
+    class B bronze
+    class SV silver
+    class GD gold
+    class M,V use
 ```
 
 | Luồng | Các bước |
