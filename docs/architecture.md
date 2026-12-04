@@ -1,36 +1,40 @@
 # Kiến trúc DataFabric Lakehouse — Sức khỏe Bà mẹ & Trẻ sơ sinh (PTB / LBW)
 
-100% mã nguồn mở, không dùng dịch vụ cloud, chạy bằng Docker Compose trên máy cá nhân — MVP giáo dục, RAM tối thiểu (~11 GB trần, ADR 0007).
-**Phạm vi:** MVP + dữ liệu đến tầng **Bronze**. Nét liền = MVP · Nét đứt = Sau MVP / giai đoạn sau.
-Chi tiết cấu hình: `docs/implementation-analysis.md`. Danh sách task: `TASKS.md`.
+Mô tả **hệ thống đã dựng** (cập nhật 04/12/2026).
+- 100% mã nguồn mở, không dùng dịch vụ cloud. Chạy bằng Docker Compose trên một máy cá nhân; tổng `mem_limit` ≈ 10 GB (ADR 0007).
+- "S3" chỉ là giao thức do SeaweedFS cung cấp trong container, dữ liệu nằm trong Docker volume trên máy.
+- **Phạm vi đã làm:** lakehouse + Bronze. Silver và Gold đã có sẵn công cụ (dbt, Spark) và namespace, nội dung do giai đoạn sau làm.
+- Nét liền là thành phần đang chạy, nét đứt là Sau MVP hoặc giai đoạn sau.
+
+Quyết định và lý do: `docs/adr/` (0001–0010). Phân tích trước triển khai, có giá trị lịch sử: `docs/implementation-analysis.md`.
 
 ## 1. Kiến trúc tổng thể
 
 ```mermaid
 flowchart LR
-    subgraph SRC["Nguồn dữ liệu (tải về máy)"]
+    subgraph SRC["Nguồn dữ liệu công khai (tải qua Internet)"]
         direction TB
-        NCHS["CDC NCHS Natality 2016–2025<br/>+ Linked Birth/Infant Death<br/>(zip fixed-width)"]
+        NCHS["CDC NCHS Natality 2020–2025<br/>+ Linked Birth/Infant Death<br/>(zip fixed-width)"]
         API["WHO GHO · UNICEF SDMX<br/>World Bank WDI (API)"]
         PHYS["PhysioNet TPEHG<br/>(tín hiệu WFDB)"]
-        REG["DHS · MICS · MIMIC<br/>(đăng ký — sau MVP)"]
+        REG["DHS · MICS · MIMIC<br/>(cần đăng ký — sau MVP)"]
     end
 
-    subgraph ING["Ingestion"]
+    subgraph ING["Ingestion (code trong ingestion/, chạy trong Airflow)"]
         direction TB
-        BATCH["Batch: Python + 7z<br/>tải · checksum · giải nén"]
+        BATCH["Batch: Python + 7z<br/>tải · SHA-256 · giải nén"]
         REPLAY["signal-replayer<br/>(monitor đầu giường giả lập)"]
         KAFKA["Kafka 4.3 KRaft<br/>+ kafka-ui"]
     end
 
-    subgraph LAKE["Lakehouse"]
+    subgraph LAKE["Lakehouse (Docker volume trên máy)"]
         direction TB
-        SW[("SeaweedFS (S3 API)<br/>raw-files · staging<br/>warehouse · checkpoints")]
+        SW[("SeaweedFS<br/>raw-files · staging<br/>warehouse · spark-checkpoints")]
         POL["Apache Polaris<br/>Iceberg REST catalog"]
-        subgraph ICE["Iceberg v2"]
-            BRZ[("BRONZE")]
-            SLV[("Silver")]
-            GLD[("Gold")]
+        subgraph ICE["Iceberg v2 — catalog lakehouse"]
+            BRZ[("bronze<br/>(đã nạp)")]
+            SLV[("silver<br/>(trống)")]
+            GLD[("gold<br/>(trống)")]
         end
     end
 
@@ -38,28 +42,27 @@ flowchart LR
         direction TB
         SPARK["Spark 4.1 (local[4])<br/>Spark Connect<br/>batch + Structured Streaming"]
         TRINO["Trino 484"]
+        DBT["dbt-core + dbt-trino<br/>(ELT Silver/Gold)"]
         GX["GX Core<br/>(DQ Bronze)"]
     end
 
-    subgraph USE["Khai thác"]
+    subgraph USE["Khai thác (MVP)"]
         direction TB
-        SUP["Superset"]
-        JUP["JupyterLab"]
+        CLI["Trino CLI · DBeaver<br/>Python (trino, pyspark-client)"]
     end
 
     subgraph PLAT["Nền tảng"]
         direction TB
-        AF["Airflow 3.4<br/>(LocalExecutor)"]
+        AF["Airflow 3.4 standalone<br/>(LocalExecutor)"]
         PG[("PostgreSQL 17")]
     end
 
     subgraph POST["Sau MVP"]
         direction TB
-        OM["OpenMetadata + OpenSearch"]
+        BI["Superset · JupyterLab"]
+        OM["OpenMetadata"]
         KC["Keycloak + Caddy HTTPS"]
         MON["Prometheus · Grafana · Loki"]
-        KC2["Kafka Connect + Apicurio"]
-        MLF["Spark History"]
     end
 
     NCHS --> BATCH
@@ -79,25 +82,23 @@ flowchart LR
     ICE --- SW
     SPARK <--> POL
     TRINO <--> POL
+    DBT --> TRINO
     GX -. kiểm tra .-> BRZ
 
-    BRZ --> TRINO
-    TRINO --> SUP
-    TRINO --> JUP
-    SPARK --> JUP
+    TRINO --> CLI
+    SPARK --> CLI
 
     AF -->|điều phối| BATCH
     AF -->|điều phối| SPARK
     AF -->|điều phối| GX
+    AF -.->|điều phối| DBT
     PG --- POL
     PG --- AF
-    PG --- SUP
 
+    BI -.-> TRINO
     OM -.-> TRINO
     KC -.-> TRINO
     MON -.-> SPARK
-    KC2 -.-> KAFKA
-    MLF -.-> SPARK
 
     classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     classDef bronze fill:#d7ccc8,stroke:#6d4c41,color:#3e2723
@@ -106,64 +107,72 @@ flowchart LR
     classDef core fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
 
     class NCHS,API,PHYS src
-    class REG,SLV,GLD,OM,KC,MON,KC2,MLF later
+    class REG,SLV,GLD,BI,OM,KC,MON later
     class BRZ bronze
-    class BATCH,REPLAY,KAFKA,SPARK,TRINO,GX engine
-    class SW,POL,AF,PG,SUP,JUP core
+    class BATCH,REPLAY,KAFKA,SPARK,TRINO,GX,DBT engine
+    class SW,POL,AF,PG,CLI core
 ```
 
-## 2. Triển khai Docker Compose (MVP)
+## 2. Triển khai Docker Compose
+
+`compose.yaml` ở thư mục gốc `include` các file trong `infra/compose/`: `storage`, `catalog`, `compute`, `orchestration`, `streaming`, và hai profile không tự chạy là `test`, `snapshot`.
 
 ```mermaid
 flowchart TB
-    USER["Người dùng — trình duyệt / IDE<br/>http://localhost:&lt;port&gt;"]
+    USER["Người dùng trên chính máy này<br/>trình duyệt · DBeaver · terminal"]
 
-    subgraph HOST["Docker host (Docker Desktop ~15 GB) — network lakehouse-net — cổng bind 127.0.0.1"]
+    subgraph HOST["Docker host — network lakehouse-net — mọi cổng bind 127.0.0.1"]
         direction TB
 
+        subgraph G_INIT["chạy 1 lần (idempotent)"]
+            SI["storage-init<br/>bucket"]
+            PB["polaris-bootstrap<br/>polaris-init<br/>catalog · namespace"]
+            AI["airflow-init<br/>pool · variable"]
+            KI["kafka-init<br/>topic"]
+        end
+
         subgraph G_STO["storage · catalog"]
-            SW[("seaweedfs<br/>S3 :8333 · 0,5g")]
-            PG[("postgres 17<br/>0,5g")]
-            POL["polaris :8181<br/>0,75g"]
-            POLB["polaris-bootstrap<br/>(chạy 1 lần)"]
+            SW[("seaweedfs :8333 · 1g")]
+            PG[("postgres 17 · 0,5g")]
+            POL["polaris :8181 · 0,75g"]
         end
 
         subgraph G_CMP["compute · query"]
             SC["spark :15002 · UI :4040<br/>Spark Connect, local[4] · 3g"]
-            TR["trino :8080<br/>1,5g"]
+            TR["trino :8080 · 1,5g"]
         end
 
         subgraph G_ORC["orchestration"]
-            AFA["airflow standalone :8088<br/>2g"]
+            AFA["airflow :8088 · 2g<br/>DAG · ingestion · dbt"]
         end
 
         subgraph G_STR["streaming"]
-            KF["kafka :9092 (KRaft)<br/>0,75g"]
-            KUI["kafka-ui :8086<br/>0,375g"]
-            RP["signal-replayer<br/>0,25g"]
+            KF["kafka :9092 (KRaft) · 0,75g"]
+            KUI["kafka-ui :8089 · 0,375g"]
+            RP["signal-replayer · 0,25g"]
         end
 
-        subgraph G_BI["bi"]
-            SUP["superset :8089<br/>1g"]
-            JP["jupyterlab :8888<br/>1g"]
+        subgraph G_PROF["profile (chạy khi gọi)"]
+            TST["tests · e2e"]
+            SNP["snapshot-export<br/>snapshot-import"]
         end
 
         V1[("vol: seaweedfs-data")]
         V2[("vol: pg-data")]
         V3[("vol: kafka-data")]
+        V4[("vol: airflow-logs")]
     end
 
     USER --> AFA
     USER --> TR
-    USER --> SUP
-    USER --> JP
+    USER --> SC
     USER --> KUI
 
-    POLB --> POL
+    PB --> POL
     POL --> PG
     POL --> SW
     AFA -->|Spark Connect| SC
-    AFA -->|SQL| TR
+    AFA -->|SQL, dbt| TR
     SC --> POL
     SC --> SW
     SC --> KF
@@ -172,20 +181,48 @@ flowchart TB
     RP --> SW
     RP --> KF
     KUI --> KF
-    SUP --> TR
-    SUP --> PG
-    JP --> SC
-    JP --> TR
     AFA --> PG
 
     SW --- V1
     PG --- V2
     KF --- V3
+    AFA --- V4
+    SNP -.-> V1
+    SNP -.-> V2
+    SNP -.-> V3
 ```
 
-> Cổng là giá trị gợi ý, cấu hình trong `.env`. Sau MVP, truy cập UI chuyển sang `https://*.lakehouse.local` qua Caddy + Keycloak.
+- **Image tự build: chỉ 2.** `datafabric/spark:4.1.4-py311` và `datafabric/airflow:3.4.0`. Image airflow dùng chung cho airflow, các service init, test, replayer, dbt.
+- **Code mount read-only** vào container airflow: `common/`, `ingestion/`, `quality/`, `streaming/`, `transform/`, `orchestration/dags/`. Không có image riêng cho từng pipeline.
+- **Mỗi service một key S3**, quyền giới hạn theo bucket (ADR 0002). Airflow không đọc được `warehouse`; replayer chỉ đọc được `raw-files`.
+- **MVP chưa có xác thực**, nên mọi cổng chỉ mở cho chính máy chạy stack. Cách làm việc nhóm: `docs/runbook/teamwork.md`.
 
-## 3. Luồng nạp batch vào Bronze (một lần chạy DAG)
+## 3. Khởi động lần đầu và tự nạp Bronze (ADR 0009)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant U as Người dùng
+    participant DC as docker compose
+    participant AF as Airflow
+    participant BS as bronze_bootstrap
+    participant TR as Trino
+
+    U->>U: gen_env.py → .env (secret ngẫu nhiên)
+    U->>DC: docker compose up -d
+    DC->>DC: init: bucket, catalog, namespace, pool, variable, topic
+    DC->>AF: airflow healthy, DAG tạo ở trạng thái unpaused
+    AF->>AF: WHO · World Bank · UNICEF (@monthly), TPEHG (@once), streaming (15')
+    AF->>BS: @once
+    BS->>TR: Bronze đã có gì? (information_schema, data_year)
+    TR-->>BS: danh sách thiếu
+    BS->>AF: trigger NCHS Natality từng năm + NCHS Linked
+    AF->>AF: chạy tuần tự qua pool spark_heavy (~6–7 giờ)
+```
+
+Cách nhanh hơn: nhập snapshot của máy đã nạp (khoảng 10 phút, ADR 0010, `docs/runbook/snapshot.md`).
+
+## 4. Luồng nạp batch vào Bronze (một lần chạy DAG)
 
 ```mermaid
 sequenceDiagram
@@ -195,21 +232,21 @@ sequenceDiagram
     participant S3 as SeaweedFS
     participant SP as Spark
     participant PO as Polaris
-    participant GX as GX Core
+    participant GX as GX Core (qua Trino)
 
-    AF->>IN: Chạy (source, version / data_year)
-    IN->>S3: Tải file gốc → raw-files/<source>/<version>/ + SHA-256
+    AF->>IN: extract (source, version / data_year)
+    IN->>S3: Tải file gốc → raw-files/<source>/<version>/ + SHA-256 (dùng lại nếu không đổi)
     opt Nguồn nén (NCHS)
-        IN->>S3: 7z giải nén → staging/
+        IN->>S3: stage: 7z giải nén stream → staging/
     end
-    AF->>SP: Job Bronze (Spark Connect)
+    AF->>SP: load (Spark Connect, pool spark_heavy cho NCHS)
     SP->>S3: Đọc raw/staging
-    SP->>PO: Commit snapshot bronze.<source>__<table>
-    AF->>GX: Kiểm tra (số dòng, schema, checksum, trùng)
+    SP->>PO: Commit snapshot bronze.<source>__<table> (ghi đè partition)
+    AF->>GX: validate: số dòng theo tài liệu nguồn, schema, trùng, vị trí ngoài layout
     alt Lỗi mức error
-        GX-->>AF: FAIL → dừng DAG, cảnh báo
+        GX-->>AF: FAIL → task lỗi, log "DATAFABRIC ALERT"
     else Đạt
-        GX-->>AF: PASS
+        GX-->>AF: PASS → phát Asset iceberg://lakehouse/bronze/<table>
         AF->>S3: Xoá staging
     end
     AF->>SP: Ghi bronze._ingestion_log, bronze._dq_results
@@ -217,34 +254,36 @@ sequenceDiagram
 
 *Sau MVP:* bước ghi chuyển sang Write–Audit–Publish (ghi vào branch Iceberg → GX → `fast_forward` vào `main`).
 
-## 4. Luồng streaming (tín hiệu monitor giả lập)
+## 5. Luồng streaming (tín hiệu monitor giả lập)
 
 ```mermaid
 flowchart LR
-    RAW[("raw-files/physionet/tpehgdb<br/>.hea + .dat")] --> RP["signal-replayer<br/>1 message = 1 giây, mọi kênh<br/>tốc độ x1 / x10 / x100"]
-    RP -->|JSON, key = record id| T["Kafka topic<br/>physionet.tpehg.signal"]
-    T --> SS["Spark Structured Streaming<br/>(Spark Connect, trigger availableNow do Airflow gọi)<br/>checkpoint s3a://spark-checkpoints"]
-    SS --> B[("bronze.stream__tpehg_signal<br/>payload + key/partition/offset/timestamp")]
-    B --> TR["Trino / Jupyter"]
-    B -. compaction hàng tuần .-> M["rewrite_data_files"]
+    RAW[("raw-files/physionet/tpehgdb<br/>.hea + .dat")] --> RP["signal-replayer<br/>1 message = 1 giây × 12 tín hiệu<br/>tốc độ x10 (REPLAY_SPEED)"]
+    RP -->|JSON, key = record| T["Kafka topic<br/>physionet.tpehg.signal (3 partition, 7 ngày)"]
+    T --> SS["Spark Structured Streaming<br/>(Spark Connect, availableNow, Airflow gọi 15 phút/lần)<br/>checkpoint s3a://spark-checkpoints"]
+    SS --> B[("bronze.stream__tpehg_signal<br/>payload JSON + key/partition/offset/timestamp")]
+    B --> TR["Trino / Spark"]
+    B -. compaction hằng tuần .-> M["iceberg_maintenance"]
 ```
 
-## 5. Tầng dữ liệu (thiết kế đích — MVP chỉ làm Bronze)
+Exactly-once theo checkpoint. Mỗi lần replayer khởi động lại sẽ phát một `session` mới, Silver khử trùng theo `session`.
+
+## 6. Tầng dữ liệu
 
 ```mermaid
 flowchart LR
-    subgraph B["BRONZE — MVP"]
+    subgraph B["BRONZE — đã nạp"]
         direction TB
         b1["nchs__natality_us / _territories"]
         b2["nchs__linked_den_* / _num_*"]
         b3["who_gho__observations"]
         b4["unicef__nutrition_observations"]
         b5["worldbank__wdi_observations"]
-        b6["physionet__tpehg_records"]
+        b6["physionet__tpehg_records / _signals"]
         b7["stream__tpehg_signal"]
         b8["_ingestion_log · _dq_results"]
     end
-    subgraph S["SILVER — giai đoạn sau"]
+    subgraph S["SILVER — giai đoạn sau (dbt / Spark)"]
         direction TB
         s1["birth_event · maternal_factor<br/>infant_outcome"]
         s2["country_indicator · ref__*"]
@@ -274,13 +313,23 @@ flowchart LR
     class s1,s2,s3,g1,g2,g3 later
 ```
 
-## 6. Ngân sách RAM MVP (ADR 0007 — RAM tối thiểu)
+Quy ước Bronze: ADR 0005. Định nghĩa PTB/LBW/SGA: `docs/definitions.md`. Gợi ý ánh xạ Silver: mục 8 của mỗi `docs/sources/<nguồn>.md`.
 
-| Nhóm | Thành phần | Trần |
+## 7. Vận hành tự động
+
+| Cơ chế | Chi tiết |
+|---|---|
+| Lịch nạp | WHO, World Bank, UNICEF `@monthly`; kiểm tra phát hành NCHS `@quarterly`; streaming 15 phút (`docs/runbook/operations.md` mục 1) |
+| Bảo trì Iceberg | Chủ nhật 03:00 UTC: compact bảng streaming, rewrite manifests, xoá snapshot và file thừa **cũ hơn 60 ngày** (giữ 5 snapshot gần nhất) |
+| Chia sẻ dữ liệu | Snapshot volume + `.env` → `./backups/*.tar` (ADR 0010) |
+| Kiểm thử | Unit (`tests`), e2e (`e2e`) chạy trong container, profile `test` |
+
+## 8. Ngân sách RAM (ADR 0007, đo thực tế trong `docs/runbook/resources.md`)
+
+| Nhóm | Thành phần (`mem_limit`) | Trần |
 |---|---|---|
-| storage + catalog | SeaweedFS 0,5 · PostgreSQL 0,5 · Polaris 0,75 | 1,75 GB |
+| storage + catalog | SeaweedFS 1 · PostgreSQL 0,5 · Polaris 0,75 | 2,25 GB |
 | compute + query | Spark (1 container) 3 · Trino 1,5 | 4,5 GB |
-| orchestration | Airflow standalone | 2 GB |
+| orchestration | Airflow standalone (gồm dbt) | 2 GB |
 | streaming | Kafka 0,75 · kafka-ui 0,375 · replayer 0,25 | 1,4 GB |
-| bi | Superset 1 · JupyterLab 1 | 2 GB |
-| **Tổng** | | **≈ 11,5 GB** |
+| **Tổng** | | **≈ 10 GB**. Đo thực tế: ≈ 6,3 GiB khi nạp, ≈ 7,3 GiB khi rảnh |

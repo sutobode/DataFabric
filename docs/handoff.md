@@ -1,6 +1,6 @@
 # Hướng dẫn bàn giao: làm tiếp Silver / Gold trên lakehouse
 
-Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Đọc file này trước, rồi đi theo các liên kết. Mục tiêu: **dựng được stack bằng một lệnh, hiểu Bronze, rồi bắt đầu Silver/Gold mà không cần cài thêm gì hay hỏi lại người làm Bronze.**
+Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Đọc file này trước, rồi đi theo các liên kết. Mục lục toàn bộ tài liệu: `docs/README.md`. Mục tiêu: **dựng được stack bằng một lệnh, hiểu Bronze, rồi bắt đầu Silver/Gold mà không cần cài thêm gì hay hỏi lại người làm Bronze.**
 
 ## 1. Hiện trạng bàn giao
 
@@ -23,6 +23,7 @@ Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS
 | 1 | `README.md` | Tổng quan, cấu trúc repo |
 | 2 | `CLAUDE.md` | **Quy ước bắt buộc**: stack, version, đặt tên, code style, pháp lý. Áp dụng cho cả người và AI |
 | 3 | `docs/compliance.md` | Điều khoản dữ liệu, **đọc trước khi dùng dữ liệu** |
+| 3b | `docs/runbook/teamwork.md` | Làm việc nhóm: mỗi người một bản, quy trình Git, đồng bộ, khôi phục bảng |
 | 4 | `docs/runbook/local-setup.md`, `docs/runbook/snapshot.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp, hoặc nhập snapshot trong ~10 phút); bắt đầu dbt |
 | 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
 | 6 | `docs/sources/*.md` | Từ điển cột, bảng mã, bẫy, **gợi ý ánh xạ Silver (mục 8)** của từng nguồn |
@@ -186,6 +187,7 @@ def run(run_date: str) -> None:
 4. Gold: `fact_birth_outcome`, `mart_*` (ẩn ô < 10), `ml_features_*`.
 
 **Hạ tầng Sau MVP** (`CLAUDE.md` mục 2.2; chỉ làm khi nhóm thống nhất):
+- Máy chủ dùng chung cho cả nhóm (cách B trong `docs/runbook/teamwork.md`): cần xác thực và phân quyền trước.
 - Superset/JupyterLab (ADR 0008).
 - Keycloak + phân quyền: **bắt buộc trước khi nạp dữ liệu hạn chế** (DHS, MICS, MIMIC).
 - OpenMetadata, monitoring, Write–Audit–Publish.

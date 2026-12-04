@@ -29,5 +29,11 @@
 - Test chỉ dùng dữ liệu giả nhỏ trong `tests/fixtures/`.
 - Key S3 riêng cho từng service, quyền giới hạn theo bucket (ADR 0002).
 
-## 5. Trạng thái MVP
+## 5. Chia sẻ dữ liệu trong nhóm (snapshot)
+- File snapshot (`docs/runbook/snapshot.md`) chứa **toàn bộ dữ liệu Bronze cấp cá thể** (NCHS) và **secret** (`.env`).
+- Chỉ chuyển giữa thành viên trong nhóm qua kênh nội bộ (ổ chung, USB). Không đưa lên GitHub, email, cloud hay nơi công khai.
+- Người nhận phải tuân thủ toàn bộ mục 2–3. Ai rời nhóm thì xoá bản sao của mình (file `.tar`, `.env`, volume Docker).
+- Quy trình làm việc nhóm: `docs/runbook/teamwork.md` mục 2.
+
+## 6. Trạng thái MVP
 MVP chỉ nạp nguồn công khai (mục 1 `docs/data-sources.md`). Trino MVP chưa có xác thực và chỉ bind `127.0.0.1` — **không nạp dữ liệu hạn chế** trước khi có Keycloak + phân quyền (Sau MVP).

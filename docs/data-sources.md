@@ -8,7 +8,7 @@ Kiểm chứng 02–03/12/2026 (chi tiết: `docs/verification-report.md`). Khi 
 
 | Nguồn | Truy cập | Định dạng | Quy mô | License / điều khoản | Bảng Bronze |
 |---|---|---|---|---|---|
-| CDC NCHS Natality 2016–2025 | `https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Datasets/DVS/natality/Nat{YYYY}us.zip` (+ `Nat{YYYY}ps.zip` lãnh thổ) — tên file viết hoa không đồng nhất, khai báo theo năm | zip **Deflate64** (giải bằng `7z`), 1 file `.txt` fixed-width | ~3,6–4,0 triệu dòng/năm | Public use; **cấm tái định danh, cấm liên kết** | `nchs__natality_us`, `nchs__natality_territories` |
+| CDC NCHS Natality 2016–2025 (**MVP đã nạp 2020–2025**) | `https://ftp.cdc.gov/pub/Health_Statistics/NCHS/Datasets/DVS/natality/Nat{YYYY}us.zip` (+ `Nat{YYYY}ps.zip` lãnh thổ) — tên file viết hoa không đồng nhất, khai báo theo năm | zip **Deflate64** (giải bằng `7z`), 1 file `.txt` fixed-width | ~3,6–4,0 triệu dòng/năm | Public use; **cấm tái định danh, cấm liên kết** | `nchs__natality_us`, `nchs__natality_territories` |
 | NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `2024PE2023CO.zip` (432 MB, deflate thường) + file `-PS` lãnh thổ | 8 file fixed-width (4 mỗi zip) | xem bảng 3 | như trên | `nchs__linked_den_*`, `nchs__linked_num_*` |
 | WHO GHO | `https://ghoapi.azureedge.net/api/<IndicatorCode>` (OData, không phân trang). Endpoint cũ sắp ngừng → URL cấu hình được | JSON | LBW_PREVALENCE 4368 · PRETERMBIRTH_RATE 1408 · PRETERMBIRTH_NUMBER 1408 dòng | WHO terms (ghi nguồn) | `who_gho__observations` |
 | UNICEF SDMX | `https://sdmx.data.unicef.org/ws/public/sdmxapi/rest/data/UNICEF,NUTRITION,1.0/.NT_BW_LBW.......?format=csv&labels=both` | CSV | 6573 dòng | UNICEF terms (ghi nguồn) | `unicef__nutrition_observations` |

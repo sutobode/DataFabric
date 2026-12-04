@@ -1,6 +1,6 @@
 # PROGRESS — trạng thái làm việc (bàn giao giữa các phiên Claude)
 
-> **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`.
+> **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`. Mục lục tài liệu: `docs/README.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
 > Cập nhật lần cuối: 04/12/2026 ~03:30 UTC.
 
@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | Hoàn thiện tài liệu: `docs/README.md` (mục lục), `docs/runbook/teamwork.md` (làm việc nhóm, Git, khôi phục bảng: đã thử rollback trên Trino), viết lại `architecture.md` theo hệ thống thực tế, `compliance.md` mục 5 (snapshot), đánh dấu tài liệu lịch sử |
 | 04/12/2026 | Snapshot xuất/nhập (ADR 0010, e2e 38/38 trên bản khôi phục); bảo trì xoá thật, giữ 60 ngày; xoá image toolbox |
 | 04/12/2026 | Push GitHub; M8 bàn giao dùng ngay (ADR 0009): sinh `.env`, tự nạp Bronze, dbt, `transform/`, purge; kiểm bằng stack sạch; unit 61, e2e 38 |
 | 03/12/2026 | NCHS 2025 + layout; WHO, World Bank, TPEHG; release check; NCHS Linked; Kafka; bỏ M6; backfill NCHS 2020–2024 (ngoại lệ 2021 lãnh thổ); bật streaming; bảo trì; e2e 34 pass; tài liệu bàn giao. **MVP xong** |

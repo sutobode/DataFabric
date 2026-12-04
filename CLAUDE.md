@@ -4,7 +4,7 @@ Hướng dẫn cho Claude Code khi làm việc trong repo này. Trả lời và 
 
 **Bắt đầu mỗi phiên: đọc `PROGRESS.md`** (trạng thái hiện tại, việc đang chạy, bước tiếp theo) và cập nhật nó khi xong việc hoặc trước khi kết thúc phiên.
 
-Tài liệu liên quan: `TASKS.md` (kế hoạch MVP), `docs/implementation-analysis.md` (phân tích kỹ thuật trước triển khai), `docs/architecture.md` (sơ đồ), `docs/verification-report.md` (kiểm chứng nguồn dữ liệu).
+Tài liệu liên quan: `docs/README.md` (mục lục), `docs/handoff.md` (bàn giao), `TASKS.md` (kế hoạch MVP), `docs/implementation-analysis.md` (phân tích kỹ thuật trước triển khai), `docs/architecture.md` (sơ đồ), `docs/verification-report.md` (kiểm chứng nguồn dữ liệu).
 
 ## 1. Tổng quan dự án
 
@@ -104,8 +104,8 @@ Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạ
 
 ### Docker Compose
 - **Một lệnh duy nhất từ thư mục gốc: `docker compose up -d`** dựng toàn bộ stack MVP. Không dùng Makefile hay script bọc ngoài.
-- `compose.yaml` ở **thư mục gốc repo** (`include` các file con) + `.env` ở thư mục gốc (Compose tự đọc). File con trong `infra/compose/`: MVP `storage.yml`, `catalog.yml`, `compute.yml`, `orchestration.yml`, `streaming.yml`, `bi.yml`; Sau MVP thêm `governance.yml`, `security.yml`, `monitoring.yml`.
-- Service MVP **không gắn profile** (để `up` bật hết). Chỉ dùng profile cho thứ không chạy thường trực: `test` (container chạy test), sau này là các nhóm Sau MVP.
+- `compose.yaml` ở **thư mục gốc repo** (`include` các file con) + `.env` ở thư mục gốc (Compose tự đọc). File con trong `infra/compose/`: MVP `storage.yml`, `catalog.yml`, `compute.yml`, `orchestration.yml`, `streaming.yml`, `test.yml` (profile `test`), `snapshot.yml` (profile `snapshot`, ADR 0010); Sau MVP thêm `bi.yml`, `governance.yml`, `security.yml`, `monitoring.yml`.
+- Service MVP **không gắn profile** (để `up` bật hết). Chỉ dùng profile cho thứ không chạy thường trực: `test` (container chạy test), `snapshot` (xuất/nhập dữ liệu), sau này là các nhóm Sau MVP.
 - Image tự build khai báo bằng `build:` → `up` tự build lần đầu; `up -d --build` sau khi sửa Dockerfile.
 - Khởi tạo (tạo bucket, bootstrap Polaris, tạo catalog/namespace/principal, tạo topic Kafka) là **service chạy một lần** (`restart: "no"`), service khác chờ bằng `depends_on: condition: service_completed_successfully`. Script khởi tạo phải idempotent (chạy lại `up` không lỗi).
 - Chỉ dùng tính năng chuẩn Compose Spec (chạy được trên Docker Desktop và Docker Engine). File shell mount vào container phải là LF (`.gitattributes`).

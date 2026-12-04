@@ -10,12 +10,13 @@
 |---|---|---|
 | **Trino** (SQL) | `127.0.0.1:8080`, catalog `lakehouse` | Xem và truy vấn bảng: cách chính |
 | Spark Connect (PySpark) | `sc://localhost:15002` | Viết job biến đổi (Silver/Gold), xử lý tín hiệu |
+| dbt (trong container Airflow) | `docker compose exec airflow dbt build` | ELT Silver/Gold bằng SQL, xem `transform/README.md` |
 | SeaweedFS (container lưu trữ file) | `docker compose exec seaweedfs weed shell` | Xem file gốc (zip, JSON, WFDB) trong `raw-files` |
 | Airflow UI | http://127.0.0.1:8088 | Xem lịch nạp, log task |
 | kafka-ui | http://127.0.0.1:8089 | Xem message streaming trong topic `physionet.tpehg.signal` |
 
 - MVP **chưa có xác thực**: Trino nhận user bất kỳ, không cần mật khẩu.
-- Mọi cổng chỉ bind `127.0.0.1`, nên **chỉ truy cập được từ chính máy chạy stack**.
+- Mọi cổng chỉ bind `127.0.0.1`, nên **chỉ truy cập được từ chính máy chạy stack**. Muốn nhóm cùng làm thì mỗi người chạy một bản (snapshot + Git), xem `teamwork.md`.
 - Xác thực (Keycloak) và phân quyền là hạng mục Sau MVP.
 - Trang http://127.0.0.1:8080 là giao diện **giám sát truy vấn** của Trino, không dùng để xem dữ liệu.
 

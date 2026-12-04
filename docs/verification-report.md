@@ -1,5 +1,7 @@
 # Báo cáo kiểm chứng — Nguồn dữ liệu, Kiến trúc, Task (02/12/2026)
 
+> **Tài liệu lịch sử** (kiểm chứng 02/12/2026, trước khi triển khai). Version và số dòng thực tế đã dùng: `CLAUDE.md` mục 2, `docs/sources/*.md` mục 4.
+
 Kiểm chứng trên trang chính thức (CDC, PhysioNet, UCI, WHO, UNICEF, DHS, World Bank, tài liệu Trino/Spark/Iceberg/Airflow…) ngày 02/12/2026.
 Ký hiệu: ✅ đúng · ⚠️ đúng một phần / có rủi ro · ❌ sai, cần sửa · ❓ chưa kiểm chứng được.
 

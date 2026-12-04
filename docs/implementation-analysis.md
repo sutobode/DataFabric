@@ -1,5 +1,7 @@
 # Phân tích trước triển khai — DataFabric Lakehouse (PTB / LBW)
 
+> **Tài liệu lịch sử.** Phân tích viết *trước* khi triển khai. Nhiều phương án ở đây đã thay đổi khi dựng thật, ví dụ Spark 1 container, Superset/Jupyter chuyển Sau MVP, NCHS chỉ nạp 2020–2025, có thêm dbt và snapshot. **Hiện trạng:** `docs/architecture.md`, `CLAUDE.md`, `docs/adr/`.
+
 > Ngày: 03/12/2026. Phạm vi: **toàn bộ thành phần lakehouse + nạp dữ liệu vào Bronze**.
 > Nguồn: kiểm tra máy thực tế + 3 lượt kiểm chứng tài liệu gốc (tích hợp nền tảng, lớp streaming, chi tiết nguồn dữ liệu).
 > Ký hiệu: ✅ OK · ⚠️ rủi ro đã có cách xử lý · ⛔ chặn (đã xử lý bằng quyết định) · ❓ chưa kiểm chứng — phải kiểm bằng smoke test khi triển khai.
