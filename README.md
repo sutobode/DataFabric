@@ -13,51 +13,52 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 
 ### Thành phần
 
-Đọc từ trái sang phải: dữ liệu đi từ nguồn, qua Airflow, được Spark ghi thành bảng Iceberg trong SeaweedFS (catalog Polaris), rồi được khai thác qua Trino.
+Đọc từ trái sang phải: ① tải dữ liệu nguồn → ② Airflow điều phối nạp (batch) và Kafka nhận tín hiệu (streaming) → ③ Spark ghi, Trino truy vấn → ④ bảng Iceberg nằm trong SeaweedFS, quản lý bởi catalog Polaris → ⑤ người dùng khai thác qua Trino. Số cổng là địa chỉ `127.0.0.1:<cổng>`.
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 45, "nodeSpacing": 18, "padding": 6}}}%%
 flowchart LR
-    subgraph SRC["① Nguồn công khai"]
+    subgraph SRC["① Nguồn"]
         direction TB
-        NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Death"]
-        API["WHO GHO<br/>UNICEF SDMX<br/>World Bank WDI"]
-        PN["PhysioNet TPEHG<br/>tín hiệu EHG"]
+        NCHS["<b>CDC NCHS</b><br/>Natality<br/>Linked"]
+        API["<b>WHO</b><br/><b>UNICEF</b><br/><b>World Bank</b>"]
+        PN["<b>PhysioNet</b><br/>TPEHG"]
     end
 
-    subgraph ING["② Nạp và điều phối"]
+    subgraph ING["② Nạp, điều phối"]
         direction TB
-        AF["<b>Airflow 3.4</b> :8088<br/>code nạp · GX DQ · dbt"]
-        RP["<b>signal-replayer</b><br/>monitor giả lập"]
-        KF["<b>Kafka 4.3</b> + kafka-ui :8089<br/>topic physionet.tpehg.signal"]
+        AF["<b>Airflow 3.4</b><br/>:8088<br/>nạp · GX · dbt"]
+        RP["<b>signal-</b><br/><b>replayer</b>"]
+        KF["<b>Kafka 4.3</b><br/>UI :8089"]
         RP --> KF
     end
 
-    subgraph STORE["③ Lưu trữ và catalog"]
+    subgraph COMP["③ Xử lý, truy vấn"]
         direction TB
-        SW[("<b>SeaweedFS 4.56</b><br/>giao thức S3 nội bộ<br/>raw-files · staging<br/>warehouse · checkpoints")]
-        PO["<b>Polaris 1.9</b> :8181<br/>Iceberg REST catalog"]
-        PG[("<b>PostgreSQL 17</b><br/>metadata")]
-        PO --- PG
+        SP["<b>Spark 4.1.4</b><br/>Connect :15002<br/>UI :4040"]
+        TR["<b>Trino 484</b><br/>:8080"]
     end
 
-    subgraph COMP["④ Xử lý và truy vấn"]
+    subgraph STORE["④ Lưu trữ, catalog"]
         direction TB
-        SP["<b>Spark 4.1.4</b><br/>Spark Connect :15002<br/>batch + streaming<br/>UI :4040"]
-        TR["<b>Trino 484</b> :8080<br/>SQL engine"]
+        SW[("<b>SeaweedFS</b><br/>raw-files<br/>staging<br/>warehouse")]
+        PO["<b>Polaris</b><br/>Iceberg REST<br/>:8181"]
+        PG[("<b>PostgreSQL</b>")]
+        PO --- PG
     end
 
     subgraph USE["⑤ Khai thác"]
         direction TB
-        Q["DBeaver · CLI · Python"]
+        Q["DBeaver<br/>CLI · Python"]
         ML["Model"]
         BI["Visualization"]
     end
 
-    SRC ==>|tải về| ING
-    ING ==>|file gốc + SHA-256| STORE
-    ING ==>|job nạp, GX, dbt| COMP
-    COMP <==>|bảng Iceberg v2| STORE
-    COMP ==>|SQL| USE
+    SRC ==> ING
+    ING ==> COMP
+    COMP <==> STORE
+    STORE ~~~ USE
+    COMP ==> USE
 
     classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
@@ -74,6 +75,7 @@ flowchart LR
 ### Luồng dữ liệu và các tầng
 
 ```mermaid
+%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 18}}}%%
 flowchart LR
     S["Nguồn<br/>NCHS · WHO · UNICEF<br/>World Bank · PhysioNet"] --> R[("raw-files<br/>file gốc + SHA-256")]
     R -->|batch| B["<b>BRONZE</b><br/>18 bảng · mã gốc<br/>✅ đã nạp"]
