@@ -15,89 +15,13 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 
 Đọc từ trái sang phải: ① tải dữ liệu nguồn → ② Airflow điều phối nạp (batch) và Kafka nhận tín hiệu (streaming) → ③ Spark ghi, Trino truy vấn → ④ bảng Iceberg nằm trong SeaweedFS, quản lý bởi catalog Polaris → ⑤ người dùng khai thác qua Trino. Số cổng là địa chỉ `127.0.0.1:<cổng>`.
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 45, "nodeSpacing": 18, "padding": 6}}}%%
-flowchart LR
-    subgraph SRC["① Nguồn"]
-        direction TB
-        NCHS["<b>CDC NCHS</b><br/>Natality<br/>Linked"]
-        API["<b>WHO</b><br/><b>UNICEF</b><br/><b>World Bank</b>"]
-        PN["<b>PhysioNet</b><br/>TPEHG"]
-    end
-
-    subgraph ING["② Nạp, điều phối"]
-        direction TB
-        AF["<b>Airflow 3.4</b><br/>:8088<br/>nạp · GX · dbt"]
-        RP["<b>signal-</b><br/><b>replayer</b>"]
-        KF["<b>Kafka 4.3</b><br/>UI :8089"]
-        RP --> KF
-    end
-
-    subgraph COMP["③ Xử lý, truy vấn"]
-        direction TB
-        SP["<b>Spark 4.1.4</b><br/>Connect :15002<br/>UI :4040"]
-        TR["<b>Trino 484</b><br/>:8080"]
-    end
-
-    subgraph STORE["④ Lưu trữ, catalog"]
-        direction TB
-        SW[("<b>SeaweedFS</b><br/>raw-files<br/>staging<br/>warehouse")]
-        PO["<b>Polaris</b><br/>Iceberg REST<br/>:8181"]
-        PG[("<b>PostgreSQL</b>")]
-        PO --- PG
-    end
-
-    subgraph USE["⑤ Khai thác"]
-        direction TB
-        Q["DBeaver<br/>CLI · Python"]
-        ML["Model"]
-        BI["Visualization"]
-    end
-
-    SRC ==> ING
-    ING ==> COMP
-    COMP <==> STORE
-    STORE ~~~ USE
-    COMP ==> USE
-
-    classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
-    classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
-    classDef store fill:#fff8e1,stroke:#f9a825,color:#5d4037
-    classDef meta fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
-    classDef use fill:#fafafa,stroke:#757575,color:#424242
-    class NCHS,API,PN src
-    class AF,RP,KF,SP,TR engine
-    class SW store
-    class PO,PG meta
-    class Q,ML,BI use
-```
+<p align="center"><img src="docs/images/architecture.png" alt="Kiến trúc DataFabric Lakehouse: nguồn, nạp và điều phối, xử lý và truy vấn, lưu trữ và catalog, khai thác" width="100%"></p>
 
 ### Luồng dữ liệu và các tầng
 
-```mermaid
-%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 18}}}%%
-flowchart LR
-    S["Nguồn<br/>NCHS · WHO · UNICEF<br/>World Bank · PhysioNet"] --> R[("raw-files<br/>file gốc + SHA-256")]
-    R -->|batch| B["<b>BRONZE</b><br/>18 bảng · mã gốc<br/>✅ đã nạp"]
-    R -.->|phát lại qua Kafka| B
-    B -->|dbt / PySpark| SV["<b>SILVER</b><br/>sạch · đúng kiểu<br/>đa nguồn"]
-    SV -->|dbt / PySpark| GD["<b>GOLD</b><br/>fact · dim<br/>mart · ml_features"]
-    GD -->|Trino| M["Model"]
-    GD -->|Trino| V["Visualization"]
+<p align="center"><img src="docs/images/data-flow.png" alt="Luồng dữ liệu: nguồn, raw-files, Bronze, Silver, Gold, Model và Visualization" width="100%"></p>
 
-    classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
-    classDef raw fill:#fff8e1,stroke:#f9a825,color:#5d4037
-    classDef bronze fill:#d7a86e,stroke:#8d5524,color:#3e2723
-    classDef silver fill:#e0e0e0,stroke:#757575,color:#212121,stroke-dasharray: 5 5
-    classDef gold fill:#ffe082,stroke:#c79100,color:#5d4037,stroke-dasharray: 5 5
-    classDef use fill:#fafafa,stroke:#9e9e9e,color:#616161,stroke-dasharray: 5 5
-    class S src
-    class R raw
-    class B bronze
-    class SV silver
-    class GD gold
-    class M,V use
-```
+Bronze đã nạp; Silver, Gold (khung nét đứt) do các thành viên làm tiếp. Mã nguồn sơ đồ: `docs/diagrams/`.
 
 | Luồng | Các bước |
 |---|---|

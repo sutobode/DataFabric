@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | README viết lại: tóm tắt dự án, sơ đồ kiến trúc theo lớp + sơ đồ luồng medallion (ảnh PNG từ `docs/diagrams/*.mmd`, vì GitHub thu nhỏ Mermaid rộng), bảng stack có `mem_limit`, số dòng Bronze, cổng SeaweedFS; đã soát sơ đồ với code (Spark chỉ đọc `staging` cho NCHS, API/TPEHG gửi dòng qua Spark Connect) |
 | 04/12/2026 | `data-access.md` mục 8: ví dụ PTB/LBW theo năm (NCHS) và LBW Việt Nam (WHO, kỳ mới nhất) đã chạy thử, khớp số kiểm chứng; tin nhắn mẫu trỏ tới `data-access.md` |
 | 04/12/2026 | Bỏ nội dung phân công trong tài liệu (chủ dự án: không phân công) |
 | 04/12/2026 | Hoàn thiện tài liệu bàn giao: `handoff.md` mục 0 (gửi gì, tin nhắn mẫu cho thành viên); `local-setup.md`, README, `snapshot.md` khớp với `.env` đã commit (bỏ bước tạo/lấy `.env`, sửa thông báo lỗi, mục 8 theo lộ trình 7 bước); bỏ gợi ý `host.docker.internal` |

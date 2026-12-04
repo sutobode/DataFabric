@@ -10,6 +10,12 @@ Quyết định và lý do: `docs/adr/` (0001–0011). Phân tích trước tri�
 
 ## 1. Kiến trúc tổng thể
 
+Tổng quan (mã nguồn `docs/diagrams/architecture.mmd`):
+
+<p align="center"><img src="images/architecture.png" alt="Kiến trúc tổng quan" width="100%"></p>
+
+Chi tiết từng thành phần, gồm các hạng mục Sau MVP:
+
 ```mermaid
 flowchart LR
     subgraph SRC["Nguồn dữ liệu công khai (tải qua Internet)"]

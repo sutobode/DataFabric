@@ -1,0 +1,54 @@
+%%{init: {"flowchart": {"rankSpacing": 45, "nodeSpacing": 18, "padding": 6}}}%%
+flowchart LR
+    subgraph SRC["① Nguồn"]
+        direction TB
+        NCHS["<b>CDC NCHS</b><br/>Natality<br/>Linked"]
+        API["<b>WHO</b><br/><b>UNICEF</b><br/><b>World Bank</b>"]
+        PN["<b>PhysioNet</b><br/>TPEHG"]
+    end
+
+    subgraph ING["② Nạp, điều phối"]
+        direction TB
+        AF["<b>Airflow 3.4</b><br/>:8088<br/>nạp · GX · dbt"]
+        RP["<b>signal-</b><br/><b>replayer</b>"]
+        KF["<b>Kafka 4.3</b><br/>UI :8089"]
+        RP --> KF
+    end
+
+    subgraph COMP["③ Xử lý, truy vấn"]
+        direction TB
+        SP["<b>Spark 4.1.4</b><br/>Connect :15002<br/>UI :4040"]
+        TR["<b>Trino 484</b><br/>:8080"]
+    end
+
+    subgraph STORE["④ Lưu trữ, catalog"]
+        direction TB
+        SW[("<b>SeaweedFS</b><br/>raw-files<br/>staging<br/>warehouse")]
+        PO["<b>Polaris</b><br/>Iceberg REST<br/>:8181"]
+        PG[("<b>PostgreSQL</b>")]
+        PO --- PG
+    end
+
+    subgraph USE["⑤ Khai thác"]
+        direction TB
+        Q["DBeaver<br/>CLI · Python"]
+        ML["Model"]
+        BI["Visualization"]
+    end
+
+    SRC ==> ING
+    ING ==> COMP
+    COMP <==> STORE
+    STORE ~~~ USE
+    COMP ==> USE
+
+    classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    classDef store fill:#fff8e1,stroke:#f9a825,color:#5d4037
+    classDef meta fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    classDef use fill:#fafafa,stroke:#757575,color:#424242
+    class NCHS,API,PN src
+    class AF,RP,KF,SP,TR engine
+    class SW store
+    class PO,PG meta
+    class Q,ML,BI use
