@@ -26,7 +26,7 @@ Thực hiện **trước** lần `docker compose up -d` đầu tiên. Hướng d
 git clone https://github.com/sutobode/DataFabric.git
 cd DataFabric
 mkdir backups        # chép file .tar và .tar.sha256 vào đây
-# lấy .env đi kèm snapshot (tar chạy trong container: giống nhau trên Windows/macOS/Linux)
+# (tuỳ chọn) lấy .env đi kèm snapshot: repo đã có .env khớp snapshot này (ADR 0011)
 docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/datafabric-snapshot-20261204T033805Z.tar .env
 docker compose --profile snapshot run --rm snapshot-import datafabric-snapshot-20261204T033805Z.tar   # ~7 phút
 docker compose up -d                                         # lần đầu build 2 image ~10–15 phút

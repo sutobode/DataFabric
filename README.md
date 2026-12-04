@@ -81,16 +81,16 @@ Chi tiết: `docs/architecture.md`, `docs/implementation-analysis.md`, các quy�
 
 Chỉ cần **Docker Desktop** (hoặc Docker Engine) và **Git**. Hướng dẫn từng bước cho người mới, gồm chuẩn bị máy, lệnh cho PowerShell/Git Bash/Linux, checklist kiểm tra và xử lý sự cố: **`docs/runbook/local-setup.md`**.
 
-**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze).** Chép file vào `backups/`, rồi (`.env` khớp snapshot đã có trong repo, ADR 0011):
+**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze).** Chép 2 file (`.tar` + `.tar.sha256`) vào thư mục `backups/`, rồi (`.env` khớp snapshot đã có trong repo, ADR 0011):
 ```bash
 docker compose --profile snapshot run --rm snapshot-import <file>.tar
 docker compose up -d
+docker compose --profile test run --rm e2e      # kiểm tra: phải ra "38 passed"
 ```
 
 **Cách 2: nạp từ đầu (stack ≈ 15 phút, Bronze tự nạp thêm ≈ 6–7 giờ).**
 ```bash
-docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py   # tạo .env, secret ngẫu nhiên
-docker compose up -d
+docker compose up -d      # .env đã có trong repo (ADR 0011); xoá .env thì sinh lại bằng infra/scripts/gen_env.py
 ```
 Sau `up`, mọi thứ tự chạy (ADR 0009):
 - Các service khởi tạo bucket, catalog, namespace `bronze`/`silver`/`gold`, topic Kafka.
@@ -115,7 +115,7 @@ Chỉ mở cho chính máy chạy lakehouse (`127.0.0.1`). MVP chưa bật xác 
 | kafka-ui | http://127.0.0.1:8089 | Không cần | Xem topic `physionet.tpehg.signal` và message |
 | Polaris | http://127.0.0.1:8181 | OAuth2 (client trong `.env`) | Catalog Iceberg REST, không có giao diện web |
 
-Công cụ chạy trong Docker (ví dụ Superset) kết nối Trino qua `host.docker.internal:8080`. Đổi cổng: sửa `*_HOST_PORT` trong `.env`. Hướng dẫn truy vấn: `docs/runbook/data-access.md`.
+Service trong stack (ví dụ Superset Sau MVP, ADR 0008) kết nối Trino nội bộ qua `trino:8080`. Đổi cổng: sửa `*_HOST_PORT` trong `.env`. Hướng dẫn truy vấn: `docs/runbook/data-access.md`.
 
 ## Dữ liệu trong Bronze
 

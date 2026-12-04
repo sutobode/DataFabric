@@ -6,7 +6,7 @@
 
 Mọi thứ chạy trong container Docker trên máy bạn, không dùng cloud. "S3" trong tài liệu chỉ là giao thức nội bộ của SeaweedFS.
 
-Đã kiểm chứng ngày 04/12/2026 trên Windows 11 (Docker Desktop 29.6, Compose 5.1, x86_64): cả hai cách dưới đây đều dựng được từ một bản clone sạch, test e2e đạt 38/38. macOS/Linux dùng cùng lệnh nhưng **chưa được thử**, nhất là máy chip ARM (Apple Silicon).
+Đã kiểm chứng ngày 04/12/2026 trên Windows 11 (Docker Desktop 29.6, Compose 5.1, x86_64): cả hai cách dưới đây đều dựng được từ một bản clone sạch, test e2e đạt 38/38 (cách 1 thử lại sau mọi thay đổi gần nhất: unit 63/63, e2e 38/38). macOS/Linux dùng cùng lệnh nhưng **chưa được thử**, nhất là máy chip ARM (Apple Silicon).
 
 ## 0. Chọn cách cài
 | | **Cách 1: Nhập snapshot (khuyên dùng)** | **Cách 2: Nạp từ đầu** |
@@ -77,7 +77,7 @@ Lưu ý:
    | Git Bash (Windows) | `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/w" -w /w python:3.11-slim python infra/scripts/gen_env.py` |
    | Linux | `docker run --rm -u "$(id -u):$(id -g)" -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py` |
 
-   Kết quả: dòng `/w/.env created with random secrets`.
+   Repo đã có sẵn `.env` (ADR 0011), nên kết quả thường là dòng `/w/.env already exists - left unchanged`: dùng luôn file đó, không cần làm gì thêm. Bước này chỉ tạo file mới khi `.env` bị xoá.
 2. Dựng stack và tự nạp Bronze:
    ```bash
    docker compose up -d
@@ -96,7 +96,7 @@ Lưu ý:
      docker compose exec airflow airflow dags trigger bronze_bootstrap
      ```
 
-`.env` đã có trong repo (ADR 0011) nên lệnh trên báo file đã tồn tại và giữ nguyên: dùng luôn file đó. **Không sửa** mật khẩu/key sau khi đã `up`, vì chúng đã ghi vào dữ liệu.
+**Không sửa** mật khẩu/key trong `.env` sau khi đã `up`, vì chúng đã ghi vào dữ liệu.
 
 ## 4. Kiểm tra cài đặt thành công
 **Bước 1: trạng thái service** (`docker compose ps -a`):
@@ -150,7 +150,7 @@ docker stats --no-stream                       # xem RAM/CPU từng container
 | Triệu chứng | Nguyên nhân | Xử lý |
 |---|---|---|
 | `Cannot connect to the Docker daemon` / `error during connect` | Docker Desktop chưa chạy | Mở Docker Desktop, chờ "Engine running" |
-| `required variable … is missing a value` | Chưa có `.env` hoặc đang đứng sai thư mục | `cd` về thư mục gốc repo; làm bước tạo `.env` (3A.2 hoặc 3B.1) |
+| `required variable … is missing a value` | Đang đứng sai thư mục, hoặc `.env` bị xoá/sửa | `cd` về thư mục gốc repo; khôi phục `.env` của repo: `git checkout -- .env` |
 | `Bind for 127.0.0.1:8080 failed: port is already allocated` | Cổng đã có chương trình khác dùng | Đổi cổng trong `.env` (`TRINO_HOST_PORT`, `AIRFLOW_HOST_PORT`, `KAFKA_UI_HOST_PORT`, `S3_HOST_PORT`, `POLARIS_HOST_PORT`, `SPARK_CONNECT_HOST_PORT`, `SPARK_UI_HOST_PORT`), rồi `docker compose up -d` |
 | Build image lỗi mạng (`pip`, `apt`, `TLS`, `timeout`) | Mạng chập chờn hoặc proxy | Chạy lại `docker compose up -d`: các bước đã build được giữ trong cache |
 | Một service không lên `healthy` | Thiếu RAM hoặc service phụ thuộc chưa sẵn sàng | `docker compose logs <service> --tail 50`; chạy lại `docker compose up -d`; kiểm tra RAM của Docker Desktop ≥ 12 GB |
@@ -159,13 +159,17 @@ docker stats --no-stream                       # xem RAM/CPU từng container
 | `no space left on device` | Hết đĩa | `docker builder prune` (xoá build cache, an toàn); xem `resources.md` mục 4 |
 | Nhập snapshot: `checksum mismatch` | File chép bị lỗi hoặc thiếu | Chép lại file `.tar` |
 | Nhập snapshot: `volume … is not empty` | Đã `up` trước khi nhập, nên đã có dữ liệu trên máy | Nếu trên máy chưa có gì cần giữ: `docker compose down -v`, rồi làm lại từ 3A.3 |
-| Nhập snapshot: `.env differs from the snapshot's` | `.env` không phải file của snapshot (ví dụ đã chạy `gen_env.py`) | Xoá `.env`, làm lại 3A.2 |
+| Nhập snapshot: `.env secrets differ from the snapshot's` | `.env` không khớp snapshot (đã sửa mật khẩu/key, hoặc snapshot mới hơn repo) | `git checkout -- .env`; nếu vẫn lỗi, lấy `.env` từ snapshot (3A.2) |
 | Bronze thiếu bảng hoặc năm sau 7 giờ (cách 2) | Một lượt nạp lỗi | Airflow → DAG đỏ → xem log; sửa nguyên nhân (thường là mạng), rồi trigger `bronze_bootstrap` |
 
 Lỗi khi vận hành (nạp lại, DQ, streaming): `operations.md` mục 6.
 
 ## 8. Làm tiếp
-- Tổng quan Bronze, bẫy dữ liệu: `docs/handoff.md`.
-- Silver/Gold bằng dbt hoặc PySpark: `transform/README.md`.
-- Từng nguồn dữ liệu: `docs/sources/*.md`.
-- Mục lục toàn bộ tài liệu: `docs/README.md`.
+Cài xong là bước 2 trong lộ trình 7 bước. Tiếp theo:
+1. `docs/architecture.md` mục 1–6: lakehouse hoạt động ra sao.
+2. `docs/compliance.md`: điều khoản dữ liệu.
+3. **`docs/team-guide.md`**: chuẩn làm việc và hướng dẫn theo vai trò (Silver, Gold, Model, Visualization).
+4. `docs/handoff.md` mục 3–5, `docs/bronze-catalog.md`, `docs/sources/*.md`: dữ liệu Bronze.
+5. `transform/README.md`, `data-access.md`: công cụ.
+
+Mục lục toàn bộ tài liệu: `docs/README.md`.

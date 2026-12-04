@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | Hoàn thiện tài liệu bàn giao: `handoff.md` mục 0 (gửi gì, tin nhắn mẫu cho thành viên); `local-setup.md`, README, `snapshot.md` khớp với `.env` đã commit (bỏ bước tạo/lấy `.env`, sửa thông báo lỗi, mục 8 theo lộ trình 7 bước); bỏ gợi ý `host.docker.internal` |
 | 04/12/2026 | Thử lại bản clone sạch từ GitHub + snapshot (project `dftest`, đã xoá): 14 service OK, `21829290`, dbt debug OK, e2e 38/38, unit 63/63, 4 UI trả về 200/302. Commit `.env` theo quyết định chủ dự án (ADR 0011), bước lấy `.env` từ snapshot thành tuỳ chọn |
 | 04/12/2026 | Một lộ trình đọc duy nhất 7 bước cho thành viên mới (README, `docs/README.md`, `handoff.md` mục 2, `team-guide.md`): cài đặt → kiến trúc → điều khoản → chuẩn làm việc/vai trò → dữ liệu Bronze → công cụ |
 | 04/12/2026 | `team-guide.md` viết lại theo kiến trúc (CLAUDE.md/ADR: đặt tên, Iceberg v2, dbt/Spark Connect/Airflow 3, Asset bronze→silver→gold, `restricted_*`, cột bắt buộc `birth_event`, BI = Superset theo ADR 0008, thư mục `notebooks/ml|viz`); bảo trì Iceberg phủ `silver`/`gold`; macro dbt `suppress_small_cell` + biến `small_cell_threshold`; `.sqlfluff` + hook sqlfluff 4.6.0 và nbstripout 0.9.2; unit 63 + e2e 38 đạt |

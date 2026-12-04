@@ -2,6 +2,26 @@
 
 Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Lộ trình đọc cho thành viên mới: mục 2 (giống `docs/team-guide.md`). Mục lục toàn bộ tài liệu: `docs/README.md`. Mục tiêu: **dựng được stack bằng một lệnh, hiểu Bronze, rồi bắt đầu Silver/Gold mà không cần cài thêm gì hay hỏi lại người làm Bronze.**
 
+## 0. Người bàn giao: gửi gì cho thành viên
+Gửi **2 thứ**:
+
+| Gửi | Qua kênh | Ghi chú |
+|---|---|---|
+| Link repo `https://github.com/sutobode/DataFabric` | Bất kỳ | Code, tài liệu, `.env` (ADR 0011) |
+| `datafabric-snapshot-20261204T033805Z.tar` (3,6 GB) + `.tar.sha256` | **Chỉ kênh nội bộ** (ổ chung, USB) | Có dữ liệu cá thể NCHS: không đưa lên GitHub, email hay nơi công khai |
+
+Tin nhắn mẫu:
+
+> Lakehouse PTB/LBW đã sẵn sàng, Bronze đã nạp đủ. Cần Docker Desktop (RAM máy ≥ 16 GB, đĩa trống ≥ 45 GB) và Git.
+> 1. `git clone https://github.com/sutobode/DataFabric.git && cd DataFabric`
+> 2. Tạo thư mục `backups`, chép 2 file snapshot mình gửi vào đó.
+> 3. `docker compose --profile snapshot run --rm snapshot-import datafabric-snapshot-20261204T033805Z.tar`
+> 4. `docker compose up -d` (lần đầu ≈ 15 phút), rồi kiểm tra: `docker compose --profile test run --rm e2e` phải ra `38 passed`.
+>
+> Sau đó đọc mục "Tài liệu cho người mới" trong README (lộ trình 7 bước), phần vai trò của bạn trong `docs/team-guide.md`. Chi tiết cài đặt và xử lý sự cố: `docs/runbook/local-setup.md`.
+
+Sau khi gửi, người bàn giao vẫn cần quyết định: dựng Superset theo ADR 0008 hay chưa; phân công ai làm bảng nào (Backlog trong `TASKS.md`). Có Bronze mới (năm NCHS mới) thì xuất snapshot mới (`docs/runbook/snapshot.md`) và gửi lại.
+
 ## 1. Hiện trạng bàn giao
 
 | Hạng mục | Trạng thái |

@@ -6,7 +6,7 @@ Mô tả **hệ thống đã dựng** (cập nhật 04/12/2026).
 - **Phạm vi đã làm:** lakehouse + Bronze. Silver và Gold đã có sẵn công cụ (dbt, Spark) và namespace, nội dung do giai đoạn sau làm.
 - Nét liền là thành phần đang chạy, nét đứt là Sau MVP hoặc giai đoạn sau.
 
-Quyết định và lý do: `docs/adr/` (0001–0010). Phân tích trước triển khai, có giá trị lịch sử: `docs/implementation-analysis.md`.
+Quyết định và lý do: `docs/adr/` (0001–0011). Phân tích trước triển khai, có giá trị lịch sử: `docs/implementation-analysis.md`.
 
 ## 1. Kiến trúc tổng thể
 

@@ -2,6 +2,8 @@
 
 Toàn bộ tài liệu viết bằng tiếng Việt, cập nhật 04/12/2026. Tìm theo việc bạn cần làm.
 
+> **Người bàn giao** (gửi repo + dữ liệu cho thành viên): `handoff.md` mục 0, có tin nhắn mẫu.
+
 ## Tôi mới vào nhóm: đọc theo thứ tự
 Đây là lộ trình duy nhất (giống `team-guide.md`).
 
