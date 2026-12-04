@@ -1,105 +1,155 @@
 # DataFabric Lakehouse: Sức khỏe Bà mẹ & Trẻ sơ sinh (PTB / LBW)
 
-Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một máy cá nhân**. Dự án tích hợp dữ liệu về **sinh non (PTB, < 37 tuần)** và **nhẹ cân khi sinh (LBW, < 2500 g)** vào tầng **Bronze**. Đây là MVP phục vụ giáo dục, nên cấu hình RAM ở mức tối thiểu: tổng `mem_limit` khoảng 10 GB, chạy được với RAM mặc định của Docker Desktop.
+Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một máy cá nhân**, không dùng dịch vụ cloud. Dự án tích hợp dữ liệu về **sinh non** (PTB, < 37 tuần) và **nhẹ cân khi sinh** (LBW, < 2500 g) từ CDC NCHS, WHO, UNICEF, World Bank và PhysioNet vào tầng **Bronze**, sẵn sàng để nhóm xây Silver, Gold, mô hình và dashboard.
 
-> Phạm vi repo: dựng lakehouse và nạp Bronze, kèm tài liệu từng nguồn cho nhóm Silver. Silver, Gold, dashboard và ML do thành viên khác làm (xem `TASKS.md`).
+| | |
+|---|---|
+| **Trạng thái** | MVP hoàn tất: 14 service, 18 bảng Bronze đã nạp và kiểm chứng (unit 63, e2e 38 test đạt) |
+| **Dữ liệu** | 7 nguồn, ≈ 29,7 triệu dòng; NCHS 2020–2025 (21,8 triệu ca sinh) |
+| **Tài nguyên** | Tổng `mem_limit` ≈ 10 GB, chạy với RAM mặc định của Docker Desktop; đĩa ≈ 40 GB |
+| **Phạm vi repo** | Lakehouse + Bronze. Silver, Gold, mô hình, dashboard do các thành viên làm tiếp theo `docs/team-guide.md` |
 
 ## Kiến trúc
 
+### Thành phần
+
 ```mermaid
 flowchart TB
-    subgraph SRC["Nguồn dữ liệu (tải qua Internet)"]
-        NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Death"]
+    subgraph SRC["Nguồn dữ liệu công khai"]
+        direction LR
+        NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Infant Death"]
         API["WHO GHO · UNICEF SDMX<br/>World Bank WDI"]
-        PN["PhysioNet TPEHG<br/>(300 bản ghi EHG)"]
+        PN["PhysioNet TPEHG<br/>tín hiệu EHG (WFDB)"]
     end
 
-    subgraph HOST["Máy cá nhân: Docker Compose (mạng lakehouse-net)"]
-        AF["Airflow 3.4 · :8088<br/>DAG nạp · GX DQ · dbt"]
+    subgraph HOST["Máy cá nhân · Docker Compose · mạng lakehouse-net"]
+        direction TB
+        subgraph ORCH["Điều phối"]
+            AF["Airflow 3.4 · :8088<br/>code nạp ingestion/ · GX Core DQ · dbt"]
+        end
         subgraph STREAM["Streaming"]
-            RP["signal-replayer<br/>phát lại EHG"]
-            KF["Kafka 4.3 (KRaft)<br/>physionet.tpehg.signal"]
+            direction LR
+            RP["signal-replayer<br/>monitor giả lập"]
+            KF["Kafka 4.3 KRaft<br/>physionet.tpehg.signal"]
             KUI["kafka-ui · :8089"]
         end
-        SP["Spark 4.1 Connect<br/>:15002 · UI :4040"]
-        TR["Trino 484 · :8080"]
-        PO["Polaris 1.9<br/>Iceberg REST · :8181"]
-        PG[("PostgreSQL 17<br/>metadata")]
-        subgraph STORE["SeaweedFS 4.56 (giao thức S3 nội bộ)"]
+        subgraph COMPUTE["Xử lý và truy vấn"]
+            direction LR
+            SP["Spark 4.1.4 · Spark Connect<br/>:15002 · UI :4040<br/>batch + Structured Streaming"]
+            TR["Trino 484 · :8080<br/>SQL engine"]
+        end
+        subgraph CAT["Catalog"]
+            direction LR
+            PO["Apache Polaris 1.9<br/>Iceberg REST · :8181"]
+            PG[("PostgreSQL 17<br/>metadata Polaris, Airflow")]
+        end
+        subgraph STORE["SeaweedFS 4.56 · giao thức S3 nội bộ · :8333"]
+            direction LR
             RAW[("raw-files<br/>file gốc + SHA-256")]
+            STG[("staging<br/>file đã giải nén")]
             WH[("warehouse<br/>bảng Iceberg v2")]
+            CK[("spark-checkpoints")]
         end
     end
 
-    subgraph LAYERS["Medallion"]
-        BR["bronze.*<br/>18 bảng (đã nạp)"]
-        SV["silver.*<br/>(nhóm Silver)"]
-        GD["gold.*<br/>(nhóm Gold)"]
+    subgraph USE["Khai thác"]
+        direction LR
+        Q["DBeaver · Trino CLI<br/>Python"]
+        ML["Model<br/>notebooks/ml"]
+        BI["Visualization<br/>Superset (ADR 0008)"]
     end
 
-    subgraph USERS["Người dùng"]
-        ML["Model / ML"]
-        BI["Visualization"]
-        SQL["DBeaver · Trino CLI"]
-    end
-
-    NCHS & API & PN --> AF
-    AF -->|file gốc| RAW
-    AF -->|job PySpark| SP
-    RAW --> RP --> KF -->|Structured Streaming| SP
+    NCHS & API & PN -->|tải về| AF
+    AF -->|lưu nguyên vẹn| RAW
+    AF -->|giải nén NCHS| STG
+    AF -->|Spark Connect: job nạp,<br/>dòng API và TPEHG| SP
+    RAW -->|đọc .dat| RP --> KF
     KF --- KUI
-    SP & TR <-->|Iceberg REST| PO --> PG
-    AF --> PG
-    SP & TR <-->|S3 API| WH
-    WH --- BR
-    BR -->|dbt / Spark| SV -->|dbt / Spark| GD
-    AF -->|dbt build| TR
-    GD --> ML & BI
-    TR --> SQL & BI & ML
+    KF -->|availableNow, 15 phút| SP
+    SP --> CK
+    STG -->|đọc NCHS| SP
+    SP -->|ghi bảng| WH
+    TR <-->|đọc / ghi| WH
+    SP & TR <-->|metadata bảng| PO
+    PO --- PG
+    AF --- PG
+    AF -->|GX, dbt| TR
+    TR --> Q & ML & BI
+
+    classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
+    classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
+    classDef store fill:#fff8e1,stroke:#f9a825,color:#5d4037
+    classDef meta fill:#f3e5f5,stroke:#6a1b9a,color:#4a148c
+    classDef use fill:#fafafa,stroke:#757575,color:#424242
+    class NCHS,API,PN src
+    class AF,RP,KF,KUI,SP,TR engine
+    class RAW,STG,WH,CK store
+    class PO,PG meta
+    class Q,ML,BI use
 ```
 
-- **Luồng batch:** Airflow tải file nguồn → lưu nguyên vẹn vào `raw-files` → Spark ghi bảng Iceberg `bronze.*` → GX kiểm tra chất lượng qua Trino (`bronze._dq_results`).
-- **Luồng streaming:** `signal-replayer` phát lại tín hiệu EHG vào Kafka → Spark Structured Streaming ghi `bronze.stream__tpehg_signal`.
-- **Tầng sau:** Silver/Gold do nhóm dựng tiếp bằng dbt hoặc Spark; Model và Visualization đọc `gold.*` qua Trino (`docs/team-guide.md`).
+### Luồng dữ liệu và các tầng
 
-| Thành phần | Version | License |
-|---|---|---|
-| SeaweedFS: lưu file trong Docker volume, giao thức S3 nội bộ (không phải AWS) | 4.56 | Apache-2.0 |
-| PostgreSQL | 17 | PostgreSQL |
-| Apache Polaris (Iceberg REST) | 1.9.1 | Apache-2.0 |
-| Apache Iceberg (format v2) | 1.12.0 | Apache-2.0 |
-| Apache Spark (Spark Connect, `local[4]`) | 4.1.4 | Apache-2.0 |
-| Trino | 484 | Apache-2.0 |
-| Apache Airflow (standalone) | 3.4.0 | Apache-2.0 |
-| GX Core | 1.25.0 | Apache-2.0 |
-| Apache Kafka (KRaft) + kafbat kafka-ui | 4.3.2 / v1.5.1 | Apache-2.0 |
-| dbt-core + dbt-trino (ELT Silver/Gold, trong container Airflow) | 1.12.8 / 1.12.0 | Apache-2.0 |
+```mermaid
+flowchart LR
+    S["Nguồn"] --> R[("raw-files<br/>file gốc")]
+    R --> B["bronze.*<br/>18 bảng · mã gốc<br/>ĐÃ NẠP"]
+    R -.->|phát lại| K["Kafka"] -.-> B
+    B -->|"dbt / PySpark"| SV["silver.*<br/>sạch · đúng kiểu<br/>đa nguồn"]
+    SV -->|"dbt / PySpark"| GD["gold.*<br/>fact · dim · mart · ml"]
+    GD --> M["Model"]
+    GD --> V["Visualization"]
 
-Chi tiết: `docs/architecture.md`, `docs/implementation-analysis.md`, các quyết định kiến trúc trong `docs/adr/`.
+    classDef done fill:#d7ccc8,stroke:#6d4c41,color:#3e2723
+    classDef next fill:#fafafa,stroke:#9e9e9e,color:#616161,stroke-dasharray: 5 5
+    class R,B,K done
+    class SV,GD,M,V next
+```
+
+| Luồng | Các bước |
+|---|---|
+| **Batch** (DAG Airflow) | Tải file/API → lưu nguyên vẹn vào `raw-files` kèm SHA-256 → NCHS: giải nén Deflate64 vào `staging`, Spark đọc và cắt cột theo layout; API, TPEHG: Airflow đọc file gốc, gửi dòng qua Spark Connect → Spark ghi bảng Iceberg `bronze.*` → GX Core kiểm tra qua Trino, ghi `bronze._dq_results`; lỗi mức `error` dừng DAG |
+| **Streaming** | `signal-replayer` đọc tín hiệu EHG từ `raw-files`, phát vào Kafka như monitor đầu giường → cứ 15 phút Spark Structured Streaming (`availableNow`) ghi `bronze.stream__tpehg_signal`, exactly-once nhờ checkpoint |
+| **Tầng sau** (nhóm làm tiếp) | `bronze` → `silver` → `gold` bằng dbt (trên Trino) hoặc PySpark (Spark Connect), DAG nối nhau bằng Airflow Asset. Model và Visualization đọc `gold.*` qua Trino |
+| **Tự động** | Bảo trì Iceberg hằng tuần cho `bronze`, `silver`, `gold` (giữ lịch sử 60 ngày); kiểm tra năm NCHS mới hằng quý; WHO, UNICEF, World Bank nạp lại hằng tháng |
+
+### Stack
+
+| Thành phần | Version | License | `mem_limit` | Vai trò |
+|---|---|---|---|---|
+| SeaweedFS | 4.56 | Apache-2.0 | 1 GB | Lưu file trong Docker volume; giao thức S3 nội bộ, **không phải AWS** |
+| PostgreSQL | 17 | PostgreSQL | 0,5 GB | Metadata của Polaris và Airflow |
+| Apache Polaris | 1.9.1 | Apache-2.0 | 0,75 GB | Catalog Iceberg REST `lakehouse` |
+| Apache Iceberg | 1.12.0 (format v2) | Apache-2.0 | — | Định dạng bảng: ACID, time travel, schema evolution |
+| Apache Spark | 4.1.4 (`local[4]`, Spark Connect) | Apache-2.0 | 3 GB | Nạp batch, streaming, biến đổi nặng |
+| Trino | 484 | Apache-2.0 | 1,5 GB | SQL engine cho truy vấn, dbt, GX, BI |
+| Apache Airflow | 3.4.0 (standalone) | Apache-2.0 | 2 GB | Điều phối DAG; chứa code nạp, GX Core 1.25.0, dbt-core 1.12.8 + dbt-trino 1.12.0 |
+| Apache Kafka + kafbat kafka-ui | 4.3.2 / v1.5.1 | Apache-2.0 | 0,75 + 0,375 GB | Streaming tín hiệu EHG |
+| signal-replayer | (image Airflow) | Apache-2.0 / MIT | 0,25 GB | Phát lại tín hiệu TPEHG vào Kafka |
+
+Ngoài ra có 5 service khởi tạo chạy một lần rồi tắt: `storage-init`, `polaris-bootstrap`, `polaris-init`, `airflow-init`, `kafka-init`. Chi tiết: `docs/architecture.md`, quyết định kiến trúc: `docs/adr/` (0001–0011).
 
 ## Bắt đầu nhanh
 
-Chỉ cần **Docker Desktop** (hoặc Docker Engine) và **Git**. Hướng dẫn từng bước cho người mới, gồm chuẩn bị máy, lệnh cho PowerShell/Git Bash/Linux, checklist kiểm tra và xử lý sự cố: **`docs/runbook/local-setup.md`**.
+Cần **Docker Desktop** (hoặc Docker Engine + Compose v2) và **Git**; máy RAM ≥ 16 GB, đĩa trống ≥ 45 GB. Hướng dẫn từng bước, lệnh cho PowerShell / Git Bash / Linux, checklist và xử lý sự cố: **`docs/runbook/local-setup.md`**.
 
-**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze).** Chép 2 file (`.tar` + `.tar.sha256`) vào thư mục `backups/`, rồi (`.env` khớp snapshot đã có trong repo, ADR 0011):
+**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze)**
 ```bash
+git clone https://github.com/sutobode/DataFabric.git && cd DataFabric
+# tạo thư mục backups/, chép 2 file nhận từ nhóm vào: <file>.tar và <file>.tar.sha256
 docker compose --profile snapshot run --rm snapshot-import <file>.tar
-docker compose up -d
-docker compose --profile test run --rm e2e      # kiểm tra: phải ra "38 passed"
+docker compose up -d                              # lần đầu build 2 image, 10–15 phút
+docker compose --profile test run --rm e2e        # kiểm tra: phải ra "38 passed"
 ```
 
-**Cách 2: nạp từ đầu (stack ≈ 15 phút, Bronze tự nạp thêm ≈ 6–7 giờ).**
+**Cách 2: nạp từ đầu (stack ≈ 15 phút, Bronze tự nạp thêm ≈ 6–7 giờ)**
 ```bash
-docker compose up -d      # .env đã có trong repo (ADR 0011); xoá .env thì sinh lại bằng infra/scripts/gen_env.py
+git clone https://github.com/sutobode/DataFabric.git && cd DataFabric
+docker compose up -d
 ```
-Sau `up`, mọi thứ tự chạy (ADR 0009):
-- Các service khởi tạo bucket, catalog, namespace `bronze`/`silver`/`gold`, topic Kafka.
-- WHO, World Bank, UNICEF, TPEHG và streaming được nạp trong vài phút.
-- DAG `bronze_bootstrap` nạp NCHS tuần tự, chạy nền.
+Sau `up` mọi thứ tự chạy (ADR 0009): các service khởi tạo bucket, catalog, namespace `bronze`/`silver`/`gold`, topic Kafka; WHO, World Bank, UNICEF, TPEHG và streaming nạp trong vài phút; DAG `bronze_bootstrap` nạp NCHS tuần tự ở chế độ nền.
 
-Kiểm tra: `docker compose --profile test run --rm e2e` → `38 passed`.
-
-Người tiếp theo **không phải cài hay cấu hình thêm gì**: dbt (Trino) có sẵn cho Silver/Gold (`transform/README.md`).
+`.env` đã có trong repo, khớp snapshot hiện hành (ADR 0011). Không cần cài thêm gì: dbt, Spark Connect, Trino đều sẵn sàng.
 
 ## Địa chỉ truy cập
 
@@ -107,58 +157,35 @@ Chỉ mở cho chính máy chạy lakehouse (`127.0.0.1`). MVP chưa bật xác 
 
 | Dịch vụ | Địa chỉ | Đăng nhập | Dùng để |
 |---|---|---|---|
-| Airflow | http://127.0.0.1:8088 | Không cần (vào thẳng quyền admin) | Xem/chạy DAG, lịch nạp, log, Assets |
-| Trino Web UI | http://127.0.0.1:8080/ui/ | Gõ username bất kỳ, không có mật khẩu | Theo dõi truy vấn đang chạy |
-| Trino (SQL) | `127.0.0.1:8080`, catalog `lakehouse` | User bất kỳ, không mật khẩu | DBeaver, Python, công cụ BI; CLI: `docker compose exec trino trino` |
-| Spark UI | http://127.0.0.1:4040 | Không cần | Job Spark, Structured Streaming |
+| Airflow | http://127.0.0.1:8088 | Không cần | Xem, chạy DAG; lịch nạp, log, Assets |
+| Trino (SQL) | `127.0.0.1:8080`, catalog `lakehouse` | User bất kỳ, không mật khẩu | DBeaver, Python, BI. CLI: `docker compose exec trino trino` |
+| Trino Web UI | http://127.0.0.1:8080/ui/ | Gõ username bất kỳ | Theo dõi truy vấn đang chạy |
 | Spark Connect | `sc://localhost:15002` | Không cần | PySpark (`pyspark-client==4.1.4`) |
-| kafka-ui | http://127.0.0.1:8089 | Không cần | Xem topic `physionet.tpehg.signal` và message |
+| Spark UI | http://127.0.0.1:4040 | Không cần | Job Spark, Structured Streaming |
+| kafka-ui | http://127.0.0.1:8089 | Không cần | Topic `physionet.tpehg.signal` và message |
 | Polaris | http://127.0.0.1:8181 | OAuth2 (client trong `.env`) | Catalog Iceberg REST, không có giao diện web |
+| SeaweedFS (S3) | http://127.0.0.1:8333 | Key S3 trong `.env` | File gốc; thường xem bằng `docker compose exec seaweedfs weed shell` |
 
-Service trong stack (ví dụ Superset Sau MVP, ADR 0008) kết nối Trino nội bộ qua `trino:8080`. Đổi cổng: sửa `*_HOST_PORT` trong `.env`. Hướng dẫn truy vấn: `docs/runbook/data-access.md`.
+Đổi cổng: sửa `*_HOST_PORT` trong `.env`. Service trong stack (ví dụ Superset) kết nối Trino nội bộ qua `trino:8080`. Truy vấn mẫu và quy ước khi đọc Bronze: `docs/runbook/data-access.md`.
 
 ## Dữ liệu trong Bronze
 
-| Nguồn | Bảng `lakehouse.bronze.*` | Tài liệu |
-|---|---|---|
-| CDC NCHS Natality 2020–2025 | `nchs__natality_us`, `nchs__natality_territories` | `docs/sources/nchs_natality.md` |
-| NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `nchs__linked_{den,num}_{us,territories}` | `docs/sources/nchs_linked.md` |
-| WHO GHO (`LBW_PREVALENCE`, `PRETERMBIRTH_RATE`…) | `who_gho__*` | `docs/sources/who_gho.md` |
-| UNICEF SDMX (`NT_BW_LBW`) | `unicef__nutrition_observations` | `docs/sources/unicef.md` |
-| World Bank WDI | `worldbank__*` | `docs/sources/worldbank.md` |
-| PhysioNet TPEHG (300 bản ghi EHG) | `physionet__tpehg_records`, `physionet__tpehg_signals` | `docs/sources/physionet_tpehg.md` |
-| Streaming tín hiệu TPEHG (Kafka) | `stream__tpehg_signal` | `docs/sources/stream_tpehg_signal.md` |
+| Nguồn | Bảng `lakehouse.bronze.*` | Số dòng | Tài liệu |
+|---|---|---:|---|
+| CDC NCHS Natality 2020–2025 | `nchs__natality_us`, `nchs__natality_territories` | 21.829.290 · 137.428 | `docs/sources/nchs_natality.md` |
+| NCHS Linked Birth/Infant Death (2024 period / 2023 cohort) | `nchs__linked_{den,num}_{us,territories}` | 7.325.182 | `docs/sources/nchs_linked.md` |
+| WHO GHO (`LBW_PREVALENCE`, `PRETERMBIRTH_RATE`, `PRETERMBIRTH_NUMBER`) | `who_gho__observations`, `__countries`, `__indicators` | 14.368 quan sát (2 kỳ) | `docs/sources/who_gho.md` |
+| UNICEF SDMX (`NT_BW_LBW`) | `unicef__nutrition_observations` | 13.146 (2 kỳ) | `docs/sources/unicef.md` |
+| World Bank WDI (22 chỉ số) | `worldbank__wdi_observations`, `__countries`, `__indicators` | 386.232 quan sát | `docs/sources/worldbank.md` |
+| PhysioNet TPEHG (300 bản ghi, 38 sinh non) | `physionet__tpehg_records`, `physionet__tpehg_signals` | 300 · 3.600 | `docs/sources/physionet_tpehg.md` |
+| Streaming tín hiệu TPEHG | `stream__tpehg_signal` | tăng dần | `docs/sources/stream_tpehg_signal.md` |
 
-Quy ước Bronze (ADR 0005):
-- Cột nguồn để dạng chuỗi, giữ nguyên mã gốc.
-- Mỗi bảng có thêm cột kỹ thuật `_source`, `_source_file`, `_source_version`, `_ingested_at`, `_batch_id`.
-- Nhật ký nạp ghi vào `bronze._ingestion_log`, kết quả DQ ghi vào `bronze._dq_results`.
-
-## Cấu trúc repo
-
-| Thư mục | Nội dung |
-|---|---|
-| `compose.yaml`, `infra/compose/` | Docker Compose (storage, catalog, compute, orchestration, streaming, test) |
-| `infra/images/` | Dockerfile của 2 image tự build: `spark`, `airflow` |
-| `infra/config/`, `infra/scripts/` | Cấu hình mount và script khởi tạo |
-| `ingestion/` | Code nạp từng nguồn, layout fixed-width (YAML), công cụ sinh layout |
-| `streaming/` | signal-replayer và job Kafka → Bronze |
-| `orchestration/dags/` | DAG Airflow (mỗi file một DAG) |
-| `quality/`, `common/` | DQ Bronze, cấu hình chung, bảo trì Iceberg (bronze, silver, gold) |
-| `transform/` | Silver/Gold (giai đoạn sau): project dbt `transform/dbt/`, job PySpark `transform/jobs/`. Đã mount sẵn vào Airflow |
-| `notebooks/` | Notebook khám phá của nhóm Model (`ml/`) và Visualization (`viz/`); output tự xoá khi commit |
-| `tests/` | Unit test (fixture giả nhỏ) và integration/e2e |
-| `docs/` | Kiến trúc, ADR, nguồn dữ liệu, runbook, tuân thủ |
-
-## Kiểm thử và chất lượng
-
-```bash
-docker compose --profile test run --rm tests   # unit test
-docker compose --profile test run --rm e2e     # đối chiếu số dòng với tài liệu nguồn + DQ
-pre-commit run --all-files                     # ruff, sqlfluff, nbstripout, detect-secrets…
-```
+- **Quy ước (ADR 0005):** cột nguồn là chuỗi giữ nguyên mã gốc; thêm cột kỹ thuật `_source`, `_source_file`, `_source_version`, `_ingested_at`, `_batch_id`. Bảng API giữ mọi kỳ nạp: luôn lọc `max(_source_version)`.
+- **Nhật ký:** `bronze._ingestion_log` (mỗi lần nạp), `bronze._dq_results` (kết quả DQ).
+- **Danh mục đầy đủ** (mọi cột đều có mô tả): `docs/bronze-catalog.md`.
 
 ## Tài liệu cho người mới
+
 Nhận repo + file dữ liệu từ nhóm thì **đọc và làm theo thứ tự này** (mục lục đầy đủ: `docs/README.md`):
 
 | Bước | Tài liệu | Để làm gì |
@@ -173,18 +200,49 @@ Nhận repo + file dữ liệu từ nhóm thì **đọc và làm theo thứ tự
 
 Tra cứu khi cần: `CLAUDE.md` (quy ước bắt buộc), `docs/adr/` (lý do các quyết định), `docs/runbook/operations.md` (vận hành, lỗi thường gặp), `docs/runbook/teamwork.md` (đồng bộ, khôi phục bảng), `docs/definitions.md`.
 
+## Cấu trúc repo
+
+| Thư mục | Nội dung |
+|---|---|
+| `compose.yaml`, `infra/compose/` | Docker Compose: storage, catalog, compute, orchestration, streaming; profile `test`, `snapshot` |
+| `infra/images/` | Dockerfile của 2 image tự build: `spark`, `airflow` |
+| `infra/config/`, `infra/scripts/` | Cấu hình mount và script khởi tạo, snapshot |
+| `ingestion/` | Code nạp từng nguồn, layout fixed-width (YAML), sinh danh mục Bronze |
+| `streaming/` | signal-replayer và job Kafka → Bronze |
+| `orchestration/dags/` | DAG Airflow (mỗi file một DAG) |
+| `quality/`, `common/` | DQ Bronze; cấu hình chung, Spark/Iceberg, bảo trì Iceberg |
+| `transform/` | Silver/Gold: project dbt `transform/dbt/`, job PySpark `transform/jobs/` (đã mount vào Airflow) |
+| `notebooks/` | Notebook của nhóm Model (`ml/`) và Visualization (`viz/`) |
+| `tests/` | Unit test (fixture giả nhỏ), integration/e2e |
+| `docs/` | Kiến trúc, ADR, nguồn dữ liệu, runbook, tuân thủ |
+
+## Kiểm thử và chất lượng
+
+```bash
+docker compose --profile test run --rm tests   # unit test (63)
+docker compose --profile test run --rm e2e     # e2e trên stack đang chạy (38): số dòng so với tài liệu nguồn, DQ, streaming, dbt
+pre-commit run --all-files                     # ruff, sqlfluff, nbstripout, detect-secrets, yamllint
+```
+
 ## Vận hành
 
-- Lịch DAG, cách nạp lại hoặc thêm năm NCHS, bảo trì Iceberg, streaming và các lỗi thường gặp: `docs/runbook/operations.md`.
-- Trạng thái công việc hiện tại: `PROGRESS.md`. Kế hoạch: `TASKS.md`.
+```bash
+docker compose up -d                           # bật (giữ nguyên dữ liệu)
+docker compose down                            # tắt, GIỮ dữ liệu
+docker compose stop kafka-ui signal-replayer   # nhường RAM khi máy chậm
+docker compose ps                              # trạng thái, health
+```
+- ⚠️ `docker compose down -v` **xoá sạch dữ liệu**: chỉ dùng khi chắc chắn.
+- Lịch DAG, nạp lại hoặc thêm năm NCHS, bảo trì Iceberg, lỗi thường gặp: `docs/runbook/operations.md`. Chia sẻ Bronze cho thành viên: `docs/runbook/snapshot.md`.
+- Trạng thái công việc: `PROGRESS.md`. Kế hoạch: `TASKS.md`.
 
 ## Điều khoản dữ liệu
 
-- Đọc `docs/compliance.md` trước khi dùng dữ liệu.
-- **NCHS:** cấm mọi nỗ lực tái định danh và cấm liên kết với dữ liệu định danh cá nhân.
-- **PhysioNet TPEHG (ODC-By):** phải ghi nguồn khi sử dụng hoặc công bố.
-- **Dashboard và bảng công bố:** ẩn các ô có số đếm nhỏ (< 10).
-- **Không commit:** credential (ngoài `.env` của stack local, ADR 0011), dữ liệu tải về.
+Đọc `docs/compliance.md` trước khi dùng dữ liệu.
+- **NCHS:** cấm mọi nỗ lực tái định danh, cấm liên kết với dữ liệu định danh cá nhân.
+- **Công bố (dashboard, mart):** chỉ số tổng hợp, ẩn ô có số đếm < 10.
+- **Ghi nguồn:** CDC NCHS, WHO, UNICEF, World Bank (CC BY 4.0), PhysioNet TPEHG (ODC-By).
+- **Snapshot** chứa dữ liệu cá thể NCHS: chỉ chia sẻ qua kênh nội bộ. Không commit dữ liệu hay credential (ngoài `.env` của stack local, ADR 0011).
 
 ## License
 
