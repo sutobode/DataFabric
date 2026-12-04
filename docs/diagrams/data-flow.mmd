@@ -1,17 +1,15 @@
-%%{init: {"flowchart": {"rankSpacing": 40, "nodeSpacing": 18}}}%%
+%%{init: {"flowchart": {"rankSpacing": 30, "nodeSpacing": 16, "padding": 6}, "themeVariables": {"fontSize": "17px"}}}%%
 flowchart LR
-    S["Nguồn<br/>NCHS · WHO · UNICEF<br/>World Bank · PhysioNet"] --> R[("raw-files<br/>file gốc + SHA-256")]
-    R -->|batch| B["<b>BRONZE</b><br/>18 bảng · mã gốc<br/>✅ đã nạp"]
-    R -.->|phát lại qua Kafka| B
-    B -->|dbt / PySpark| SV["<b>SILVER</b><br/>sạch · đúng kiểu<br/>đa nguồn"]
-    SV -->|dbt / PySpark| GD["<b>GOLD</b><br/>fact · dim<br/>mart · ml_features"]
-    GD -->|Trino| M["Model"]
-    GD -->|Trino| V["Visualization"]
+    S["<b>Nguồn</b><br/>5 tổ chức"] --> R[("<b>raw-files</b><br/>file gốc")]
+    R -->|"batch ·<br/>streaming"| B["<b>BRONZE</b><br/>18 bảng<br/>✅ đã nạp"]
+    B -->|dbt / Spark| SV["<b>SILVER</b><br/>sạch, đa nguồn"]
+    SV -->|dbt / Spark| GD["<b>GOLD</b><br/>fact · dim<br/>mart · ml"]
+    GD -->|Trino| U["<b>Model</b><br/><b>Visualization</b>"]
 
     classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     classDef raw fill:#fff8e1,stroke:#f9a825,color:#5d4037
     classDef bronze fill:#d7a86e,stroke:#8d5524,color:#3e2723
-    classDef silver fill:#e0e0e0,stroke:#757575,color:#212121,stroke-dasharray: 5 5
+    classDef silver fill:#eeeeee,stroke:#757575,color:#212121,stroke-dasharray: 5 5
     classDef gold fill:#ffe082,stroke:#c79100,color:#5d4037,stroke-dasharray: 5 5
     classDef use fill:#fafafa,stroke:#9e9e9e,color:#616161,stroke-dasharray: 5 5
     class S src
@@ -19,4 +17,4 @@ flowchart LR
     class B bronze
     class SV silver
     class GD gold
-    class M,V use
+    class U use
