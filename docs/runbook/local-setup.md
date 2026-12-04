@@ -1,84 +1,171 @@
-# Runbook — Dựng MVP lakehouse trên máy cá nhân
+# Runbook — Cài đặt lakehouse trên máy cá nhân (từ con số 0)
 
-Mục tiêu: người mới có lakehouse đầy đủ và Bronze được nạp **tự động**, không phải cài hay cấu hình gì thêm (ADR 0009). Chỉ cần **2 lệnh**, chạy từ **thư mục gốc repo**. Toàn bộ chạy trong container trên máy, không dùng cloud.
+Đối tượng đọc: thành viên mới, chưa cần biết gì về dự án. Làm xong tài liệu này, máy bạn có:
+- lakehouse chạy đầy đủ;
+- dữ liệu **Bronze** sẵn sàng để làm tiếp Silver, Gold, model, BI.
 
-## 1. Yêu cầu
-- Docker Desktop (Windows/macOS) hoặc Docker Engine + Compose v2 (Linux). Để RAM mặc định của Docker Desktop (~15 GB): tổng `mem_limit` của stack ≈ 10 GB (ADR 0007).
-- Đĩa trống **≥ 40 GB**: image + build cache ≈ 32 GB, dữ liệu ≈ 4 GB, staging tạm ≈ 5 GB (chi tiết `resources.md`).
-- Mạng ra Internet tới: `ftp.cdc.gov`, `ghoapi.azureedge.net`, `sdmx.data.unicef.org`, `api.worldbank.org`, `physionet.org` (chuyển hướng sang `physionet-open.s3.amazonaws.com`), PyPI và Docker Hub (lần build đầu).
-- Không cần Python trên máy. Chỉ cần Python 3.11 + `pre-commit` khi sửa code.
+Mọi thứ chạy trong container Docker trên máy bạn, không dùng cloud. "S3" trong tài liệu chỉ là giao thức nội bộ của SeaweedFS.
 
-## 2. Hai lệnh
-> **Có file snapshot từ thành viên khác?** Làm theo `snapshot.md`: có Bronze ngay sau khoảng 10 phút, không phải nạp 6–7 giờ. Khi đó **không** chạy lệnh sinh `.env` dưới đây.
+Đã kiểm chứng ngày 04/12/2026 trên Windows 11 (Docker Desktop 29.6, Compose 5.1, x86_64): cả hai cách dưới đây đều dựng được từ một bản clone sạch, test e2e đạt 38/38. macOS/Linux dùng cùng lệnh nhưng **chưa được thử**, nhất là máy chip ARM (Apple Silicon).
 
-```bash
-# 1) Tạo .env với secret ngẫu nhiên (không ghi đè .env đã có)
-docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py
-#    Git Bash trên Windows: thêm MSYS_NO_PATHCONV=1 trước lệnh và dùng "$(pwd -W):/w"
-#    Linux: thêm  -u "$(id -u):$(id -g)"  để .env thuộc user của bạn
-#    Có Python trên máy thì chỉ cần: python infra/scripts/gen_env.py
-
-# 2) Dựng toàn bộ stack (lần đầu tự build 2 image, ~10–15 phút) và tự nạp Bronze
-docker compose up -d
-docker compose ps             # mọi service "healthy"; các *-init "Exited (0)"
-```
-`.env` chứa secret của máy bạn và **không bao giờ** được commit (đã có trong `.gitignore`). Sinh xong thì giữ nguyên: mật khẩu đã ghi vào volume dữ liệu, đổi `.env` sau đó sẽ làm service không đăng nhập được.
-
-## 3. Điều gì tự diễn ra sau `up`
-| Thời điểm | Việc | Bởi |
+## 0. Chọn cách cài
+| | **Cách 1: Nhập snapshot (khuyên dùng)** | **Cách 2: Nạp từ đầu** |
 |---|---|---|
-| ~3 phút | Bucket `raw-files`, `staging`, `warehouse`, `spark-checkpoints` | `storage-init` |
-| | Catalog `lakehouse` (Polaris), namespace `bronze`/`silver`/`gold`, cho phép Trino/dbt xoá bảng | `polaris-bootstrap`, `polaris-init` |
-| | Pool `spark_heavy` (1 slot), topic Kafka `physionet.tpehg.signal` | `airflow-init`, `kafka-init` |
-| ~5–10 phút | WHO, World Bank, UNICEF, PhysioNet TPEHG được nạp | DAG có lịch, tự chạy khi Airflow thấy lần đầu |
-| | `signal-replayer` chờ file TPEHG rồi phát tín hiệu; DAG streaming nạp 15 phút/lần | `signal-replayer`, `stream_tpehg_signal_bronze` |
-| ~6–7 giờ (chạy nền) | NCHS Natality 2020–2025 (từng năm) + NCHS Linked, lần lượt qua pool `spark_heavy` | DAG `bronze_bootstrap` trigger phần còn thiếu |
+| Khi nào | Nhóm đã có file `datafabric-snapshot-*.tar`, nhận từ người giữ dữ liệu | Không có snapshot |
+| Thời gian có Bronze | ≈ 25 phút (build image 10–15 phút + nhập 7 phút) | Stack chạy sau ≈ 15 phút; NCHS tự nạp thêm ≈ 6–7 giờ |
+| Cần Internet | Docker Hub, PyPI (lần build đầu) | Thêm các nguồn dữ liệu (mục 1) |
+| Làm theo | Mục 1 → 2 → **3A** → 4 | Mục 1 → 2 → **3B** → 4 |
 
-Theo dõi tiến độ trên Airflow http://127.0.0.1:8088 (Grid view). Có thể tắt máy giữa chừng: sau `docker compose up -d`, Airflow chạy tiếp các run đang xếp hàng. Nếu một lượt nạp lỗi (ví dụ mất mạng), trigger lại DAG `bronze_bootstrap`: nó chỉ nạp phần còn thiếu.
+## 1. Chuẩn bị máy
+
+**Phần cứng:**
+- RAM ≥ 16 GB. Docker Desktop mặc định cấp khoảng một nửa RAM máy; stack cần trần ≈ 10 GB, dùng thực tế ≈ 6–7,5 GB.
+- Đĩa trống **≥ 40 GB** (image + build cache ≈ 32 GB, dữ liệu ≈ 4 GB, tạm ≈ 5 GB). Cách 1 cần thêm 3,6 GB cho file snapshot.
+- CPU 4 nhân trở lên.
+
+**Phần mềm:**
+1. **Docker Desktop** (Windows/macOS) hoặc Docker Engine + Compose v2 (Linux).
+   - Windows: bật WSL2 khi cài (mặc định).
+   - Mở Docker Desktop và **để nó chạy** trong suốt quá trình.
+   - Kiểm tra Settings → Resources → Memory ≥ 12 GB.
+2. **Git.**
+3. Không cần Python hay công cụ nào khác: mọi lệnh phụ đều chạy bằng Docker.
+
+**Kiểm tra** (mở PowerShell, Terminal hoặc Git Bash):
 ```bash
-docker compose exec airflow airflow dags trigger bronze_bootstrap
+docker version            # có cả phần "Server" (Docker đang chạy)
+docker compose version    # v2 trở lên
+git --version
 ```
 
-Giao diện (chỉ bind `127.0.0.1`):
+**Mạng** (cách 2): máy cần ra được `ftp.cdc.gov`, `ghoapi.azureedge.net`, `sdmx.data.unicef.org`, `api.worldbank.org`, `physionet.org` (chuyển hướng sang `physionet-open.s3.amazonaws.com`).
 
-| Dịch vụ | URL |
-|---|---|
-| Airflow | http://127.0.0.1:8088 (MVP không đăng nhập) |
-| Trino | http://127.0.0.1:8080 · CLI: `docker compose exec trino trino` |
-| Spark UI / Spark Connect | http://127.0.0.1:4040 · `sc://localhost:15002` |
-| kafka-ui | http://127.0.0.1:8089 |
-| SeaweedFS: lưu file cục bộ, giao thức S3 nội bộ | http://127.0.0.1:8333 (path-style, key trong `.env`); xem file: `docker compose exec seaweedfs weed shell` |
-| Polaris (Iceberg REST) | http://127.0.0.1:8181 |
-
-## 4. Bắt đầu Silver / Gold ngay
-Không cần cài gì thêm: dbt (Trino) có sẵn trong container `airflow`, thư mục `transform/` đã được mount.
+## 2. Lấy code
 ```bash
-docker compose exec airflow dbt debug     # kết nối Trino: "All checks passed!"
+git clone https://github.com/sutobode/DataFabric.git
+cd DataFabric
 ```
-Xem `transform/README.md` và `docs/handoff.md` mục 5.
+**Mọi lệnh sau chạy trong thư mục `DataFabric`** (thư mục gốc repo).
 
-- `iceberg_maintenance` (Chủ nhật 03:00 UTC) dọn snapshot và file thừa **cũ hơn 60 ngày**, luôn giữ 5 snapshot gần nhất (`operations.md` mục 4).
+## 3A. Cách 1: nhập snapshot
+1. Tạo thư mục `backups` trong repo, chép **cả hai** file vào: `datafabric-snapshot-<ngày>.tar` và `.tar.sha256`.
+2. Lấy `.env` đi kèm snapshot. Thay `<file>` bằng tên file thật, ví dụ `datafabric-snapshot-20261204T033805Z.tar`:
+   ```bash
+   docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/<file> .env
+   ```
+3. Nhập dữ liệu (≈ 7 phút; lệnh kiểm checksum trước):
+   ```bash
+   docker compose --profile snapshot run --rm snapshot-import <file>
+   ```
+   Kết thúc bằng dòng `done. Start the stack: docker compose up -d`.
+4. Dựng stack (lần đầu build 2 image, 10–15 phút):
+   ```bash
+   docker compose up -d
+   ```
 
-## 5. Kiểm tra kết quả
+Lưu ý:
+- **Không** chạy `gen_env.py` ở cách này: `.env` phải là file trong snapshot.
+- Đổi cổng (`*_HOST_PORT`) hoặc `COMPOSE_PROJECT_NAME` trong `.env` thì được. Mật khẩu và key thì **không** đổi được.
+- Chi tiết, xuất snapshot mới: `snapshot.md`.
+
+## 3B. Cách 2: nạp từ đầu
+1. Tạo `.env` với secret ngẫu nhiên. File đã có thì lệnh không ghi đè. Chọn dòng theo terminal bạn dùng:
+
+   | Terminal | Lệnh |
+   |---|---|
+   | PowerShell (Windows) / macOS | `docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py` |
+   | Git Bash (Windows) | `MSYS_NO_PATHCONV=1 docker run --rm -v "$(pwd -W):/w" -w /w python:3.11-slim python infra/scripts/gen_env.py` |
+   | Linux | `docker run --rm -u "$(id -u):$(id -g)" -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py` |
+
+   Kết quả: dòng `/w/.env created with random secrets`.
+2. Dựng stack và tự nạp Bronze:
+   ```bash
+   docker compose up -d
+   ```
+3. Sau `up`, mọi thứ tự chạy:
+
+   | Thời điểm | Việc | Bởi |
+   |---|---|---|
+   | ≈ 3 phút sau khi build | Bucket, catalog `lakehouse`, namespace `bronze`/`silver`/`gold`, pool, topic Kafka | Các service `*-init` |
+   | + 5–10 phút | WHO, World Bank, UNICEF, PhysioNet TPEHG; streaming tín hiệu | DAG có lịch tự chạy; `signal-replayer` |
+   | + 6–7 giờ (chạy nền) | NCHS Natality 2020–2025 (từng năm) + NCHS Linked, chạy lần lượt | DAG `bronze_bootstrap` |
+
+   - Theo dõi trên Airflow http://127.0.0.1:8088 (Grid view). Có thể tắt máy giữa chừng: lần `docker compose up -d` sau, Airflow chạy tiếp.
+   - Nếu một lượt nạp lỗi (ví dụ mất mạng), chạy lại lệnh dưới. Nó chỉ nạp phần còn thiếu:
+     ```bash
+     docker compose exec airflow airflow dags trigger bronze_bootstrap
+     ```
+
+`.env` chứa secret của máy bạn: **không bao giờ commit** (đã có trong `.gitignore`), **không sửa** mật khẩu/key sau khi đã `up`, vì chúng đã ghi vào dữ liệu.
+
+## 4. Kiểm tra cài đặt thành công
+**Bước 1: trạng thái service** (`docker compose ps -a`):
+- 9 service `Up … (healthy)`: `seaweedfs`, `postgres`, `polaris`, `spark`, `trino`, `airflow`, `kafka`, `kafka-ui`, `signal-replayer`.
+- 5 service `Exited (0)`: `storage-init`, `polaris-bootstrap`, `polaris-init`, `airflow-init`, `kafka-init`.
+- Lần đầu có thể mất 2–3 phút mới `healthy` hết.
+
+**Bước 2: dữ liệu Bronze** (cách 1: ngay; cách 2: sau khi NCHS nạp xong):
 ```bash
-docker compose --profile test run --rm e2e     # đối chiếu số dòng với tài liệu nguồn + DQ
+docker compose exec trino trino --execute "SELECT count(*) FROM lakehouse.bronze.nchs__natality_us"
 ```
-Test e2e chỉ đạt hết khi Bronze đã nạp xong, kể cả NCHS (khoảng 6–7 giờ sau lần `up` đầu tiên).
-Truy vấn nhanh (Trino CLI):
-```sql
--- lần nạp gần nhất của từng bảng
-SELECT table_name, max(finished_at) AS last_load, max_by(rows_loaded, finished_at) AS rows
-FROM lakehouse.bronze._ingestion_log GROUP BY 1 ORDER BY 1;
--- kiểm tra DQ thất bại
-SELECT table_name, check_name, severity, observed, expected, checked_at
-FROM lakehouse.bronze._dq_results WHERE NOT success ORDER BY checked_at DESC;
-```
-Tài liệu từng nguồn (cột, mã, bẫy, gợi ý Silver): `docs/sources/*.md`.
+Kết quả mong đợi: `"21829290"` (tổng 6 năm 2020–2025).
 
-## 6. Tắt / bật lại
+**Bước 3: kiểm thử đầy đủ** (≈ 2 phút):
 ```bash
-docker compose stop kafka-ui signal-replayer   # nhường RAM khi cần
+docker compose --profile test run --rm e2e
+```
+Kết quả mong đợi: `38 passed`. Test đối chiếu số dòng mọi bảng Bronze với tài liệu nguồn, DQ, streaming, dbt, quyền Silver/Gold.
+
+**Bước 4: công cụ làm tiếp có sẵn:**
+```bash
+docker compose exec airflow dbt debug      # "All checks passed!"
+```
+
+## 5. Địa chỉ truy cập
+Mọi cổng chỉ mở cho chính máy bạn (`127.0.0.1`). MVP chưa có đăng nhập.
+
+| Dịch vụ | Địa chỉ | Dùng để |
+|---|---|---|
+| Airflow | http://127.0.0.1:8088 | Lịch nạp, log, trigger DAG |
+| Trino | `127.0.0.1:8080`, catalog `lakehouse`, user bất kỳ, không mật khẩu | Truy vấn SQL (DBeaver, Python, công cụ BI). CLI: `docker compose exec trino trino` |
+| Spark Connect / Spark UI | `sc://localhost:15002` · http://127.0.0.1:4040 | PySpark (`pyspark-client==4.1.4`) |
+| kafka-ui | http://127.0.0.1:8089 | Xem message streaming |
+| SeaweedFS | `docker compose exec seaweedfs weed shell` | Xem file gốc |
+| Polaris (Iceberg REST) | http://127.0.0.1:8181 | Catalog (ít khi cần dùng trực tiếp) |
+
+Hướng dẫn truy vấn chi tiết: `data-access.md`.
+
+## 6. Dùng hằng ngày
+```bash
+docker compose up -d                           # bật (sau khi khởi động lại máy, mở Docker Desktop trước)
 docker compose down                            # tắt, GIỮ dữ liệu
-docker compose up -d                           # bật lại
+docker compose stop kafka-ui signal-replayer   # nhường ≈ 0,5 GB RAM khi máy chậm
+docker stats --no-stream                       # xem RAM/CPU từng container
 ```
-`docker compose down -v` **xoá sạch dữ liệu**: chỉ dùng khi đã chắc chắn.
+- **Cập nhật code mới:** `git pull` rồi `docker compose up -d --build`. `--build` chỉ build lại khi Dockerfile đổi; dữ liệu giữ nguyên.
+- ⚠️ `docker compose down -v` và `docker volume prune` **xoá sạch dữ liệu**. Chỉ dùng khi chắc chắn, ví dụ để nhập snapshot mới (`snapshot.md`).
+- Mỗi lần stack khởi động, `signal-replayer` phát lại tín hiệu demo với `session` mới. Đây là hành vi bình thường; Silver khử trùng theo `session`.
+
+## 7. Xử lý sự cố khi cài
+| Triệu chứng | Nguyên nhân | Xử lý |
+|---|---|---|
+| `Cannot connect to the Docker daemon` / `error during connect` | Docker Desktop chưa chạy | Mở Docker Desktop, chờ "Engine running" |
+| `required variable … is missing a value` | Chưa có `.env` hoặc đang đứng sai thư mục | `cd` về thư mục gốc repo; làm bước tạo `.env` (3A.2 hoặc 3B.1) |
+| `Bind for 127.0.0.1:8080 failed: port is already allocated` | Cổng đã có chương trình khác dùng | Đổi cổng trong `.env` (`TRINO_HOST_PORT`, `AIRFLOW_HOST_PORT`, `KAFKA_UI_HOST_PORT`, `S3_HOST_PORT`, `POLARIS_HOST_PORT`, `SPARK_CONNECT_HOST_PORT`, `SPARK_UI_HOST_PORT`), rồi `docker compose up -d` |
+| Build image lỗi mạng (`pip`, `apt`, `TLS`, `timeout`) | Mạng chập chờn hoặc proxy | Chạy lại `docker compose up -d`: các bước đã build được giữ trong cache |
+| Một service không lên `healthy` | Thiếu RAM hoặc service phụ thuộc chưa sẵn sàng | `docker compose logs <service> --tail 50`; chạy lại `docker compose up -d`; kiểm tra RAM của Docker Desktop ≥ 12 GB |
+| `*-init` `Exited (1)` | Service phụ thuộc chưa sẵn sàng | `docker compose logs <service>`, rồi `docker compose up -d`. Script khởi tạo chạy lại không gây lỗi |
+| Container bị kill (`Exited (137)`) | Hết RAM | Tăng Memory trong Docker Desktop; `docker compose stop kafka-ui signal-replayer` |
+| `no space left on device` | Hết đĩa | `docker builder prune` (xoá build cache, an toàn); xem `resources.md` mục 4 |
+| Nhập snapshot: `checksum mismatch` | File chép bị lỗi hoặc thiếu | Chép lại file `.tar` |
+| Nhập snapshot: `volume … is not empty` | Đã `up` trước khi nhập, nên đã có dữ liệu trên máy | Nếu trên máy chưa có gì cần giữ: `docker compose down -v`, rồi làm lại từ 3A.3 |
+| Nhập snapshot: `.env differs from the snapshot's` | `.env` không phải file của snapshot (ví dụ đã chạy `gen_env.py`) | Xoá `.env`, làm lại 3A.2 |
+| Bronze thiếu bảng hoặc năm sau 7 giờ (cách 2) | Một lượt nạp lỗi | Airflow → DAG đỏ → xem log; sửa nguyên nhân (thường là mạng), rồi trigger `bronze_bootstrap` |
+
+Lỗi khi vận hành (nạp lại, DQ, streaming): `operations.md` mục 6.
+
+## 8. Làm tiếp
+- Tổng quan Bronze, bẫy dữ liệu: `docs/handoff.md`.
+- Silver/Gold bằng dbt hoặc PySpark: `transform/README.md`.
+- Từng nguồn dữ liệu: `docs/sources/*.md`.
+- Mục lục toàn bộ tài liệu: `docs/README.md`.

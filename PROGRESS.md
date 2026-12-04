@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | Hướng dẫn cài đặt đầy đủ (`local-setup.md` viết lại: chuẩn bị máy, 2 cách, lệnh theo terminal, checklist 4 bước, xử lý sự cố); lấy `.env` từ snapshot bằng tar trong Docker (tar của Git trên Windows lỗi với `C:`); import chỉ so secret, chấp nhận CRLF và đổi cổng; kiểm bằng import thật trên PowerShell + checklist (e2e 38/38) |
 | 04/12/2026 | Hoàn thiện tài liệu: `docs/README.md` (mục lục), `docs/runbook/teamwork.md` (làm việc nhóm, Git, khôi phục bảng: đã thử rollback trên Trino), viết lại `architecture.md` theo hệ thống thực tế, `compliance.md` mục 5 (snapshot), đánh dấu tài liệu lịch sử |
 | 04/12/2026 | Snapshot xuất/nhập (ADR 0010, e2e 38/38 trên bản khôi phục); bảo trì xoá thật, giữ 60 ngày; xoá image toolbox |
 | 04/12/2026 | Push GitHub; M8 bàn giao dùng ngay (ADR 0009): sinh `.env`, tự nạp Bronze, dbt, `transform/`, purge; kiểm bằng stack sạch; unit 61, e2e 38 |

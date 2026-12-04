@@ -21,17 +21,20 @@ docker compose up -d                                         # chạy lại
 Kết quả: `backups/datafabric-snapshot-<UTC>.tar` và `.tar.sha256`. Nếu stack chưa dừng, lệnh xuất sẽ báo lỗi và không ghi gì.
 
 ## 2. Nhập snapshot (máy mới)
-Thực hiện **trước** lần `docker compose up -d` đầu tiên:
+Thực hiện **trước** lần `docker compose up -d` đầu tiên. Hướng dẫn đầy đủ cho người mới, gồm chuẩn bị máy và kiểm tra: `local-setup.md` mục 3A.
 ```bash
-git clone https://github.com/sutobode/DataFabric.git && cd DataFabric
+git clone https://github.com/sutobode/DataFabric.git
+cd DataFabric
 mkdir backups        # chép file .tar và .tar.sha256 vào đây
-tar -xf backups/datafabric-snapshot-20261204T033805Z.tar .env      # lấy .env đi kèm snapshot
+# lấy .env đi kèm snapshot (tar chạy trong container: giống nhau trên Windows/macOS/Linux)
+docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/datafabric-snapshot-20261204T033805Z.tar .env
 docker compose --profile snapshot run --rm snapshot-import datafabric-snapshot-20261204T033805Z.tar   # ~7 phút
 docker compose up -d                                         # lần đầu build 2 image ~10–15 phút
 ```
-- **Không** chạy `gen_env.py` khi dùng snapshot: `.env` phải là file đi kèm snapshot. Chỉ được đổi `COMPOSE_PROJECT_NAME`.
+- **Không** chạy `gen_env.py` khi dùng snapshot: `.env` phải là file đi kèm snapshot.
+- Trong `.env` được đổi cổng (`*_HOST_PORT`), version image, `COMPOSE_PROJECT_NAME`. **Không** đổi mật khẩu, key, `KAFKA_CLUSTER_ID`, `POLARIS_*`: lệnh nhập so khớp đúng các giá trị này và từ chối nếu khác.
 - Lệnh nhập kiểm tra checksum. Nó **từ chối ghi đè** nếu volume đã có dữ liệu, nên không thể vô tình xoá dữ liệu đang có.
-- Nếu đã lỡ chạy `up` với `.env` khác (volume đã có dữ liệu trống): `docker compose down -v` chỉ xoá dữ liệu của chính máy đó. Hãy chắc chắn trên máy không có gì cần giữ, rồi làm lại từ bước `tar -xf`.
+- Nếu đã lỡ chạy `up` trước khi nhập, máy đã có volume (chứa dữ liệu rỗng hoặc dữ liệu cũ). `docker compose down -v` xoá dữ liệu **của chính máy đó**. Chắc chắn trên máy không có gì cần giữ, rồi làm lại từ bước lấy `.env`.
 - Kiểm tra: `docker compose --profile test run --rm e2e`. Đã thử ngày 04/12/2026 trên một bản clone sạch: 38/38 test đạt.
 
 ## 3. Sau khi nhập

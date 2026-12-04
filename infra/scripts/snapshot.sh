@@ -53,10 +53,15 @@ import_snapshot() {
   for v in $VOLUMES; do
     [ -z "$(ls -A "$SRC/$v")" ] || die "volume $v is not empty - import only into a fresh stack"
   done
-  # The volumes only work with the .env they were created with (the project name may differ).
-  secrets() { grep -v '^COMPOSE_PROJECT_NAME=' | sha256sum; }
+  # The volumes only work with the secrets they were created with. Ports, versions and the
+  # project name may differ; only values baked into the volumes must match.
+  secrets() {  # tr: a .env edited on Windows may have CRLF line endings
+    tr -d '\r' \
+      | grep -E '^(POSTGRES_PASSWORD|[A-Z_]+_DB_PASSWORD|S3_[A-Z_]+_(ACCESS|SECRET)_KEY|POLARIS_(REALM|ROOT_CLIENT_ID|ROOT_CLIENT_SECRET|CATALOG)|AIRFLOW_(FERNET_KEY|SECRET_KEY|JWT_SECRET)|KAFKA_CLUSTER_ID)=' \
+      | sort | sha256sum
+  }
   [ "$(tar -xOf "$path" .env | secrets)" = "$(secrets < "$ENV_FILE")" ] \
-    || die ".env differs from the snapshot's - first run: tar -xf backups/$(basename "$path") .env"
+    || die ".env secrets differ from the snapshot's - extract its .env first (docs/runbook/local-setup.md 3A.2)"
   echo "restoring $VOLUMES ..."
   tar -xf "$path" --numeric-owner --same-owner -C "$SRC" $VOLUMES
   tar -xOf "$path" SNAPSHOT_INFO

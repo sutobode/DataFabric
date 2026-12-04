@@ -36,21 +36,28 @@ Chi tiết: `docs/architecture.md`, `docs/implementation-analysis.md`, các quy�
 
 ## Bắt đầu nhanh
 
-Chỉ cần Docker. Hai lệnh, chạy từ thư mục gốc repo:
+Chỉ cần **Docker Desktop** (hoặc Docker Engine) và **Git**. Hướng dẫn từng bước cho người mới, gồm chuẩn bị máy, lệnh cho PowerShell/Git Bash/Linux, checklist kiểm tra và xử lý sự cố: **`docs/runbook/local-setup.md`**.
+
+**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze).** Chép file vào `backups/`, rồi:
+```bash
+docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/<file>.tar .env
+docker compose --profile snapshot run --rm snapshot-import <file>.tar
+docker compose up -d
+```
+
+**Cách 2: nạp từ đầu (stack ≈ 15 phút, Bronze tự nạp thêm ≈ 6–7 giờ).**
 ```bash
 docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py   # tạo .env, secret ngẫu nhiên
-docker compose up -d          # dựng toàn bộ stack; lần đầu tự build 2 image (~10–15 phút)
+docker compose up -d
 ```
 Sau `up`, mọi thứ tự chạy (ADR 0009):
 - Các service khởi tạo bucket, catalog, namespace `bronze`/`silver`/`gold`, topic Kafka.
 - WHO, World Bank, UNICEF, TPEHG và streaming được nạp trong vài phút.
-- DAG `bronze_bootstrap` nạp NCHS tuần tự, chạy nền khoảng 6–7 giờ.
+- DAG `bronze_bootstrap` nạp NCHS tuần tự, chạy nền.
 
-Có file snapshot từ thành viên khác thì dùng `docs/runbook/snapshot.md`: có Bronze sau khoảng 10 phút, không phải nạp lại.
+Kiểm tra: `docker compose --profile test run --rm e2e` → `38 passed`.
 
 Người tiếp theo **không phải cài hay cấu hình thêm gì**: dbt (Trino) có sẵn cho Silver/Gold (`transform/README.md`).
-
-Hướng dẫn đầy đủ (yêu cầu máy, Windows/Linux, theo dõi tiến độ, kiểm tra kết quả) nằm trong **`docs/runbook/local-setup.md`**.
 
 | Giao diện (chỉ bind `127.0.0.1`) | URL |
 |---|---|

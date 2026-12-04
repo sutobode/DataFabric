@@ -6,7 +6,7 @@
 
 | Hạng mục | Trạng thái |
 |---|---|
-| Hạ tầng MVP | Docker Compose một máy, 100% OSS, tổng `mem_limit` ≈ 10 GB. Sinh `.env` rồi chạy `docker compose up -d` là xong (`docs/runbook/local-setup.md` mục 2). Gồm SeaweedFS (lưu file cục bộ, giao thức S3 nội bộ, không dùng cloud), PostgreSQL, Polaris (Iceberg REST), Spark Connect, Trino, Airflow, Kafka |
+| Hạ tầng MVP | Docker Compose một máy, 100% OSS, tổng `mem_limit` ≈ 10 GB. Cài theo `docs/runbook/local-setup.md`: nhập snapshot (≈ 25 phút) hoặc nạp từ đầu bằng 2 lệnh. Gồm SeaweedFS (lưu file cục bộ, giao thức S3 nội bộ, không dùng cloud), PostgreSQL, Polaris (Iceberg REST), Spark Connect, Trino, Airflow, Kafka |
 | Bronze | 7 nguồn lõi đã nạp (mục 3), mỗi nguồn có tài liệu `docs/sources/<nguồn>.md`. Máy mới **tự nạp** sau `up`: DAG `bronze_bootstrap` + các DAG có lịch (ADR 0009) |
 | Sẵn sàng cho Silver/Gold | dbt-core 1.12.8 + dbt-trino 1.12.0 cài sẵn trong container `airflow`. Project `transform/dbt/` đã có source Bronze. `transform/jobs/` dành cho PySpark. Trino và dbt tạo, merge, xoá được bảng `silver`/`gold` (có e2e test) |
 | Kiểm soát chất lượng | Mỗi lần nạp ghi `bronze._ingestion_log`; kiểm tra DQ ghi `bronze._dq_results`; lỗi mức `error` chặn DAG |

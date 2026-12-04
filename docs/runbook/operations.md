@@ -58,5 +58,5 @@ Cảnh báo: mọi task lỗi ghi log `DATAFABRIC ALERT` (`docker compose logs a
 | Task Airflow `stage_*` bị kill | RAM airflow 2g | Không tăng `max_in_memory_upload_chunks`; kiểm tra `docker stats` |
 | Task kẹt ở `scheduled` | Pool `spark_heavy` chưa tạo | `docker compose up -d airflow-init` |
 | DQ `row_count_matches_user_guide` lỗi | CDC phát hành lại file | Kiểm tra guide mới, cập nhật `EXPECTED_ROWS`/layout |
-| Replayer không lên `healthy` | Chưa có file WFDB (TPEHG chưa nạp) hoặc sai key S3 | Chạy `physionet_tpehg_bronze`, rồi `docker compose restart signal-replayer`; xem `docker compose logs signal-replayer` |
+| Bảng streaming không có dòng mới | Replayer đang chờ file WFDB (log `waiting for … TPEHG files`) hoặc đã phát xong | Chờ DAG `physionet_tpehg_bronze` chạy xong, replayer tự phát. Muốn phát lại: `docker compose restart signal-replayer`. Xem `docker compose logs signal-replayer` |
 | Thiếu RAM | Docker Desktop < 12 GB | `docker compose stop kafka-ui signal-replayer`; nạp NCHS từng năm |
