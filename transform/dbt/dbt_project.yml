@@ -22,3 +22,8 @@ models:
     gold:
       +schema: gold
       +materialized: table
+
+vars:
+  # CLAUDE.md section 6: counts below this are hidden in published marts (gold.mart_*).
+  # Use the macro: {{ suppress_small_cell('n_births') }}
+  small_cell_threshold: 10

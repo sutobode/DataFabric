@@ -146,7 +146,7 @@ def run(run_date: str) -> None:
   - Một DAG một file.
   - Task chỉ gọi hàm trong `transform/…`.
   - Load NCHS nặng thì đặt `pool="spark_heavy"`.
-- **Nối Bronze → Silver bằng Asset.** Task `validate_*` của Bronze phát `Asset("iceberg://lakehouse/bronze/<table>")`. DAG Silver đặt `schedule=[Asset(...)]` để tự chạy khi Bronze có dữ liệu mới.
+- **Nối tầng bằng Asset.** Task `validate_*` của Bronze phát `Asset("iceberg://lakehouse/bronze/<table>")`. DAG Silver đặt `schedule=[Asset(...)]` để tự chạy khi Bronze có dữ liệu mới, và task cuối phát `Asset("iceberg://lakehouse/silver/<entity>")` cho Gold (bảng đầy đủ: `docs/team-guide.md` A5).
 - **Code đã mount sẵn:** `transform/` có trong `airflow` và container test, không cần sửa compose. Task dbt dùng `BashOperator(bash_command="dbt build -s <selector>")`: biến `DBT_*` đã được đặt sẵn.
 
 ### 5.5 Kiểm thử, DQ và tài liệu
@@ -156,7 +156,7 @@ def run(run_date: str) -> None:
 
 ## 6. Quy trình làm việc trong repo
 - **Lint, test trước khi commit:**
-  - `pre-commit run --all-files`: ruff, detect-secrets…; Python trên host cần `pip install pre-commit ruff`.
+  - `pre-commit run --all-files`: ruff, sqlfluff (SQL dbt), nbstripout (notebook), detect-secrets…; Python trên host cần `pip install pre-commit ruff`.
   - Test chạy trong container: `docker compose --profile test run --rm tests`.
 - **Commit:** message tiếng Anh, chỉ commit code đã chạy được.
 - **Không bao giờ commit:** `.env`, credential, dữ liệu tải về (`data/`, `*.zip`, `*.parquet`), file NBER `.dct` (GPL).
@@ -177,7 +177,7 @@ def run(run_date: str) -> None:
 | Nạp lại / thêm năm NCHS | `docs/runbook/operations.md` mục 2 |
 | Thêm nguồn Bronze mới | `docs/runbook/operations.md` mục 3 + `docs/sources/_template.md` |
 | CDC phát hành năm mới | DAG `nchs_natality_release_check` (hằng quý) sẽ fail để báo |
-| Bảo trì Iceberg | DAG `iceberg_maintenance`: xoá snapshot/file thừa > 60 ngày, giữ 5 gần nhất (`operations.md` mục 4) |
+| Bảo trì Iceberg | DAG `iceberg_maintenance` (mọi bảng `bronze`, `silver`, `gold`): xoá snapshot/file thừa > 60 ngày, giữ 5 gần nhất (`operations.md` mục 4) |
 | Chia sẻ Bronze cho thành viên mới | `docs/runbook/snapshot.md` |
 | Lỗi thường gặp | `docs/runbook/operations.md` mục 6 |
 

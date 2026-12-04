@@ -320,7 +320,7 @@ Quy ước Bronze: ADR 0005. Định nghĩa PTB/LBW/SGA: `docs/definitions.md`. 
 | Cơ chế | Chi tiết |
 |---|---|
 | Lịch nạp | WHO, World Bank, UNICEF `@monthly`; kiểm tra phát hành NCHS `@quarterly`; streaming 15 phút (`docs/runbook/operations.md` mục 1) |
-| Bảo trì Iceberg | Chủ nhật 03:00 UTC: compact bảng streaming, rewrite manifests, xoá snapshot và file thừa **cũ hơn 60 ngày** (giữ 5 snapshot gần nhất) |
+| Bảo trì Iceberg | Chủ nhật 03:00 UTC, mọi bảng trong `bronze`, `silver`, `gold`: compact bảng streaming, rewrite manifests, xoá snapshot và file thừa **cũ hơn 60 ngày** (giữ 5 snapshot gần nhất) |
 | Chia sẻ dữ liệu | Snapshot volume + `.env` → `./backups/*.tar` (ADR 0010) |
 | Kiểm thử | Unit (`tests`), e2e (`e2e`) chạy trong container, profile `test` |
 

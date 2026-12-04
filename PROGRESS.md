@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | `team-guide.md` viết lại theo kiến trúc (CLAUDE.md/ADR: đặt tên, Iceberg v2, dbt/Spark Connect/Airflow 3, Asset bronze→silver→gold, `restricted_*`, cột bắt buộc `birth_event`, BI = Superset theo ADR 0008, thư mục `notebooks/ml|viz`); bảo trì Iceberg phủ `silver`/`gold`; macro dbt `suppress_small_cell` + biến `small_cell_threshold`; `.sqlfluff` + hook sqlfluff 4.6.0 và nbstripout 0.9.2; unit 63 + e2e 38 đạt |
 | 04/12/2026 | `docs/bronze-catalog.md` sinh tự động từ metadata (`ingestion/bronze_catalog.py`, 18 bảng, 1.821 cột, 0 thiếu mô tả; unit 63); README: sơ đồ Mermaid + bảng truy cập (đã mở thử 4 UI bằng trình duyệt); ghi nhận lần chạy lỗi cũ của `iceberg_maintenance` (lỗi khi phát triển, đã sửa) vào `operations.md` |
 | 04/12/2026 | `docs/team-guide.md`: hướng dẫn cả nhóm theo vai trò (Silver, Gold, Model, Visualization theo domain), hợp đồng giữa các tầng, quy ước Git/thư mục, số kiểm chứng PTB/LBW; thử tải NCHS đầy đủ vào silver bằng Trino (21,8 triệu dòng, 77 giây; đã xoá bảng thử) |
 | 04/12/2026 | Hướng dẫn cài đặt đầy đủ (`local-setup.md` viết lại: chuẩn bị máy, 2 cách, lệnh theo terminal, checklist 4 bước, xử lý sự cố); lấy `.env` từ snapshot bằng tar trong Docker (tar của Git trên Windows lỗi với `C:`); import chỉ so secret, chấp nhận CRLF và đổi cổng; kiểm bằng import thật trên PowerShell + checklist (e2e 38/38) |

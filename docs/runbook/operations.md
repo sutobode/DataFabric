@@ -41,6 +41,7 @@ Cảnh báo: mọi task lỗi ghi log `DATAFABRIC ALERT` (`docker compose logs a
    ```
 
 ## 4. Bảo trì Iceberg
+- DAG `iceberg_maintenance` (Chủ nhật 03:00 UTC) bảo trì **mọi bảng trong `bronze`, `silver`, `gold`**: bảng Silver/Gold do nhóm tạo sau được bảo trì tự động, không cần sửa code.
 - DAG `iceberg_maintenance` (Chủ nhật 03:00 UTC) **có xoá thật** (chủ dự án duyệt 04/12/2026): `airflow-init` đặt Variable `iceberg_maintenance_apply_deletes=true` nếu biến chưa có. Chỉ xoá snapshot cũ hơn 60 ngày, luôn giữ tối thiểu 5 snapshot.
 - Muốn tạm dừng xoá (chỉ báo cáo, file mồ côi chạy dry-run):
   ```bash

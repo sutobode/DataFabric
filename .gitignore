@@ -34,3 +34,10 @@ __pycache__/
 Thumbs.db
 .vscode/
 .idea/
+
+# trained models / notebook artifacts (repo is public; see docs/team-guide.md A6)
+*.pkl
+*.joblib
+*.onnx
+artifacts/
+.playwright-mcp/

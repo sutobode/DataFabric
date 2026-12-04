@@ -145,8 +145,9 @@ Quy ước Bronze (ADR 0005):
 | `ingestion/` | Code nạp từng nguồn, layout fixed-width (YAML), công cụ sinh layout |
 | `streaming/` | signal-replayer và job Kafka → Bronze |
 | `orchestration/dags/` | DAG Airflow (mỗi file một DAG) |
-| `quality/`, `common/` | DQ Bronze, cấu hình chung, bảo trì Iceberg |
+| `quality/`, `common/` | DQ Bronze, cấu hình chung, bảo trì Iceberg (bronze, silver, gold) |
 | `transform/` | Silver/Gold (giai đoạn sau): project dbt `transform/dbt/`, job PySpark `transform/jobs/`. Đã mount sẵn vào Airflow |
+| `notebooks/` | Notebook khám phá của nhóm Model (`ml/`) và Visualization (`viz/`); output tự xoá khi commit |
 | `tests/` | Unit test (fixture giả nhỏ) và integration/e2e |
 | `docs/` | Kiến trúc, ADR, nguồn dữ liệu, runbook, tuân thủ |
 
@@ -155,7 +156,7 @@ Quy ước Bronze (ADR 0005):
 ```bash
 docker compose --profile test run --rm tests   # unit test
 docker compose --profile test run --rm e2e     # đối chiếu số dòng với tài liệu nguồn + DQ
-pre-commit run --all-files                     # ruff, detect-secrets…
+pre-commit run --all-files                     # ruff, sqlfluff, nbstripout, detect-secrets…
 ```
 
 ## Tài liệu cho người mới

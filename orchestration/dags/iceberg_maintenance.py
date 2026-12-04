@@ -1,4 +1,4 @@
-"""Weekly Iceberg maintenance of every Bronze table (common/iceberg_maintenance.py).
+"""Weekly Iceberg maintenance of every Bronze, Silver and Gold table (common/iceberg_maintenance).
 
 compaction (streaming tables) + rewrite_manifests always; expire_snapshots and
 remove_orphan_files only **delete** when the Airflow Variable

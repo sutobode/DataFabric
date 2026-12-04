@@ -1,4 +1,7 @@
-"""Iceberg table maintenance for Bronze (CLAUDE.md "Iceberg": periodic maintenance).
+"""Iceberg table maintenance for Bronze, Silver, Gold (CLAUDE.md "Iceberg": periodic upkeep).
+
+Every table in ``MAINTAINED_NAMESPACES`` is maintained, so Silver/Gold tables built later by the
+team (dbt or Spark) are covered without code changes.
 
 Per table, through Spark Connect + Iceberg Spark procedures:
 - ``rewrite_data_files``  only for streaming tables (many small files per micro-batch);
@@ -31,6 +34,7 @@ if TYPE_CHECKING:
     from pyspark.sql import SparkSession
 
 STREAMING_PREFIX = "stream__"
+MAINTAINED_NAMESPACES = ("bronze", "silver", "gold")
 
 
 RETENTION_DAYS = 60  # ~2 months, see module docstring
@@ -47,9 +51,13 @@ class TableReport:
     orphans_deleted: bool = False
 
 
-def bronze_tables(spark: SparkSession, settings: Settings) -> list[str]:
-    ns = f"{settings.catalog}.{settings.bronze_namespace}"
-    return sorted(r["tableName"] for r in spark.sql(f"SHOW TABLES IN {ns}").collect())
+def tables_in(spark: SparkSession, settings: Settings, namespace: str) -> list[str]:
+    """Tables of one namespace as ``<namespace>.<table>`` (empty if the namespace is missing)."""
+    ns = f"{settings.catalog}.{namespace}"
+    if not spark.sql(f"SHOW NAMESPACES IN {settings.catalog} LIKE '{namespace}'").collect():
+        return []
+    rows = spark.sql(f"SHOW TABLES IN {ns}").collect()
+    return sorted(f"{namespace}.{r['tableName']}" for r in rows)
 
 
 def _listing_location(spark: SparkSession, fq: str) -> str:
@@ -80,12 +88,12 @@ def maintain_table(
     from pyspark.sql import functions as sf
 
     cat = settings.catalog
-    ident = f"{settings.bronze_namespace}.{table}"
+    ident = table if "." in table else f"{settings.bronze_namespace}.{table}"
     fq = f"{cat}.{ident}"
     cutoff = datetime.now(UTC) - timedelta(days=older_than_days)
     report = TableReport(table)
 
-    if table.startswith(STREAMING_PREFIX):
+    if ident.split(".", 1)[1].startswith(STREAMING_PREFIX):
         row = spark.sql(f"CALL {cat}.system.rewrite_data_files(table => '{ident}')").collect()[0]
         report.compacted = {k: int(v or 0) for k, v in row.asDict().items()}
     row = spark.sql(f"CALL {cat}.system.rewrite_manifests(table => '{ident}')").collect()[0]
@@ -132,5 +140,6 @@ def run(
                 apply_deletes=apply_deletes,
             )
         )
-        for t in bronze_tables(spark, settings)
+        for ns in MAINTAINED_NAMESPACES
+        for t in tables_in(spark, settings, ns)
     ]
