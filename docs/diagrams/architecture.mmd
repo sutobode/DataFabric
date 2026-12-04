@@ -23,7 +23,7 @@ flowchart LR
 
     subgraph STORE["④ Lưu trữ, catalog"]
         direction TB
-        SW[("<b>SeaweedFS</b><br/>raw-files<br/>staging<br/>warehouse")]
+        SW[("<b>SeaweedFS</b><br/>raw-files<br/>staging<br/>warehouse<br/>checkpoints")]
         PO["<b>Polaris</b><br/>Iceberg REST<br/>:8181"]
         PG[("<b>PostgreSQL</b>")]
         PO --- PG
@@ -41,6 +41,7 @@ flowchart LR
     COMP <==> STORE
     STORE ~~~ USE
     COMP ==> USE
+    ING <-. "file gốc · WFDB" .-> STORE
 
     classDef src fill:#e3f2fd,stroke:#1565c0,color:#0d47a1
     classDef engine fill:#e8f5e9,stroke:#2e7d32,color:#1b5e20
