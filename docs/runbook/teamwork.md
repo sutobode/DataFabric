@@ -1,6 +1,10 @@
 # Runbook — Làm việc nhóm trên lakehouse
 
-Nhiều thành viên cùng khai thác lakehouse, cùng xây Silver/Gold. Có hai cách tổ chức:
+Nhiều thành viên cùng khai thác lakehouse, cùng xây Silver/Gold.
+
+> **Phạm vi bàn giao:** lakehouse chạy được và có sẵn Bronze, gồm mục 1.1 (nhận hệ thống + dữ liệu), 1.3 (đồng bộ Bronze), 1.4 (khôi phục bảng), mục 2 (quy tắc dữ liệu). Silver, Gold, khai thác model, BI do các thành viên phụ trách tự quyết. Quy trình Git (mục 1.2) và vai trò (mục 3) chỉ là **gợi ý**.
+
+Có hai cách tổ chức:
 - **Cách A** dùng được ngay với MVP.
 - **Cách B** cần làm thêm phần xác thực (Sau MVP), chỉ triển khai khi nhóm thống nhất.
 
