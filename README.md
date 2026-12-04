@@ -7,7 +7,7 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 ## Kiến trúc
 
 ```mermaid
-flowchart LR
+flowchart TB
     subgraph SRC["Nguồn dữ liệu (tải qua Internet)"]
         NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Death"]
         API["WHO GHO · UNICEF SDMX<br/>World Bank WDI"]
@@ -58,9 +58,9 @@ flowchart LR
     TR --> SQL & BI & ML
 ```
 
-Luồng batch: Airflow tải file nguồn → lưu nguyên vẹn vào `raw-files` → Spark ghi bảng Iceberg `bronze.*` → GX kiểm tra chất lượng qua Trino (`bronze._dq_results`).
-Luồng streaming: `signal-replayer` phát lại tín hiệu EHG vào Kafka → Spark Structured Streaming ghi `bronze.stream__tpehg_signal`.
-Silver/Gold do nhóm dựng tiếp bằng dbt hoặc Spark; Model và Visualization đọc `gold.*` qua Trino (`docs/team-guide.md`).
+- **Luồng batch:** Airflow tải file nguồn → lưu nguyên vẹn vào `raw-files` → Spark ghi bảng Iceberg `bronze.*` → GX kiểm tra chất lượng qua Trino (`bronze._dq_results`).
+- **Luồng streaming:** `signal-replayer` phát lại tín hiệu EHG vào Kafka → Spark Structured Streaming ghi `bronze.stream__tpehg_signal`.
+- **Tầng sau:** Silver/Gold do nhóm dựng tiếp bằng dbt hoặc Spark; Model và Visualization đọc `gold.*` qua Trino (`docs/team-guide.md`).
 
 | Thành phần | Version | License |
 |---|---|---|
