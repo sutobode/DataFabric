@@ -36,12 +36,14 @@ Cảnh báo: mọi task lỗi ghi log `DATAFABRIC ALERT` (`docker compose logs a
 5. Viết `docs/sources/<source>.md` theo `docs/sources/_template.md`.
 
 ## 4. Bảo trì Iceberg
-- Mặc định DAG `iceberg_maintenance` **không xoá gì**. Nó chỉ báo số snapshot sẽ hết hạn (> 7 ngày, giữ tối thiểu 5) và số file mồ côi (dry-run).
-- Muốn xoá thật thì đặt Variable `iceberg_maintenance_apply_deletes=true`, **sau khi** đã xác nhận không cần time-travel về các snapshot cũ:
+- DAG `iceberg_maintenance` (Chủ nhật 03:00 UTC) **có xoá thật** (chủ dự án duyệt 04/12/2026): `airflow-init` đặt Variable `iceberg_maintenance_apply_deletes=true` nếu biến chưa có. Chỉ xoá snapshot cũ hơn 60 ngày, luôn giữ tối thiểu 5 snapshot.
+- Muốn tạm dừng xoá (chỉ báo cáo, file mồ côi chạy dry-run):
   ```bash
-  docker compose exec airflow airflow variables set iceberg_maintenance_apply_deletes true
+  docker compose exec airflow airflow variables set iceberg_maintenance_apply_deletes false
   ```
-- File mồ côi trẻ hơn 7 ngày không bao giờ bị xoá, vì có thể là lần ghi đang chạy.
+  `airflow-init` không ghi đè giá trị đã đặt.
+- File mồ côi trẻ hơn 60 ngày không bao giờ bị xoá (có thể là lần ghi đang chạy).
+- **Thời gian lưu giữ khoảng 2 tháng** (chủ dự án chốt 04/12/2026, `RETENTION_DAYS = 60` trong `common/iceberg_maintenance.py`): time travel và rollback về bất kỳ phiên bản nào trong 60 ngày gần nhất.
 
 ## 5. Streaming
 - Phát lại từ đầu: `docker compose restart signal-replayer`. Lần phát mới có `session` mới; Silver khử trùng theo session.

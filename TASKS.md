@@ -246,6 +246,11 @@
   - DoD: `dbt build` tạo, merge và test được bảng `silver`/`gold`.
   - ✅ 04/12: model thử Silver (table) + Gold (incremental merge) chạy 2 lần đều đạt; Spark đọc được bảng do dbt tạo. Thêm e2e `test_transform_ready.py`. Unit 61, e2e 38 pass.
 
+- [x] **M8.3 Snapshot chia sẻ trong nhóm + bảo trì 60 ngày** · S (ADR 0010)
+  - `snapshot-export` / `snapshot-import` (profile `snapshot`): volume + `.env` → `./backups/*.tar` + SHA-256. Lệnh nhập từ chối ghi đè volume đã có dữ liệu.
+  - Bảo trì xoá thật, giữ 60 ngày + 5 snapshot gần nhất. Biến được đặt bằng `airflow-init`.
+  - ✅ 04/12: xuất 3,6 GB trong khoảng 10 phút. Nhập vào project sạch `dftest` trong khoảng 7 phút, e2e 38/38 đạt. Chạy nhập lần 2 bị từ chối đúng. Image `datafabric/toolbox:0.1.0` (không dùng) đã xoá.
+
 ---
 
 ## Sau MVP (bổ sung theo thứ tự ưu tiên)

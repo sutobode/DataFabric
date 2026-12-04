@@ -69,14 +69,20 @@ services:
 
   # One-shot, idempotent: Airflow objects that DAGs rely on (``pools set`` is an upsert).
   # spark_heavy = 1 slot: multi-GB Spark loads (NCHS) never run concurrently (RAM, ADR 0007).
+  # iceberg_maintenance_apply_deletes: owner approved real snapshot/orphan cleanup (04/12/2026);
+  # set only when absent, so a later manual "false" is kept.
   airflow-init:
     image: datafabric/airflow:${AIRFLOW_VERSION:?}
     restart: "no"
     networks: [lakehouse-net]
     mem_limit: 512m
     environment: *airflow-env
-    entrypoint: ["airflow"]
-    command: ["pools", "set", "spark_heavy", "1", "Multi-GB Spark loads, one at a time (ADR 0007)"]
+    entrypoint: ["bash", "-c"]
+    command:
+      - >-
+        airflow pools set spark_heavy 1 "Multi-GB Spark loads, one at a time (ADR 0007)"
+        && (airflow variables get iceberg_maintenance_apply_deletes >/dev/null 2>&1
+        || airflow variables set iceberg_maintenance_apply_deletes true)
     depends_on:
       airflow:
         condition: service_healthy

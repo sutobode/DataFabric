@@ -68,7 +68,9 @@ Volume khác: Kafka ≈ 85 MB, PostgreSQL ≈ 87 MB, log Airflow ≈ 6 MB.
 
 **Khuyến nghị đĩa trống ≥ 40 GB:** image + build cache ≈ 32 GB, dữ liệu ≈ 4 GB, staging tạm ≈ 5 GB.
 
-Bảng Iceberg nén rất tốt: mỗi năm NCHS US ≈ 4,9 GB txt chỉ còn ≈ 110 MB Parquet. Snapshot cũ (mỗi lần nạp lại) chỉ được dọn khi bật `iceberg_maintenance_apply_deletes` (`operations.md` mục 4).
+Bảng Iceberg nén rất tốt: mỗi năm NCHS US ≈ 4,9 GB txt chỉ còn ≈ 110 MB Parquet. Snapshot Iceberg cũ (mỗi lần nạp lại) được DAG `iceberg_maintenance` dọn sau 60 ngày (`operations.md` mục 4).
+
+Snapshot chia sẻ (`snapshot.md`): file `.tar` khoảng 3,6 GB trong `./backups/`. Khi xuất cần thêm chỗ trống tương đương.
 
 ## 4. Dọn dẹp an toàn (không mất dữ liệu)
 ```bash

@@ -1,0 +1,33 @@
+# Lakehouse snapshot export/import (profile "snapshot"; never started by `docker compose up -d`).
+# Copies the data volumes + .env to/from ./backups, so a teammate gets the loaded lakehouse
+# without re-loading the sources for hours (ADR 0010). Runbook: docs/runbook/snapshot.md
+#   docker compose stop && docker compose --profile snapshot run --rm snapshot-export
+#   docker compose --profile snapshot run --rm snapshot-import <file.tar>
+x-snapshot: &snapshot
+  profiles: [snapshot]
+  image: ${PYTHON_IMAGE:?}   # python:3.11-slim: only tar/sha256sum are used
+  restart: "no"
+  network_mode: none
+  mem_limit: 256m
+  user: "0:0"                # volume files belong to postgres/kafka/seaweedfs users
+  volumes:
+    - ../scripts/snapshot.sh:/opt/snapshot.sh:ro
+    - ../../backups:/backups
+    - ../../.env:/repo/.env:ro
+    - pg-data:/volumes/pg-data
+    - seaweedfs-data:/volumes/seaweedfs-data
+    - kafka-data:/volumes/kafka-data
+
+services:
+  snapshot-export:
+    <<: *snapshot
+    entrypoint: ["/bin/sh", "/opt/snapshot.sh", "export"]
+
+  snapshot-import:  # the archive name is the run argument
+    <<: *snapshot
+    entrypoint: ["/bin/sh", "/opt/snapshot.sh", "import"]
+
+volumes:
+  pg-data:
+  seaweedfs-data:
+  kafka-data:

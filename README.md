@@ -46,6 +46,8 @@ Sau `up`, mọi thứ tự chạy (ADR 0009):
 - WHO, World Bank, UNICEF, TPEHG và streaming được nạp trong vài phút.
 - DAG `bronze_bootstrap` nạp NCHS tuần tự, chạy nền khoảng 6–7 giờ.
 
+Có file snapshot từ thành viên khác thì dùng `docs/runbook/snapshot.md`: có Bronze sau khoảng 10 phút, không phải nạp lại.
+
 Người tiếp theo **không phải cài hay cấu hình thêm gì**: dbt (Trino) có sẵn cho Silver/Gold (`transform/README.md`).
 
 Hướng dẫn đầy đủ (yêu cầu máy, Windows/Linux, theo dõi tiến độ, kiểm tra kết quả) nằm trong **`docs/runbook/local-setup.md`**.
@@ -100,6 +102,7 @@ pre-commit run --all-files                     # ruff, detect-secrets…
 ## Tài liệu cho người mới
 - **`docs/handoff.md`**: bắt đầu từ đây. Hiện trạng, đọc gì theo thứ tự nào, bẫy dữ liệu, cách làm tiếp Silver/Gold.
 - `transform/README.md`: viết model dbt Silver/Gold ngay.
+- `docs/runbook/snapshot.md`: xuất/nhập snapshot để chia sẻ Bronze trong nhóm.
 - `docs/runbook/data-access.md`: xem và truy vấn dữ liệu (Trino CLI, DBeaver, Python, Spark Connect).
 - `docs/definitions.md`: định nghĩa PTB / LBW / SGA / tử vong sơ sinh.
 - `docs/sources/*.md`: từ điển cột, bảng mã, gợi ý ánh xạ Silver của từng nguồn.

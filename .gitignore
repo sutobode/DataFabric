@@ -10,6 +10,8 @@
 
 # downloaded / generated data
 data/
+backups/
+*.tar
 *.parquet
 *.zip
 *.7z

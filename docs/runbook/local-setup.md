@@ -9,6 +9,8 @@ Mục tiêu: người mới có lakehouse đầy đủ và Bronze được nạp
 - Không cần Python trên máy. Chỉ cần Python 3.11 + `pre-commit` khi sửa code.
 
 ## 2. Hai lệnh
+> **Có file snapshot từ thành viên khác?** Làm theo `snapshot.md`: có Bronze ngay sau khoảng 10 phút, không phải nạp 6–7 giờ. Khi đó **không** chạy lệnh sinh `.env` dưới đây.
+
 ```bash
 # 1) Tạo .env với secret ngẫu nhiên (không ghi đè .env đã có)
 docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py
@@ -55,7 +57,7 @@ docker compose exec airflow dbt debug     # kết nối Trino: "All checks passe
 ```
 Xem `transform/README.md` và `docs/handoff.md` mục 5.
 
-- `iceberg_maintenance` (Chủ nhật 03:00 UTC) mặc định chỉ **báo cáo**. Muốn xoá snapshot/orphan thật thì đặt Variable `iceberg_maintenance_apply_deletes=true` (xem `operations.md`).
+- `iceberg_maintenance` (Chủ nhật 03:00 UTC) dọn snapshot và file thừa **cũ hơn 60 ngày**, luôn giữ 5 snapshot gần nhất (`operations.md` mục 4).
 
 ## 5. Kiểm tra kết quả
 ```bash

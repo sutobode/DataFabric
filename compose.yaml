@@ -9,4 +9,5 @@ include:
   - infra/compose/orchestration.yml
   - infra/compose/streaming.yml
   - infra/compose/test.yml
+  - infra/compose/snapshot.yml
   # Post-MVP (ADR 0008): bi.yml (Superset, JupyterLab)

@@ -34,14 +34,13 @@
   - `physionet_tpehg_bronze`: `@once`.
   - `stream_tpehg_signal_bronze`: 15 phút.
   - `iceberg_maintenance`: Chủ nhật, chỉ báo cáo.
-- Variable `iceberg_maintenance_apply_deletes` **chưa đặt**, nên DAG bảo trì không xoá gì.
+- Variable `iceberg_maintenance_apply_deletes=true` (chủ dự án duyệt 04/12, đặt bằng `airflow-init`). Chỉ xoá snapshot/orphan > 60 ngày, giữ 5. Lần chạy 04/12 không xoá gì vì chưa có gì cũ.
+- Snapshot chia sẻ: `backups/datafabric-snapshot-20261204T033805Z.tar` (3,6 GB, chứa `.env`, không commit). Xem `docs/runbook/snapshot.md`.
 - `silver`, `gold` đang trống. Bảng thử của e2e và dbt đã được xoá sau khi chạy.
 
 ## 4. Việc tiếp theo (cần chủ dự án quyết định)
-1. Có xoá image cũ `datafabric/toolbox:0.1.0` (764 MB, không còn dùng) không? Chủ dự án yêu cầu "giữ hết những gì cần thiết", nên chưa xoá.
-2. Có bật xoá snapshot/orphan thật (`iceberg_maintenance_apply_deletes=true`) không? Lần chạy thử 03/12 báo 0 snapshot hết hạn và 0 orphan, vì dữ liệu còn mới.
-3. Máy khác muốn có Bronze ngay, không phải chờ nạp lại 6–7 giờ: có thể làm snapshot volume (khoảng 3,5 GB, kèm `.env` của máy nguồn). Chưa làm, chờ chủ dự án quyết định cách chia sẻ.
-4. Giai đoạn sau (nhóm khác): Silver/Gold theo `docs/handoff.md` và `transform/README.md`; các hạng mục Sau MVP trong `CLAUDE.md` mục 2.2 chỉ làm khi được yêu cầu.
+1. Cách nhóm cùng khai thác: (A) mỗi người một bản (snapshot + Git), dùng được ngay; hay (B) một máy chủ dùng chung trong LAN, cần mở cổng ra LAN và bật xác thực (Keycloak hoặc mật khẩu Trino/Airflow), là hạng mục Sau MVP. Đang chờ trả lời.
+2. Giai đoạn sau (nhóm khác): Silver/Gold theo `docs/handoff.md` và `transform/README.md`; các hạng mục Sau MVP trong `CLAUDE.md` mục 2.2 chỉ làm khi được yêu cầu.
 
 ## 5. Quyết định và bẫy cần nhớ
 - **RAM** (ADR 0007/0008): tổng `mem_limit` ≈ 10 GB. SeaweedFS 1g + `GOMEMLIMIT` (512m bị OOM khi Spark ghi NCHS). Spark 3g, 1 container `local[4]`. Airflow 2g: upload stream giới hạn `max_in_memory_upload_chunks=3`.
@@ -60,5 +59,6 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | Snapshot xuất/nhập (ADR 0010, e2e 38/38 trên bản khôi phục); bảo trì xoá thật, giữ 60 ngày; xoá image toolbox |
 | 04/12/2026 | Push GitHub; M8 bàn giao dùng ngay (ADR 0009): sinh `.env`, tự nạp Bronze, dbt, `transform/`, purge; kiểm bằng stack sạch; unit 61, e2e 38 |
 | 03/12/2026 | NCHS 2025 + layout; WHO, World Bank, TPEHG; release check; NCHS Linked; Kafka; bỏ M6; backfill NCHS 2020–2024 (ngoại lệ 2021 lãnh thổ); bật streaming; bảo trì; e2e 34 pass; tài liệu bàn giao. **MVP xong** |

@@ -23,10 +23,10 @@ Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS
 | 1 | `README.md` | Tổng quan, cấu trúc repo |
 | 2 | `CLAUDE.md` | **Quy ước bắt buộc**: stack, version, đặt tên, code style, pháp lý. Áp dụng cho cả người và AI |
 | 3 | `docs/compliance.md` | Điều khoản dữ liệu, **đọc trước khi dùng dữ liệu** |
-| 4 | `docs/runbook/local-setup.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp); bắt đầu dbt |
+| 4 | `docs/runbook/local-setup.md`, `docs/runbook/snapshot.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp, hoặc nhập snapshot trong ~10 phút); bắt đầu dbt |
 | 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
 | 6 | `docs/sources/*.md` | Từ điển cột, bảng mã, bẫy, **gợi ý ánh xạ Silver (mục 8)** của từng nguồn |
-| 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0009) |
+| 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0010) |
 | 8 | `docs/runbook/operations.md`, `docs/runbook/resources.md` | Vận hành hằng ngày, lỗi thường gặp, RAM/đĩa thực tế |
 | 9 | `docs/data-sources.md`, `docs/definitions.md` | Danh mục nguồn (cả nguồn mở rộng chưa nạp); định nghĩa PTB/LBW/SGA |
 
@@ -174,7 +174,8 @@ def run(run_date: str) -> None:
 | Nạp lại / thêm năm NCHS | `docs/runbook/operations.md` mục 2 |
 | Thêm nguồn Bronze mới | `docs/runbook/operations.md` mục 3 + `docs/sources/_template.md` |
 | CDC phát hành năm mới | DAG `nchs_natality_release_check` (hằng quý) sẽ fail để báo |
-| Bảo trì Iceberg | DAG `iceberg_maintenance` (mặc định chỉ báo cáo), `operations.md` mục 4 |
+| Bảo trì Iceberg | DAG `iceberg_maintenance`: xoá snapshot/file thừa > 60 ngày, giữ 5 gần nhất (`operations.md` mục 4) |
+| Chia sẻ Bronze cho thành viên mới | `docs/runbook/snapshot.md` |
 | Lỗi thường gặp | `docs/runbook/operations.md` mục 6 |
 
 ## 8. Việc tiếp theo đề xuất

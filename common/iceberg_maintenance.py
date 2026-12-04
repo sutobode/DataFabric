@@ -12,6 +12,10 @@ Per table, through Spark Connect + Iceberg Spark procedures:
 Deleting is guarded (CLAUDE.md: no snapshot deletion without confirmation): unless
 ``apply_deletes`` is true, expire is only *reported* (snapshots that would expire) and orphan
 removal runs with ``dry_run => true``.
+
+Retention (owner decision 04/12/2026): about two months. Snapshots and orphan files are only
+deleted once they are older than ``RETENTION_DAYS`` (60), and the last 5 snapshots are always
+kept, so time travel / rollback covers roughly the last two months.
 """
 
 from __future__ import annotations
@@ -27,6 +31,9 @@ if TYPE_CHECKING:
     from pyspark.sql import SparkSession
 
 STREAMING_PREFIX = "stream__"
+
+
+RETENTION_DAYS = 60  # ~2 months, see module docstring
 
 
 @dataclass
@@ -66,7 +73,7 @@ def maintain_table(
     settings: Settings,
     table: str,
     *,
-    older_than_days: int = 7,
+    older_than_days: int = RETENTION_DAYS,
     retain_last: int = 5,
     apply_deletes: bool = False,
 ) -> TableReport:
@@ -110,7 +117,7 @@ def maintain_table(
 
 
 def run(
-    *, older_than_days: int = 7, retain_last: int = 5, apply_deletes: bool = False
+    *, older_than_days: int = RETENTION_DAYS, retain_last: int = 5, apply_deletes: bool = False
 ) -> list[dict]:
     settings = Settings.from_env()
     spark = get_spark(settings)
