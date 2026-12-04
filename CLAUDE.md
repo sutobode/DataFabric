@@ -46,7 +46,7 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | Streaming broker | Apache Kafka (KRaft, 1 node) + kafbat kafka-ui | 4.3.2 / v1.5.1 | Apache-2.0 | Topic `physionet.tpehg.signal`; message JSON |
 | Streaming producer | `signal-replayer` (confluent-kafka 2.16.2, wfdb) | — | Apache-2.0 / MIT | Phát lại tín hiệu EHG TPEHG như monitor đầu giường |
 | Ingestion | **Code** trong `ingestion/` chạy trên image `airflow` (gói `7zip` 25.01, LGPL, giải Deflate64) | — | OSI | Không có image ingestion riêng |
-| Secret | File `.env` | — | — | Không commit; `.env.example` giá trị giả; `detect-secrets`; service chỉ đọc qua biến môi trường |
+| Secret | File `.env` | — | — | **Được commit** (ADR 0011: secret ngẫu nhiên chỉ cho stack local, cổng bind `127.0.0.1`; khớp snapshot). Trước khi mở cổng/máy chủ dùng chung: sinh secret mới, bỏ `.env` khỏi Git. `detect-secrets` cho file khác; service chỉ đọc qua biến môi trường |
 
 ### 2.2 Sau MVP (thiết kế đích — chưa làm)
 
@@ -142,7 +142,7 @@ Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạ
 - **DHS, IHME, NICHD DASH:** cấm phân phối lại; chỉ dùng cho dự án đã đăng ký → namespace `restricted_*`, chỉ user được duyệt truy cập, không đưa lên dashboard dùng chung.
 - **PhysioNet (ODC-By), UCI (CC BY 4.0):** ghi nguồn khi sử dụng/công bố.
 - **Dashboard / mart công bố:** ẩn ô có số đếm nhỏ (< 10, cấu hình được).
-- **Không bao giờ** commit credential, `.env`, keytab, chứng chỉ, hay dữ liệu tải về (`data/`, `*.parquet`, `*.zip`). Dùng `.env.example` với giá trị giả. Test chỉ dùng dữ liệu giả nhỏ trong `tests/fixtures/`.
+- **Không bao giờ** commit credential khác ngoài `.env` của stack local (ADR 0011), keytab, chứng chỉ, hay dữ liệu tải về (`data/`, `*.parquet`, `*.zip`). Dùng `.env.example` với giá trị giả. Test chỉ dùng dữ liệu giả nhỏ trong `tests/fixtures/`.
 
 ## 7. Kiểm thử & chất lượng
 

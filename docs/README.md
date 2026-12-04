@@ -40,7 +40,7 @@ Tài liệu nguồn: [`nchs_natality.md`](sources/nchs_natality.md) · [`nchs_li
 | Tài liệu | Nội dung |
 |---|---|
 | [`architecture.md`](architecture.md) | Sơ đồ hệ thống đã dựng: thành phần, triển khai, luồng nạp, streaming, tầng dữ liệu, RAM |
-| [`adr/`](adr/) | Quyết định kiến trúc 0001–0010 (lý do chọn từng thành phần) |
+| [`adr/`](adr/) | Quyết định kiến trúc 0001–0011 (lý do chọn từng thành phần) |
 | [`data-sources.md`](data-sources.md) | Danh mục nguồn: lõi (đã nạp), tuỳ chọn, mở rộng (cần đăng ký) |
 
 | ADR | Chủ đề |
@@ -55,6 +55,7 @@ Tài liệu nguồn: [`nchs_natality.md`](sources/nchs_natality.md) · [`nchs_li
 | [0008](adr/0008-bi-notebook-post-mvp.md) | Superset/Jupyter chuyển Sau MVP |
 | [0009](adr/0009-ready-to-use-handoff.md) | Dùng ngay: tự nạp Bronze, dbt có sẵn |
 | [0010](adr/0010-lakehouse-snapshot.md) | Snapshot chia sẻ trong nhóm; bảo trì giữ 60 ngày |
+| [0011](adr/0011-commit-local-env.md) | Commit `.env` của stack local (secret chỉ dùng nội bộ); phải thay trước khi mở cổng ra mạng |
 
 ## Lịch sử và trạng thái
 | Tài liệu | Nội dung |

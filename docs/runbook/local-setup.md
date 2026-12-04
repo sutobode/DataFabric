@@ -49,7 +49,7 @@ cd DataFabric
 
 ## 3A. Cách 1: nhập snapshot
 1. Tạo thư mục `backups` trong repo, chép **cả hai** file vào: `datafabric-snapshot-<ngày>.tar` và `.tar.sha256`.
-2. Lấy `.env` đi kèm snapshot. Thay `<file>` bằng tên file thật, ví dụ `datafabric-snapshot-20261204T033805Z.tar`:
+2. *(Tuỳ chọn)* Repo đã có sẵn `.env` khớp snapshot hiện hành (ADR 0011), nên **bỏ qua bước này** nếu bạn dùng snapshot `datafabric-snapshot-20261204T033805Z.tar`. Chỉ cần khi nhận snapshot mới hơn mà chưa có `.env` tương ứng trong repo: lấy `.env` đi kèm snapshot. Thay `<file>` bằng tên file thật, ví dụ `datafabric-snapshot-20261204T033805Z.tar`:
    ```bash
    docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/<file> .env
    ```
@@ -64,7 +64,7 @@ cd DataFabric
    ```
 
 Lưu ý:
-- **Không** chạy `gen_env.py` ở cách này: `.env` phải là file trong snapshot.
+- **Không** chạy `gen_env.py` ở cách này: `.env` phải khớp snapshot (file trong repo hoặc file lấy từ snapshot).
 - Đổi cổng (`*_HOST_PORT`) hoặc `COMPOSE_PROJECT_NAME` trong `.env` thì được. Mật khẩu và key thì **không** đổi được.
 - Chi tiết, xuất snapshot mới: `snapshot.md`.
 
@@ -96,7 +96,7 @@ Lưu ý:
      docker compose exec airflow airflow dags trigger bronze_bootstrap
      ```
 
-`.env` chứa secret của máy bạn: **không bao giờ commit** (đã có trong `.gitignore`), **không sửa** mật khẩu/key sau khi đã `up`, vì chúng đã ghi vào dữ liệu.
+`.env` đã có trong repo (ADR 0011) nên lệnh trên báo file đã tồn tại và giữ nguyên: dùng luôn file đó. **Không sửa** mật khẩu/key sau khi đã `up`, vì chúng đã ghi vào dữ liệu.
 
 ## 4. Kiểm tra cài đặt thành công
 **Bước 1: trạng thái service** (`docker compose ps -a`):

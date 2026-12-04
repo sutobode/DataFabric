@@ -81,9 +81,8 @@ Chi tiết: `docs/architecture.md`, `docs/implementation-analysis.md`, các quy�
 
 Chỉ cần **Docker Desktop** (hoặc Docker Engine) và **Git**. Hướng dẫn từng bước cho người mới, gồm chuẩn bị máy, lệnh cho PowerShell/Git Bash/Linux, checklist kiểm tra và xử lý sự cố: **`docs/runbook/local-setup.md`**.
 
-**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze).** Chép file vào `backups/`, rồi:
+**Cách 1: có file snapshot từ nhóm (khuyên dùng, ≈ 25 phút có Bronze).** Chép file vào `backups/`, rồi (`.env` khớp snapshot đã có trong repo, ADR 0011):
 ```bash
-docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/<file>.tar .env
 docker compose --profile snapshot run --rm snapshot-import <file>.tar
 docker compose up -d
 ```
@@ -185,7 +184,7 @@ Tra cứu khi cần: `CLAUDE.md` (quy ước bắt buộc), `docs/adr/` (lý do 
 - **NCHS:** cấm mọi nỗ lực tái định danh và cấm liên kết với dữ liệu định danh cá nhân.
 - **PhysioNet TPEHG (ODC-By):** phải ghi nguồn khi sử dụng hoặc công bố.
 - **Dashboard và bảng công bố:** ẩn các ô có số đếm nhỏ (< 10).
-- **Không commit:** `.env`, credential, dữ liệu tải về.
+- **Không commit:** credential (ngoài `.env` của stack local, ADR 0011), dữ liệu tải về.
 
 ## License
 

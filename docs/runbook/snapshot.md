@@ -8,7 +8,7 @@ Snapshot là một file `.tar` chứa toàn bộ trạng thái lakehouse của m
 
 Thành viên nhận snapshot có ngay Bronze trong khoảng 10 phút, không phải nạp lại 6–7 giờ từ nguồn (ADR 0010). Mọi thứ chạy cục bộ bằng Docker, không dùng cloud.
 
-> ⚠️ **Snapshot chứa secret** (`.env`: mật khẩu, key S3). Chỉ chia sẻ trong nhóm qua kênh nội bộ (ổ chung, USB). **Không** đưa lên GitHub hay nơi công khai. Dữ liệu NCHS vẫn theo điều khoản: cấm tái định danh, cấm liên kết dữ liệu (`docs/compliance.md`).
+> ⚠️ **Snapshot chứa dữ liệu cá thể NCHS** (và `.env`). Chỉ chia sẻ trong nhóm qua kênh nội bộ (ổ chung, USB). **Không** đưa lên GitHub hay nơi công khai. Dữ liệu NCHS vẫn theo điều khoản: cấm tái định danh, cấm liên kết dữ liệu (`docs/compliance.md`).
 
 Snapshot mới nhất (04/12/2026): `backups/datafabric-snapshot-20261204T033805Z.tar`, 3,6 GB, kèm file `.sha256`. Thư mục `backups/` không được commit (`.gitignore`).
 
@@ -31,7 +31,8 @@ docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim tar -xf backups/datafabric
 docker compose --profile snapshot run --rm snapshot-import datafabric-snapshot-20261204T033805Z.tar   # ~7 phút
 docker compose up -d                                         # lần đầu build 2 image ~10–15 phút
 ```
-- **Không** chạy `gen_env.py` khi dùng snapshot: `.env` phải là file đi kèm snapshot.
+- Repo đã có `.env` khớp snapshot hiện hành (ADR 0011), nên lệnh lấy `.env` ở trên là tuỳ chọn. Xuất snapshot từ máy có `.env` khác thì commit `.env` mới cùng lúc.
+- **Không** chạy `gen_env.py` khi dùng snapshot: `.env` phải khớp snapshot.
 - Trong `.env` được đổi cổng (`*_HOST_PORT`), version image, `COMPOSE_PROJECT_NAME`. **Không** đổi mật khẩu, key, `KAFKA_CLUSTER_ID`, `POLARIS_*`: lệnh nhập so khớp đúng các giá trị này và từ chối nếu khác.
 - Lệnh nhập kiểm tra checksum. Nó **từ chối ghi đè** nếu volume đã có dữ liệu, nên không thể vô tình xoá dữ liệu đang có.
 - Nếu đã lỡ chạy `up` trước khi nhập, máy đã có volume (chứa dữ liệu rỗng hoặc dữ liệu cũ). `docker compose down -v` xoá dữ liệu **của chính máy đó**. Chắc chắn trên máy không có gì cần giữ, rồi làm lại từ bước lấy `.env`.

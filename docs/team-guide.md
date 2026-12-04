@@ -136,7 +136,7 @@ Bảo trì Iceberg (gộp file nhỏ, xoá snapshot > 60 ngày, file mồ côi) 
 | Model | `notebooks/ml/` (notebook, script, `requirements.txt` pin version). Job ghi `gold.ml_predictions_*` đặt ở `transform/jobs/gold_ml_*.py` |
 | Visualization | `notebooks/viz/` (khám phá). Dashboard Superset: `infra/config/superset/` khi `bi.yml` được dựng (B4) |
 
-- **Không bao giờ commit** (repo public): `.env`, `backups/`, file `.tar`, dữ liệu, file mô hình đã train (`*.pkl`, `*.joblib`, `*.onnx`, thư mục `artifacts/`), ảnh hoặc bảng có số liệu cá thể hay ô nhỏ. Output notebook được `pre-commit` (nbstripout) xoá tự động.
+- **Không bao giờ commit** (repo public): credential ngoài `.env` của stack local (ADR 0011), `backups/`, file `.tar`, dữ liệu, file mô hình đã train (`*.pkl`, `*.joblib`, `*.onnx`, thư mục `artifacts/`), ảnh hoặc bảng có số liệu cá thể hay ô nhỏ. Output notebook được `pre-commit` (nbstripout) xoá tự động.
 
 ## A7. Quy tắc dữ liệu (bắt buộc, CLAUDE.md mục 6)
 Đọc `docs/compliance.md` trước khi dùng dữ liệu.

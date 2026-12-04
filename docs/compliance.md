@@ -25,7 +25,7 @@
 - Không xuất dữ liệu cá thể ra ngoài lakehouse.
 
 ## 4. Repo & secret
-- Không commit `.env`, credential, keytab, chứng chỉ, dữ liệu tải về (`data/`, `*.zip`, `*.parquet`). `.gitignore` + `detect-secrets` (pre-commit).
+- `.env` của stack local được commit theo ADR 0011 (secret chỉ dùng nội bộ, cổng bind `127.0.0.1`; phải thay và bỏ khỏi Git trước khi mở cổng ra mạng). Không commit credential khác, keytab, chứng chỉ, dữ liệu tải về (`data/`, `*.zip`, `*.parquet`). `.gitignore` + `detect-secrets` (pre-commit).
 - Test chỉ dùng dữ liệu giả nhỏ trong `tests/fixtures/`.
 - Key S3 riêng cho từng service, quyền giới hạn theo bucket (ADR 0002).
 

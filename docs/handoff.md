@@ -155,7 +155,7 @@ def run(run_date: str) -> None:
   - `pre-commit run --all-files`: ruff, sqlfluff (SQL dbt), nbstripout (notebook), detect-secrets…; Python trên host cần `pip install pre-commit ruff`.
   - Test chạy trong container: `docker compose --profile test run --rm tests`.
 - **Commit:** message tiếng Anh, chỉ commit code đã chạy được.
-- **Không bao giờ commit:** `.env`, credential, dữ liệu tải về (`data/`, `*.zip`, `*.parquet`), file NBER `.dct` (GPL).
+- **Không bao giờ commit:** credential (ngoài `.env` của stack local, ADR 0011), dữ liệu tải về (`data/`, `*.zip`, `*.parquet`), file NBER `.dct` (GPL).
 - **Đổi kiến trúc** (engine, catalog, storage, partition, thêm công cụ) → viết ADR trước. Thêm service mới → kiểm tra license OSI, đặt `mem_limit`, cập nhật bảng RAM trong `CLAUDE.md`.
 - **Không xoá:**
   - Bucket, bảng, snapshot, volume khi chưa thống nhất với nhóm.

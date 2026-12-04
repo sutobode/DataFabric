@@ -1,6 +1,8 @@
 # secrets
-.env
+# .env of the local stack IS committed (ADR 0011: random local-only secrets, ports bound to
+# 127.0.0.1). Remove it from Git and rotate before exposing any port / shared server.
 *.env
+!.env
 !.env.example
 *.keytab
 *.pem

@@ -20,7 +20,7 @@ Có hai cách tổ chức:
 
 ### 1.1 Thành viên mới vào nhóm
 1. Clone repo: `git clone https://github.com/sutobode/DataFabric.git`.
-2. Nhận file snapshot mới nhất từ người giữ dữ liệu, qua ổ chung hoặc USB. **Không** dùng GitHub, email hay kênh công khai, vì file chứa secret.
+2. Nhận file snapshot mới nhất từ người giữ dữ liệu, qua ổ chung hoặc USB. **Không** dùng GitHub, email hay kênh công khai, vì file chứa dữ liệu cá thể NCHS.
 3. Nhập snapshot theo `docs/runbook/snapshot.md` mục 2. Sau khoảng 10 phút là có đủ Bronze.
    - Không có snapshot thì dựng từ đầu theo `docs/runbook/local-setup.md`: Bronze tự nạp trong khoảng 6–7 giờ.
 4. Kiểm tra: `docker compose --profile test run --rm e2e`, phải đạt hết.
@@ -35,7 +35,7 @@ Có hai cách tổ chức:
 - **Chia việc theo bảng** để tránh sửa trùng file. Mỗi bảng Silver/Gold có một người chịu trách nhiệm. Ghi phân công vào Backlog trong `TASKS.md`.
 - **Đặt tên** theo CLAUDE.md mục 3: `silver.<entity>`, `gold.<fact|dim|mart|ml>_<name>`. Bảng thử nghiệm cá nhân đặt tiền tố `zz_<tên>_`, không merge vào `master`.
 - **Đổi tên/xoá cột** của bảng đã có người dùng: viết ADR, báo cả nhóm.
-- **Không commit:** `.env`, `backups/`, file `.tar`, dữ liệu tải về, kết quả chứa số liệu cá thể.
+- **Không commit:** `backups/`, file `.tar`, dữ liệu tải về, kết quả chứa số liệu cá thể.
 - Mỗi bảng mới có tài liệu: mô tả cột trong `schema.yml` của dbt, và `docs/silver/<entity>.md` nếu cần giải thích nghiệp vụ.
 
 ### 1.3 Giữ dữ liệu đồng bộ giữa các máy
