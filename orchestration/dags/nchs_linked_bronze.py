@@ -35,6 +35,7 @@ def _alert(context: dict) -> None:
     schedule=None,  # one release per year; trigger by hand (see nchs_natality_release_check)
     start_date=datetime(2026, 12, 1),
     catchup=False,
+    is_paused_upon_creation=False,  # fresh machine: runs without clicking "unpause"
     max_active_runs=1,
     default_args={
         "retries": 2,

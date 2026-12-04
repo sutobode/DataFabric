@@ -46,7 +46,7 @@ Service chạy một lần (`storage-init`, `polaris-bootstrap`, `polaris-init`,
 ### Image
 | Image | Dung lượng |
 |---|---|
-| `datafabric/airflow:3.4.0` (tự build, dùng cho airflow, init, test, replayer) | 3,57 GB |
+| `datafabric/airflow:3.4.0` (tự build, dùng cho airflow, init, test, replayer; gồm dbt) | 4,06 GB |
 | `datafabric/spark:4.1.4-py311` (tự build) | 2,65 GB |
 | `trinodb/trino:484` | 2,59 GB |
 | `apache/polaris:1.9.1` + `apache/polaris-admin-tool:1.9.1` | 1,17 + 0,85 GB |

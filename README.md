@@ -30,18 +30,25 @@ Trino 484 (truy vấn) · GX Core (DQ → bronze._dq_results)
 | Apache Airflow (standalone) | 3.4.0 | Apache-2.0 |
 | GX Core | 1.25.0 | Apache-2.0 |
 | Apache Kafka (KRaft) + kafbat kafka-ui | 4.3.2 / v1.5.1 | Apache-2.0 |
+| dbt-core + dbt-trino (ELT Silver/Gold, trong container Airflow) | 1.12.8 / 1.12.0 | Apache-2.0 |
 
 Chi tiết: `docs/architecture.md`, `docs/implementation-analysis.md`, các quyết định kiến trúc trong `docs/adr/`.
 
 ## Bắt đầu nhanh
 
+Chỉ cần Docker. Hai lệnh, chạy từ thư mục gốc repo:
 ```bash
-cp .env.example .env          # rồi thay mọi giá trị change-me (xem runbook)
-docker compose up -d          # lần đầu tự build 2 image (spark, airflow)
-docker compose ps             # chờ mọi service healthy; *-init phải Exited (0)
+docker run --rm -v "${PWD}:/w" -w /w python:3.11-slim python infra/scripts/gen_env.py   # tạo .env, secret ngẫu nhiên
+docker compose up -d          # dựng toàn bộ stack; lần đầu tự build 2 image (~10–15 phút)
 ```
+Sau `up`, mọi thứ tự chạy (ADR 0009):
+- Các service khởi tạo bucket, catalog, namespace `bronze`/`silver`/`gold`, topic Kafka.
+- WHO, World Bank, UNICEF, TPEHG và streaming được nạp trong vài phút.
+- DAG `bronze_bootstrap` nạp NCHS tuần tự, chạy nền khoảng 6–7 giờ.
 
-Hướng dẫn đầy đủ (yêu cầu máy, cấu hình bí mật, thứ tự bật DAG, kiểm tra kết quả) nằm trong **`docs/runbook/local-setup.md`**.
+Người tiếp theo **không phải cài hay cấu hình thêm gì**: dbt (Trino) có sẵn cho Silver/Gold (`transform/README.md`).
+
+Hướng dẫn đầy đủ (yêu cầu máy, Windows/Linux, theo dõi tiến độ, kiểm tra kết quả) nằm trong **`docs/runbook/local-setup.md`**.
 
 | Giao diện (chỉ bind `127.0.0.1`) | URL |
 |---|---|
@@ -78,6 +85,7 @@ Quy ước Bronze (ADR 0005):
 | `streaming/` | signal-replayer và job Kafka → Bronze |
 | `orchestration/dags/` | DAG Airflow (mỗi file một DAG) |
 | `quality/`, `common/` | DQ Bronze, cấu hình chung, bảo trì Iceberg |
+| `transform/` | Silver/Gold (giai đoạn sau): project dbt `transform/dbt/`, job PySpark `transform/jobs/`. Đã mount sẵn vào Airflow |
 | `tests/` | Unit test (fixture giả nhỏ) và integration/e2e |
 | `docs/` | Kiến trúc, ADR, nguồn dữ liệu, runbook, tuân thủ |
 
@@ -91,6 +99,7 @@ pre-commit run --all-files                     # ruff, detect-secrets…
 
 ## Tài liệu cho người mới
 - **`docs/handoff.md`**: bắt đầu từ đây. Hiện trạng, đọc gì theo thứ tự nào, bẫy dữ liệu, cách làm tiếp Silver/Gold.
+- `transform/README.md`: viết model dbt Silver/Gold ngay.
 - `docs/runbook/data-access.md`: xem và truy vấn dữ liệu (Trino CLI, DBeaver, Python, Spark Connect).
 - `docs/definitions.md`: định nghĩa PTB / LBW / SGA / tử vong sơ sinh.
 - `docs/sources/*.md`: từ điển cột, bảng mã, gợi ý ánh xạ Silver của từng nguồn.

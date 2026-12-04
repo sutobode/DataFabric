@@ -10,6 +10,9 @@ BASE = os.environ.get("POLARIS_URL", "http://polaris:8181")
 CATALOG = os.environ.get("POLARIS_CATALOG", "lakehouse")
 NAMESPACES = ["bronze", "silver", "gold"]
 TIMEOUT = 30
+# Trino's DROP TABLE always asks Polaris to purge (Spark's does not); without this property
+# Trino/dbt cannot drop or replace Silver/Gold tables.
+CATALOG_PROPERTIES = {"polaris.config.drop-with-purge.enabled": "true"}
 
 
 def token() -> str:
@@ -48,7 +51,7 @@ def main() -> int:
             "catalog": {
                 "name": CATALOG,
                 "type": "INTERNAL",
-                "properties": {"default-base-location": "s3://warehouse/"},
+                "properties": {"default-base-location": "s3://warehouse/", **CATALOG_PROPERTIES},
                 "storageConfigInfo": {
                     "storageType": "S3",
                     "allowedLocations": ["s3://warehouse/"],
@@ -66,6 +69,20 @@ def main() -> int:
     else:
         check(r, (200,))
         print(f"catalog {CATALOG}: exists")
+        current = r.json()
+        props = current.get("properties", {})
+        if any(props.get(k) != v for k, v in CATALOG_PROPERTIES.items()):
+            r = requests.put(
+                f"{mgmt}/catalogs/{CATALOG}",
+                headers=h,
+                json={
+                    "currentEntityVersion": current["entityVersion"],
+                    "properties": {**props, **CATALOG_PROPERTIES},
+                },
+                timeout=TIMEOUT,
+            )
+            check(r, (200,))
+            print(f"catalog {CATALOG}: properties updated {sorted(CATALOG_PROPERTIES)}")
 
     r = requests.put(
         f"{mgmt}/catalogs/{CATALOG}/catalog-roles/catalog_admin/grants",

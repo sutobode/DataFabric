@@ -1,0 +1,24 @@
+# dbt project for Silver/Gold ELT on Trino -> Iceberg (catalog "lakehouse", Polaris REST).
+# Runs inside the airflow container:  docker compose exec airflow dbt build
+# (DBT_PROJECT_DIR / DBT_PROFILES_DIR / DBT_TARGET_PATH are set in infra/compose/orchestration.yml).
+name: datafabric
+version: "0.1.0"
+config-version: 2
+profile: datafabric
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+flags:
+  require_certificate_validation: true  # Trino is plain HTTP inside the Docker network
+
+models:
+  datafabric:
+    +on_table_exists: replace  # CREATE OR REPLACE: atomic, keeps Iceberg snapshot history
+    silver:
+      +schema: silver
+      +materialized: table
+    gold:
+      +schema: gold
+      +materialized: table

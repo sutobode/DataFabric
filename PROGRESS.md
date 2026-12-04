@@ -2,7 +2,7 @@
 
 > **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
-> Cập nhật lần cuối: 03/12/2026 ~18:30 UTC.
+> Cập nhật lần cuối: 04/12/2026 ~03:30 UTC.
 
 ## 1. Mục tiêu và phạm vi (chủ dự án chốt)
 - **Chỉ làm:** dựng lakehouse MVP (Docker Compose, 100% OSS, RAM tối thiểu) + **nạp các nguồn lõi vào Bronze**, mỗi nguồn có tài liệu `docs/sources/<source>.md` đầy đủ cho nhóm Silver.
@@ -13,7 +13,7 @@
 - Trả lời người dùng bằng tiếng Việt.
 
 ## 2. Tiến độ theo milestone
-**MVP hoàn tất 03/12/2026.** Mọi hạng mục MVP trong `TASKS.md` đều [x], đã commit.
+**MVP hoàn tất 03/12/2026; bàn giao dùng ngay (M8) 04/12/2026.** Mọi hạng mục trong `TASKS.md` đều [x]. Đã push lên `origin/master` (GitHub `sutobode/DataFabric`).
 
 | Milestone | Trạng thái |
 |---|---|
@@ -21,24 +21,27 @@
 | M4 Bronze: NCHS Natality 2020–2025, NCHS Linked 2024PE2023CO, WHO, UNICEF, World Bank, TPEHG, lịch nạp | ✅ Số dòng khớp tài liệu nguồn, DQ đạt. Ngoại lệ có tài liệu: lãnh thổ 2021 23.458 dòng (guide 23.448) |
 | M5 Streaming: Kafka, signal-replayer, Kafka → `bronze.stream__tpehg_signal` | ✅ 5.287 message, exactly-once |
 | M6 Superset/Jupyter | ⛔ chuyển Sau MVP (ADR 0008) |
-| M7 bảo trì Iceberg, e2e (34 test), runbook + tài liệu bàn giao | ✅ |
+| M7 bảo trì Iceberg, e2e, runbook + tài liệu bàn giao | ✅ |
+| M8 bàn giao dùng ngay (ADR 0009): `gen_env.py`, DAG unpaused khi tạo, `bronze_bootstrap`, dbt-trino, `transform/` mount sẵn, Polaris drop-with-purge | ✅ Kiểm bằng clone sạch + volume trống. Unit 61, e2e 38 pass |
 
 ## 3. Trạng thái stack hiện tại
 - Mọi service `healthy`. `signal-replayer` đã phát xong và đang chờ. Phát lại bằng `docker compose restart signal-replayer`: tạo session mới, Silver khử trùng theo session.
-- DAG đang bật:
-  - `nchs_natality_bronze`, `nchs_linked_bronze`: chạy thủ công.
-  - `who_gho_bronze`, `worldbank_bronze`: `@monthly`.
+- **Mọi DAG đang bật** (kể cả `unicef_bronze`, bật 04/12):
+  - `bronze_bootstrap`: `@once`. Trên máy này đã chạy và báo "none", vì Bronze đã đủ.
+  - `nchs_natality_bronze`, `nchs_linked_bronze`: chạy thủ công hoặc do bootstrap trigger.
+  - `who_gho_bronze`, `worldbank_bronze`, `unicef_bronze`: `@monthly`.
   - `nchs_natality_release_check`: `@quarterly`.
   - `physionet_tpehg_bronze`: `@once`.
   - `stream_tpehg_signal_bronze`: 15 phút.
   - `iceberg_maintenance`: Chủ nhật, chỉ báo cáo.
-- **`unicef_bronze` đang paused**, cần bật nếu muốn cập nhật hằng tháng: `docker compose exec airflow airflow dags unpause unicef_bronze`.
 - Variable `iceberg_maintenance_apply_deletes` **chưa đặt**, nên DAG bảo trì không xoá gì.
+- `silver`, `gold` đang trống. Bảng thử của e2e và dbt đã được xoá sau khi chạy.
 
 ## 4. Việc tiếp theo (cần chủ dự án quyết định)
-1. Có xoá image cũ `datafabric/toolbox:0.1.0` (764 MB, không còn dùng) không?
+1. Có xoá image cũ `datafabric/toolbox:0.1.0` (764 MB, không còn dùng) không? Chủ dự án yêu cầu "giữ hết những gì cần thiết", nên chưa xoá.
 2. Có bật xoá snapshot/orphan thật (`iceberg_maintenance_apply_deletes=true`) không? Lần chạy thử 03/12 báo 0 snapshot hết hạn và 0 orphan, vì dữ liệu còn mới.
-3. Giai đoạn sau (nhóm khác): Silver/Gold theo `docs/handoff.md`; các hạng mục Sau MVP trong `CLAUDE.md` mục 2.2 chỉ làm khi được yêu cầu.
+3. Máy khác muốn có Bronze ngay, không phải chờ nạp lại 6–7 giờ: có thể làm snapshot volume (khoảng 3,5 GB, kèm `.env` của máy nguồn). Chưa làm, chờ chủ dự án quyết định cách chia sẻ.
+4. Giai đoạn sau (nhóm khác): Silver/Gold theo `docs/handoff.md` và `transform/README.md`; các hạng mục Sau MVP trong `CLAUDE.md` mục 2.2 chỉ làm khi được yêu cầu.
 
 ## 5. Quyết định và bẫy cần nhớ
 - **RAM** (ADR 0007/0008): tổng `mem_limit` ≈ 10 GB. SeaweedFS 1g + `GOMEMLIMIT` (512m bị OOM khi Spark ghi NCHS). Spark 3g, 1 container `local[4]`. Airflow 2g: upload stream giới hạn `max_in_memory_upload_chunks=3`.
@@ -50,8 +53,12 @@
 - **Kiểm chứng:** UNICEF `NT_BW_LBW` đã đối chiếu toàn bộ 6.573 dòng với API độc lập (khớp 100%). VN 2020 LBW = 6,3112.
 - **Lệnh:** chạy test bằng container (`docker compose --profile test run --rm tests`), vì Python trên host thiếu boto3/numpy. Lint: `python -m ruff check . && python -m ruff format --check .`.
 - **Windows Git Bash:** lệnh `docker ... exec` có đường dẫn `/opt/...` cần `MSYS_NO_PATHCONV=1`.
+- **Thử "máy mới" an toàn:** copy repo ra thư mục khác, sinh `.env` rồi đặt `COMPOSE_PROJECT_NAME=dftest` (volume tách riêng). Trước đó `docker compose down` stack chính (network `lakehouse-net` dùng chung tên). Dọn dẹp: `docker compose -p dftest down -v`, chỉ xoá volume `dftest_*`.
+- **Bootstrap không trigger DAG có lịch:** WHO, World Bank, UNICEF tự chạy kỳ gần nhất khi được bật lần đầu. Trigger thêm sẽ thành 2 version cùng lúc (đã gặp khi thử).
+- **Polaris:** catalog cần `polaris.config.drop-with-purge.enabled=true`, nếu không `DROP TABLE` của Trino/dbt bị 403.
 
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 04/12/2026 | Push GitHub; M8 bàn giao dùng ngay (ADR 0009): sinh `.env`, tự nạp Bronze, dbt, `transform/`, purge; kiểm bằng stack sạch; unit 61, e2e 38 |
 | 03/12/2026 | NCHS 2025 + layout; WHO, World Bank, TPEHG; release check; NCHS Linked; Kafka; bỏ M6; backfill NCHS 2020–2024 (ngoại lệ 2021 lãnh thổ); bật streaming; bảo trì; e2e 34 pass; tài liệu bàn giao. **MVP xong** |

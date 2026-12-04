@@ -24,6 +24,7 @@
 | M5 | Streaming | Tín hiệu TPEHG phát lại xuất hiện trong Bronze |
 | M6 | ~~Khai thác~~ | Chuyển Sau MVP (ADR 0008) |
 | M7 | Hoàn thiện MVP | Test e2e pass, runbook |
+| M8 | Bàn giao dùng ngay (ADR 0009) | Clone sạch + 2 lệnh → stack + Bronze tự nạp; dbt sẵn cho Silver/Gold |
 
 **Tiêu chí "Bronze xong" cho một nguồn:**
 1. File gốc lưu nguyên vẹn trong `raw-files/<source>/<version>/` kèm SHA-256.
@@ -233,6 +234,17 @@
   - `docs/runbook/local-setup.md`, `docs/runbook/operations.md` (khởi động/dừng, thêm nguồn mới, xử lý lỗi thường gặp), `docs/runbook/resources.md` (RAM/đĩa đo thực tế).
   - DoD: người mới dựng được MVP trong < 2 giờ.
   - ✅ 03/12: `docs/runbook/local-setup.md`, `operations.md`, `data-access.md`, `resources.md` (RAM khi nạp ≈ 6,3 GiB, khi rảnh ≈ 7,3 GiB; dữ liệu ≈ 3,5 GB), tài liệu bàn giao `docs/handoff.md`, `docs/definitions.md`.
+
+## M8 — Bàn giao dùng ngay (yêu cầu chủ dự án 04/12/2026, ADR 0009)
+
+- [x] **M8.1 Một lệnh dựng + tự nạp Bronze** · M
+  - `infra/scripts/gen_env.py` (sinh `.env`, chạy được bằng Docker); mọi DAG unpaused khi tạo; DAG `bronze_bootstrap` trigger NCHS còn thiếu; `signal-replayer` chờ file TPEHG.
+  - DoD: clone sạch + volume trống → `up` tự nạp Bronze, không thao tác tay.
+  - ✅ 04/12: chạy thử project `dftest` với volume trống. Stack healthy sau khoảng 3 phút. Bootstrap trigger đúng 7 run (Natality 2020–2025 + Linked). WHO, World Bank, UNICEF, TPEHG nạp xong và DQ đạt. Replayer chờ file rồi phát 5.287 message. NCHS 2020 lãnh thổ nạp và validate đạt (23.484 dòng). Trên máy đã đủ dữ liệu, bootstrap báo "none".
+- [x] **M8.2 Hệ sinh thái Silver/Gold sẵn sàng** · S
+  - dbt-core 1.12.8 + dbt-trino 1.12.0 trong image `airflow` (venv riêng); `transform/` mount sẵn; source Bronze cho dbt; Polaris `drop-with-purge` để Trino/dbt xoá/thay bảng.
+  - DoD: `dbt build` tạo, merge và test được bảng `silver`/`gold`.
+  - ✅ 04/12: model thử Silver (table) + Gold (incremental merge) chạy 2 lần đều đạt; Spark đọc được bảng do dbt tạo. Thêm e2e `test_transform_ready.py`. Unit 61, e2e 38 pass.
 
 ---
 

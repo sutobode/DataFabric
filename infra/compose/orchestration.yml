@@ -1,5 +1,5 @@
 # Orchestration: Airflow 3.4 standalone, LocalExecutor, metadata in PostgreSQL (ADR 0007).
-# Tasks run ingestion code from common/, ingestion/, quality/ (mounted read-only).
+# Tasks run code from common/, ingestion/, quality/, streaming/, transform/ (mounted read-only).
 services:
   airflow:
     build:
@@ -35,6 +35,12 @@ services:
       LAKEHOUSE_CATALOG: ${POLARIS_CATALOG:-lakehouse}
       KAFKA_BOOTSTRAP: kafka:9092
       TPEHG_TOPIC: ${TPEHG_TOPIC:?}
+      # dbt (Silver/Gold ELT): project mounted read-only, build artefacts in /tmp.
+      DBT_PROJECT_DIR: /opt/datafabric/transform/dbt
+      DBT_PROFILES_DIR: /opt/datafabric/transform/dbt
+      DBT_TARGET_PATH: /tmp/dbt/target
+      DBT_LOG_PATH: /tmp/dbt/logs
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
     volumes:
       - airflow-logs:/opt/airflow/logs
       - ../../orchestration/dags:/opt/airflow/dags:ro
@@ -42,6 +48,7 @@ services:
       - ../../ingestion:/opt/datafabric/ingestion:ro
       - ../../quality:/opt/datafabric/quality:ro
       - ../../streaming:/opt/datafabric/streaming:ro
+      - ../../transform:/opt/datafabric/transform:ro
     ports:
       - "127.0.0.1:${AIRFLOW_HOST_PORT:-8088}:8080"
     healthcheck:

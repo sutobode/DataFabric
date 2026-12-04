@@ -1,0 +1,47 @@
+# Bronze tables as dbt sources: use {{ source('bronze', '<table>') }} in Silver models.
+# Column dictionaries, code lists and pitfalls: docs/sources/<source>.md (and docs/handoff.md).
+# Bronze columns are STRING with original source codes; cast and clean in Silver.
+version: 2
+
+sources:
+  - name: bronze
+    database: lakehouse
+    schema: bronze
+    description: Raw source data loaded by the Airflow *_bronze DAGs (ADR 0005).
+    tables:
+      - name: nchs__natality_us
+        description: CDC NCHS Natality, US births 2020-2025, one row per birth, partitioned by data_year. docs/sources/nchs_natality.md
+      - name: nchs__natality_territories
+        description: CDC NCHS Natality, US territories 2020-2025. docs/sources/nchs_natality.md
+      - name: nchs__linked_den_us
+        description: NCHS Linked Birth/Infant Death, denominator (births) US, data_year 2023/2024. docs/sources/nchs_linked.md
+      - name: nchs__linked_num_us
+        description: NCHS Linked, numerator (infant deaths) US; period file uses RECWT. docs/sources/nchs_linked.md
+      - name: nchs__linked_den_territories
+        description: NCHS Linked, denominator, territories. docs/sources/nchs_linked.md
+      - name: nchs__linked_num_territories
+        description: NCHS Linked, numerator, territories. docs/sources/nchs_linked.md
+      - name: who_gho__observations
+        description: WHO GHO indicator values; keeps every load - filter the latest _source_version. docs/sources/who_gho.md
+      - name: who_gho__indicators
+        description: WHO GHO indicator metadata. docs/sources/who_gho.md
+      - name: who_gho__countries
+        description: WHO GHO country dimension. docs/sources/who_gho.md
+      - name: unicef__nutrition_observations
+        description: UNICEF SDMX NT_BW_LBW; keeps every load - filter the latest _source_version. docs/sources/unicef.md
+      - name: worldbank__wdi_observations
+        description: World Bank WDI values; keeps every load - filter the latest _source_version. docs/sources/worldbank.md
+      - name: worldbank__indicators
+        description: World Bank indicator metadata. docs/sources/worldbank.md
+      - name: worldbank__countries
+        description: World Bank countries and aggregates. docs/sources/worldbank.md
+      - name: physionet__tpehg_records
+        description: PhysioNet TPEHG, one row per record (gestation, outcome). docs/sources/physionet_tpehg.md
+      - name: physionet__tpehg_signals
+        description: PhysioNet TPEHG WFDB signal headers. docs/sources/physionet_tpehg.md
+      - name: stream__tpehg_signal
+        description: Kafka replay of TPEHG signals, raw JSON per second, partitioned by event_date. docs/sources/stream_tpehg_signal.md
+      - name: _ingestion_log
+        description: One row per load (file, rows, checksum, status).
+      - name: _dq_results
+        description: Bronze data-quality results per load.

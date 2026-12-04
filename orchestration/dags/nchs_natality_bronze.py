@@ -37,6 +37,7 @@ def _alert(context: dict) -> None:
     schedule=None,  # NCHS publishes once a year; trigger per data_year
     start_date=datetime(2026, 12, 1),
     catchup=False,
+    is_paused_upon_creation=False,  # fresh machine: runs without clicking "unpause"
     max_active_runs=1,
     params={"data_year": Param(2025, type="integer", minimum=2016, maximum=2025)},
     default_args={

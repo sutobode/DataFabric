@@ -31,6 +31,7 @@ def _alert(context: dict) -> None:
     schedule="@once",
     start_date=datetime(2026, 12, 1),
     catchup=False,
+    is_paused_upon_creation=False,  # fresh machine: runs without clicking "unpause"
     max_active_runs=1,
     default_args={
         "retries": 2,

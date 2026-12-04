@@ -64,6 +64,29 @@ def load_record(s3: BaseClient, bucket: str, name: str, workdir: Path) -> Record
     return Record(name, int(rec.fs), list(rec.sig_name), rec.d_signal)
 
 
+def wait_for_files(s3: BaseClient, bucket: str, names: list[str], poll: float = 60.0) -> None:
+    """Block until every record's WFDB files exist (written by the physionet_tpehg_bronze DAG)."""
+    from botocore.exceptions import ClientError
+
+    keys = [f"{WFDB_PREFIX}/{n}{ext}" for n in names for ext in (".hea", ".dat")]
+    while not STOP.is_set():
+        missing = []
+        for key in keys:
+            try:
+                s3.head_object(Bucket=bucket, Key=key)
+            except ClientError:
+                missing.append(key)
+        if not missing:
+            return
+        log.info(
+            "waiting for %d TPEHG files (physionet_tpehg_bronze DAG), e.g. %s",
+            len(missing),
+            missing[0],
+        )
+        STOP.wait(poll)
+    raise SystemExit(0)
+
+
 def messages(rec: Record, session: str, speed: float) -> list[tuple[int, dict]]:
     """(second, payload) for every full or partial second of the record."""
     out = []
@@ -143,9 +166,10 @@ def main() -> None:
             "client.id": "signal-replayer",
         }
     )
+    HEALTH_FILE.touch()  # alive; on a fresh machine it first waits for the TPEHG files
+    wait_for_files(s3, "raw-files", names)
     with tempfile.TemporaryDirectory(prefix="tpehg-") as tmp:
         records = [load_record(s3, "raw-files", n, Path(tmp)) for n in names]
-    HEALTH_FILE.touch()
     log.info("replaying %s at x%s to %s (loop=%s)", names, speed, topic, loop)
     while not STOP.is_set():
         threads = [

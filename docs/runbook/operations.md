@@ -1,8 +1,11 @@
 # Runbook — Vận hành MVP
 
 ## 1. DAG và lịch
+Mọi DAG được tạo ở trạng thái **unpaused** (ADR 0009).
+
 | DAG | Lịch | Ghi chú |
 |---|---|---|
+| `bronze_bootstrap` | `@once` (tự chạy sau lần `up` đầu tiên) | Trigger phần NCHS còn thiếu (Natality 2020–2025, Linked). Máy đã đủ dữ liệu thì không làm gì. Trigger lại để lấp chỗ trống sau một lượt nạp lỗi |
 | `unicef_bronze`, `who_gho_bronze`, `worldbank_bronze` | `@monthly` | Mỗi lần chạy = 1 partition `_source_version` (ngày) |
 | `physionet_tpehg_bronze` | `@once` | Bản phát hành tĩnh 1.0.1 |
 | `nchs_natality_bronze` | thủ công, `--conf '{"data_year": Y}'` | Ghi đè partition `data_year` (idempotent) |

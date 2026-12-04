@@ -22,6 +22,7 @@ x-test: &test
     - ../../quality:/opt/datafabric/quality:ro
     - ../../orchestration:/opt/datafabric/orchestration:ro
     - ../../streaming:/opt/datafabric/streaming:ro
+    - ../../transform:/opt/datafabric/transform:ro
     - ../../pyproject.toml:/opt/datafabric/pyproject.toml:ro
 
 services:
@@ -59,6 +60,11 @@ services:
       KAFKA_BOOTSTRAP: kafka:9092
       TPEHG_TOPIC: ${TPEHG_TOPIC:?}
       REPLAY_RECORDS: ${REPLAY_RECORDS:?}
+      DBT_PROJECT_DIR: /opt/datafabric/transform/dbt
+      DBT_PROFILES_DIR: /opt/datafabric/transform/dbt
+      DBT_TARGET_PATH: /tmp/dbt/target
+      DBT_LOG_PATH: /tmp/dbt/logs
+      DBT_SEND_ANONYMOUS_USAGE_STATS: "false"
 
 networks:
   lakehouse-net:

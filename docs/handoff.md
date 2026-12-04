@@ -1,13 +1,14 @@
 # Hướng dẫn bàn giao: làm tiếp Silver / Gold trên lakehouse
 
-Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Đọc file này trước, rồi đi theo các liên kết. Mục tiêu: **tự dựng được stack, hiểu Bronze, bắt đầu Silver mà không cần hỏi lại người làm Bronze.**
+Đối tượng đọc: thành viên nhóm nhận tiếp dự án sau khi MVP (lakehouse + Bronze) hoàn tất. Đọc file này trước, rồi đi theo các liên kết. Mục tiêu: **dựng được stack bằng một lệnh, hiểu Bronze, rồi bắt đầu Silver/Gold mà không cần cài thêm gì hay hỏi lại người làm Bronze.**
 
 ## 1. Hiện trạng bàn giao
 
 | Hạng mục | Trạng thái |
 |---|---|
-| Hạ tầng MVP | Docker Compose một máy, 100% OSS, tổng `mem_limit` ≈ 10 GB, chạy bằng `docker compose up -d`. Gồm SeaweedFS (lưu file cục bộ, giao thức S3 nội bộ, không dùng cloud), PostgreSQL, Polaris (Iceberg REST), Spark Connect, Trino, Airflow, Kafka |
-| Bronze | 7 nguồn lõi đã nạp (mục 3), mỗi nguồn có tài liệu `docs/sources/<nguồn>.md` |
+| Hạ tầng MVP | Docker Compose một máy, 100% OSS, tổng `mem_limit` ≈ 10 GB. Sinh `.env` rồi chạy `docker compose up -d` là xong (`docs/runbook/local-setup.md` mục 2). Gồm SeaweedFS (lưu file cục bộ, giao thức S3 nội bộ, không dùng cloud), PostgreSQL, Polaris (Iceberg REST), Spark Connect, Trino, Airflow, Kafka |
+| Bronze | 7 nguồn lõi đã nạp (mục 3), mỗi nguồn có tài liệu `docs/sources/<nguồn>.md`. Máy mới **tự nạp** sau `up`: DAG `bronze_bootstrap` + các DAG có lịch (ADR 0009) |
+| Sẵn sàng cho Silver/Gold | dbt-core 1.12.8 + dbt-trino 1.12.0 cài sẵn trong container `airflow`. Project `transform/dbt/` đã có source Bronze. `transform/jobs/` dành cho PySpark. Trino và dbt tạo, merge, xoá được bảng `silver`/`gold` (có e2e test) |
 | Kiểm soát chất lượng | Mỗi lần nạp ghi `bronze._ingestion_log`; kiểm tra DQ ghi `bronze._dq_results`; lỗi mức `error` chặn DAG |
 | Kiểm thử | Unit test: `docker compose --profile test run --rm tests`. End-to-end, đối chiếu số dòng với tài liệu nguồn: `docker compose --profile test run --rm e2e` |
 | Namespace | `bronze` (đã có dữ liệu); `silver` và `gold` **đã được tạo sẵn, đang trống** |
@@ -22,10 +23,10 @@ Trạng thái chi tiết, việc đang dở: `PROGRESS.md`. Kế hoạch: `TASKS
 | 1 | `README.md` | Tổng quan, cấu trúc repo |
 | 2 | `CLAUDE.md` | **Quy ước bắt buộc**: stack, version, đặt tên, code style, pháp lý. Áp dụng cho cả người và AI |
 | 3 | `docs/compliance.md` | Điều khoản dữ liệu, **đọc trước khi dùng dữ liệu** |
-| 4 | `docs/runbook/local-setup.md` | Dựng stack, nạp Bronze từ đầu |
+| 4 | `docs/runbook/local-setup.md`, `transform/README.md` | Dựng stack (2 lệnh, Bronze tự nạp); bắt đầu dbt |
 | 5 | `docs/runbook/data-access.md` | Xem/truy vấn dữ liệu: Trino, DBeaver, Python, Spark |
 | 6 | `docs/sources/*.md` | Từ điển cột, bảng mã, bẫy, **gợi ý ánh xạ Silver (mục 8)** của từng nguồn |
-| 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0008) |
+| 7 | `docs/architecture.md`, `docs/adr/` | Kiến trúc và lý do các quyết định (ADR 0001–0009) |
 | 8 | `docs/runbook/operations.md`, `docs/runbook/resources.md` | Vận hành hằng ngày, lỗi thường gặp, RAM/đĩa thực tế |
 | 9 | `docs/data-sources.md`, `docs/definitions.md` | Danh mục nguồn (cả nguồn mở rộng chưa nạp); định nghĩa PTB/LBW/SGA |
 
@@ -95,10 +96,11 @@ Danh sách đầy đủ: mục 7 trong từng `docs/sources/<nguồn>.md`.
 ### 5.2 Công cụ: chọn trước khi code
 - **PySpark qua Spark Connect:** có sẵn, phù hợp với NCHS (lớn) và tín hiệu (`mapInPandas`).
 - **SQL trên Trino:** có sẵn, ghi được vào `silver`/`gold`.
-- **dbt** (`dbt-core` + `dbt-trino`, Apache-2.0): CLAUDE.md đã có quy ước (`schema.yml`, test `not_null`/`unique`, incremental `merge`), nhưng **chưa có trong stack**. Muốn dùng thì viết ADR (`docs/adr/0009-…`), cài vào image `airflow` qua `infra/images/airflow/requirements.txt`, rồi chạy bằng task Airflow.
+- **dbt** (`dbt-core` 1.12.8 + `dbt-trino` 1.12.0, Apache-2.0): **có sẵn** (ADR 0009). Chạy bằng `docker compose exec airflow dbt build`. Project ở `transform/dbt/`; model đặt trong `models/silver/` hoặc `models/gold/` sẽ tự ghi vào namespace tương ứng. Quy ước: CLAUDE.md mục 5 (`schema.yml`, test `not_null`/`unique`, incremental `merge`). Hướng dẫn nhanh: `transform/README.md`.
+- Gợi ý chia việc: bảng mã và chỉ số quốc gia (nhỏ) viết bằng dbt; NCHS từng năm và tín hiệu viết bằng PySpark.
 
 ### 5.3 Mẫu job Silver (PySpark, idempotent)
-Đặt logic trong `transform/silver/<entity>.py` (thư mục mới), DAG chỉ gọi hàm.
+Đặt logic trong `transform/jobs/<entity>.py` (đã mount sẵn vào `airflow`, import bằng `from transform.jobs import …`), DAG chỉ gọi hàm.
 ```python
 """silver.country_indicator from the latest WHO GHO version (example skeleton)."""
 
@@ -142,7 +144,7 @@ def run(run_date: str) -> None:
   - Task chỉ gọi hàm trong `transform/…`.
   - Load NCHS nặng thì đặt `pool="spark_heavy"`.
 - **Nối Bronze → Silver bằng Asset.** Task `validate_*` của Bronze phát `Asset("iceberg://lakehouse/bronze/<table>")`. DAG Silver đặt `schedule=[Asset(...)]` để tự chạy khi Bronze có dữ liệu mới.
-- **Mount code mới:** thư mục mới (ví dụ `transform/`) phải được mount vào container `airflow`. Thêm vào `volumes` trong `infra/compose/orchestration.yml`, theo mẫu `../../ingestion:/opt/datafabric/ingestion:ro`.
+- **Code đã mount sẵn:** `transform/` có trong `airflow` và container test, không cần sửa compose. Task dbt dùng `BashOperator(bash_command="dbt build -s <selector>")`: biến `DBT_*` đã được đặt sẵn.
 
 ### 5.5 Kiểm thử, DQ và tài liệu
 - Unit test với dữ liệu giả nhỏ trong `tests/fixtures/`; e2e trong `tests/integration/`.
