@@ -127,7 +127,7 @@ Mọi cổng chỉ mở cho chính máy bạn (`127.0.0.1`). MVP chưa có đăn
 | Dịch vụ | Địa chỉ | Dùng để |
 |---|---|---|
 | Airflow | http://127.0.0.1:8088 | Lịch nạp, log, trigger DAG |
-| Trino | `127.0.0.1:8080`, catalog `lakehouse`, user bất kỳ, không mật khẩu | Truy vấn SQL (DBeaver, Python, công cụ BI). CLI: `docker compose exec trino trino` |
+| Trino | `127.0.0.1:8080`, catalog `lakehouse`, user bất kỳ, không mật khẩu. Web UI: http://127.0.0.1:8080/ui/ (gõ username bất kỳ) | Truy vấn SQL (DBeaver, Python, công cụ BI). CLI: `docker compose exec trino trino` |
 | Spark Connect / Spark UI | `sc://localhost:15002` · http://127.0.0.1:4040 | PySpark (`pyspark-client==4.1.4`) |
 | kafka-ui | http://127.0.0.1:8089 | Xem message streaming |
 | SeaweedFS | `docker compose exec seaweedfs weed shell` | Xem file gốc |

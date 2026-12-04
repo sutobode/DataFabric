@@ -6,18 +6,61 @@ Lakehouse **100% mã nguồn mở**, chạy bằng **Docker Compose trên một 
 
 ## Kiến trúc
 
+```mermaid
+flowchart LR
+    subgraph SRC["Nguồn dữ liệu (tải qua Internet)"]
+        NCHS["CDC NCHS<br/>Natality 2020–2025<br/>Linked Birth/Death"]
+        API["WHO GHO · UNICEF SDMX<br/>World Bank WDI"]
+        PN["PhysioNet TPEHG<br/>(300 bản ghi EHG)"]
+    end
+
+    subgraph HOST["Máy cá nhân: Docker Compose (mạng lakehouse-net)"]
+        AF["Airflow 3.4 · :8088<br/>DAG nạp · GX DQ · dbt"]
+        subgraph STREAM["Streaming"]
+            RP["signal-replayer<br/>phát lại EHG"]
+            KF["Kafka 4.3 (KRaft)<br/>physionet.tpehg.signal"]
+            KUI["kafka-ui · :8089"]
+        end
+        SP["Spark 4.1 Connect<br/>:15002 · UI :4040"]
+        TR["Trino 484 · :8080"]
+        PO["Polaris 1.9<br/>Iceberg REST · :8181"]
+        PG[("PostgreSQL 17<br/>metadata")]
+        subgraph STORE["SeaweedFS 4.56 (giao thức S3 nội bộ)"]
+            RAW[("raw-files<br/>file gốc + SHA-256")]
+            WH[("warehouse<br/>bảng Iceberg v2")]
+        end
+    end
+
+    subgraph LAYERS["Medallion"]
+        BR["bronze.*<br/>18 bảng (đã nạp)"]
+        SV["silver.*<br/>(nhóm Silver)"]
+        GD["gold.*<br/>(nhóm Gold)"]
+    end
+
+    subgraph USERS["Người dùng"]
+        ML["Model / ML"]
+        BI["Visualization"]
+        SQL["DBeaver · Trino CLI"]
+    end
+
+    NCHS & API & PN --> AF
+    AF -->|file gốc| RAW
+    AF -->|job PySpark| SP
+    RAW --> RP --> KF -->|Structured Streaming| SP
+    KF --- KUI
+    SP & TR <-->|Iceberg REST| PO --> PG
+    AF --> PG
+    SP & TR <-->|S3 API| WH
+    WH --- BR
+    BR -->|dbt / Spark| SV -->|dbt / Spark| GD
+    AF -->|dbt build| TR
+    GD --> ML & BI
+    TR --> SQL & BI & ML
 ```
-Nguồn (CDC NCHS, WHO, UNICEF, World Bank, PhysioNet)
-  │  Airflow 3.4 (ingestion code trong ingestion/)
-  ▼
-SeaweedFS (lưu file cục bộ)  raw-files/<source>/…  + manifest SHA-256
-  │  Spark 4.1.4 (Spark Connect)          Kafka 4.3 ← signal-replayer (EHG TPEHG)
-  ▼                                          │ Structured Streaming (availableNow)
-Iceberg v2 tables (catalog Polaris REST) ◄───┘
-  │
-  ▼
-Trino 484 (truy vấn) · GX Core (DQ → bronze._dq_results)
-```
+
+Luồng batch: Airflow tải file nguồn → lưu nguyên vẹn vào `raw-files` → Spark ghi bảng Iceberg `bronze.*` → GX kiểm tra chất lượng qua Trino (`bronze._dq_results`).
+Luồng streaming: `signal-replayer` phát lại tín hiệu EHG vào Kafka → Spark Structured Streaming ghi `bronze.stream__tpehg_signal`.
+Silver/Gold do nhóm dựng tiếp bằng dbt hoặc Spark; Model và Visualization đọc `gold.*` qua Trino (`docs/team-guide.md`).
 
 | Thành phần | Version | License |
 |---|---|---|
@@ -59,12 +102,21 @@ Kiểm tra: `docker compose --profile test run --rm e2e` → `38 passed`.
 
 Người tiếp theo **không phải cài hay cấu hình thêm gì**: dbt (Trino) có sẵn cho Silver/Gold (`transform/README.md`).
 
-| Giao diện (chỉ bind `127.0.0.1`) | URL |
-|---|---|
-| Airflow | http://127.0.0.1:8088 |
-| Trino | http://127.0.0.1:8080 |
-| Spark UI | http://127.0.0.1:4040 |
-| kafka-ui | http://127.0.0.1:8089 |
+## Địa chỉ truy cập
+
+Chỉ mở cho chính máy chạy lakehouse (`127.0.0.1`). MVP chưa bật xác thực. Đã mở thử từng giao diện ngày 04/12/2026.
+
+| Dịch vụ | Địa chỉ | Đăng nhập | Dùng để |
+|---|---|---|---|
+| Airflow | http://127.0.0.1:8088 | Không cần (vào thẳng quyền admin) | Xem/chạy DAG, lịch nạp, log, Assets |
+| Trino Web UI | http://127.0.0.1:8080/ui/ | Gõ username bất kỳ, không có mật khẩu | Theo dõi truy vấn đang chạy |
+| Trino (SQL) | `127.0.0.1:8080`, catalog `lakehouse` | User bất kỳ, không mật khẩu | DBeaver, Python, công cụ BI; CLI: `docker compose exec trino trino` |
+| Spark UI | http://127.0.0.1:4040 | Không cần | Job Spark, Structured Streaming |
+| Spark Connect | `sc://localhost:15002` | Không cần | PySpark (`pyspark-client==4.1.4`) |
+| kafka-ui | http://127.0.0.1:8089 | Không cần | Xem topic `physionet.tpehg.signal` và message |
+| Polaris | http://127.0.0.1:8181 | OAuth2 (client trong `.env`) | Catalog Iceberg REST, không có giao diện web |
+
+Công cụ chạy trong Docker (ví dụ Superset) kết nối Trino qua `host.docker.internal:8080`. Đổi cổng: sửa `*_HOST_PORT` trong `.env`. Hướng dẫn truy vấn: `docs/runbook/data-access.md`.
 
 ## Dữ liệu trong Bronze
 
