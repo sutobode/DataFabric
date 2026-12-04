@@ -255,7 +255,7 @@ df = pd.read_sql("SELECT * FROM gold.ml_features_ptb_ehg", engine)
 | Tín hiệu & mô hình | Minh hoạ tín hiệu EHG, kết quả mô hình | `mart_ehg_*`, `ml_predictions_*` |
 
 **Công cụ theo kiến trúc (ADR 0008):**
-- **Chuẩn của dự án là Apache Superset 6.1.0** (Apache-2.0), thành phần Sau MVP: dựng bằng `infra/compose/bi.yml` + `infra/images/superset/` (image từ `6.1.0-py311` thêm `trino`, `psycopg2-binary`), dùng database `superset` đã có sẵn trong PostgreSQL, kết nối nội bộ `trino://<user>@trino:8080/lakehouse`, có `mem_limit` và cập nhật bảng RAM. Chỉ dựng khi nhóm/chủ dự án đồng ý (CLAUDE.md mục 9). Export dashboard lưu ở `infra/config/superset/`.
+- **Chuẩn của dự án là Apache Superset 6.1.0** (Apache-2.0), thành phần Sau MVP: dựng bằng `infra/compose/bi.yml` + `infra/images/superset/` (image từ `6.1.0-py311` thêm `trino`, `psycopg2-binary`), dùng database `superset` đã có sẵn trong PostgreSQL, kết nối nội bộ `trino://<user>@trino:8080/lakehouse`, có `mem_limit` và cập nhật bảng RAM. **Người làm Visualization tự quyết định và tự dựng** theo ADR 0008 khi cần dashboard dùng chung. Export dashboard lưu ở `infra/config/superset/`.
 - **Trước khi có `bi.yml`:** khám phá bằng client trên máy (DBeaver, notebook trong `notebooks/viz/` dùng Plotly) kết nối `127.0.0.1:8080`, catalog `lakehouse`, schema `gold`. Đây là công cụ cá nhân, không phải thành phần của hệ thống.
 
 **Quy tắc hiển thị:**
