@@ -3,6 +3,10 @@ version: 2
 # Heavy tests are restricted to the years of this run (var data_years); record_key embeds
 # the year, so per-year uniqueness is global uniqueness.
 
+# Status values of contract 3.2, shared by every *_status column below.
+x-missing-states: &missing_states
+  [valid, imputed, unknown, not_reported, not_applicable, invalid, not_in_layout]
+
 models:
   - name: stg_nchs_natality__hashed
     description: >
@@ -260,3 +264,291 @@ models:
         description: Detection time.
       - name: source_row_hash
         description: SHA-256 hex of the Bronze row.
+
+  - name: maternal_factor
+    description: >
+      Mother characteristics and risk factors, 1-1 with birth_event (contract 5.3). Every item
+      has a value column (NULL unless valid/imputed) and a *_status column (contract 3.2).
+      Use *_status = 'not_reported' to drop areas that do not collect an item from denominators.
+    columns:
+      - name: record_key
+        description: Same key as birth_event.
+        data_tests:
+          - not_null:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+          - unique_by_hash:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+      - name: data_year
+        description: NCHS data year (partition).
+        data_tests: [not_null]
+      - name: mother_age_group9
+        description: MAGER9 (1 under 15 ... 9 50-54).
+      - name: prior_live_births
+        description: PRIORLIVE (0-98, 99 unknown -> NULL).
+      - name: live_birth_order
+        description: LBO_REC (1-8, 8 = 8 or more, 9 unknown -> NULL).
+      - name: total_birth_order
+        description: TBO_REC (1-8, 8 = 8 or more, 9 unknown -> NULL).
+      - name: mother_age_years
+        description: "MAGER (12 = 12 or younger, 50 = 50 or older); imputed when MAGE_IMPFLG is set."
+      - name: mother_age_status
+        description: Missing state of mother_age_years.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: mother_race6
+        description: "MRACE6; imputed when MRACEIMP is set (no unknown code)."
+      - name: mother_race_status
+        description: Missing state of mother_race6.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: marital_status
+        description: "DMAR; blank with F_MAR_P = 0 -> not_reported, blank otherwise -> unknown."
+      - name: marital_status_status
+        description: Missing state of marital_status.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: mother_hispanic
+        description: "MHISP_R (0 non-Hispanic, 1-5 Hispanic groups, 9 unknown), flag F_MHISP."
+      - name: mother_hispanic_status
+        description: Missing state of mother_hispanic.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: mother_race_hispanic
+        description: "MRACEHISP (1-7, 8 unknown)."
+      - name: mother_race_hispanic_status
+        description: Missing state of mother_race_hispanic.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: mother_education
+        description: "MEDUC (1-8, 9 unknown), flag F_MEDUC."
+      - name: mother_education_status
+        description: Missing state of mother_education.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: payment_source
+        description: "PAY_REC (1 Medicaid, 2 private, 3 self-pay, 4 other, 9 unknown), flag F_PAY_REC."
+      - name: payment_source_status
+        description: Missing state of payment_source.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prenatal_care_start_month
+        description: "PRECARE (0 = no prenatal care, 1-10, 99 unknown), flag F_MPCB."
+      - name: prenatal_care_start_month_status
+        description: Missing state of prenatal_care_start_month.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prenatal_visits
+        description: "PREVIS (0-98, 99 unknown), flag F_TPCV."
+      - name: prenatal_visits_status
+        description: Missing state of prenatal_visits.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: height_in
+        description: "M_Ht_In inches (30-78, 99 unknown), flag F_M_HT."
+      - name: height_in_status
+        description: Missing state of height_in.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prepregnancy_weight_lb
+        description: "PWgt_R pounds (75-375, 999 unknown), flag F_PWGT."
+      - name: prepregnancy_weight_lb_status
+        description: Missing state of prepregnancy_weight_lb.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: weight_gain_lb
+        description: "WTGAIN pounds (0-98, 98 = 98 or more, 99 unknown), flag F_WTGAIN."
+      - name: weight_gain_lb_status
+        description: Missing state of weight_gain_lb.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: cigarettes_prepregnancy
+        description: "CIG_0 cigarettes/day before pregnancy (0-98, 99 unknown), flag F_CIGS_0."
+      - name: cigarettes_prepregnancy_status
+        description: Missing state of cigarettes_prepregnancy.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: cigarettes_tri1
+        description: "CIG_1, first trimester, flag F_CIGS_1."
+      - name: cigarettes_tri1_status
+        description: Missing state of cigarettes_tri1.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: cigarettes_tri2
+        description: "CIG_2, second trimester, flag F_CIGS_2."
+      - name: cigarettes_tri2_status
+        description: Missing state of cigarettes_tri2.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: cigarettes_tri3
+        description: "CIG_3, third trimester, flag F_CIGS_3."
+      - name: cigarettes_tri3_status
+        description: Missing state of cigarettes_tri3.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: bmi
+        description: "BMI (13.0-69.9, 99.9 unknown)."
+      - name: bmi_status
+        description: Missing state of bmi.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prepregnancy_diabetes
+        description: "RF_PDIAB, flag F_RF_PDIAB."
+      - name: prepregnancy_diabetes_status
+        description: Missing state of prepregnancy_diabetes.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: gestational_diabetes
+        description: "RF_GDIAB, flag F_RF_GDIAB."
+      - name: gestational_diabetes_status
+        description: Missing state of gestational_diabetes.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prepregnancy_hypertension
+        description: "RF_PHYPE, flag F_RF_PHYPER."
+      - name: prepregnancy_hypertension_status
+        description: Missing state of prepregnancy_hypertension.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: gestational_hypertension
+        description: "RF_GHYPE, flag F_RF_GHYPER."
+      - name: gestational_hypertension_status
+        description: Missing state of gestational_hypertension.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: eclampsia
+        description: "RF_EHYPE, flag F_RF_ECLAMP."
+      - name: eclampsia_status
+        description: Missing state of eclampsia.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prior_preterm_birth
+        description: "RF_PPTERM, flag F_RF_PPB."
+      - name: prior_preterm_birth_status
+        description: Missing state of prior_preterm_birth.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: infertility_treatment
+        description: "RF_INFTR, flag F_RF_INFT."
+      - name: infertility_treatment_status
+        description: Missing state of infertility_treatment.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: fertility_drugs
+        description: "RF_FEDRG (X = no infertility treatment), flag F_RF_INF_DRG."
+      - name: fertility_drugs_status
+        description: Missing state of fertility_drugs.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: assisted_reproduction
+        description: "RF_ARTEC (X = no infertility treatment), flag F_RF_INF_ART."
+      - name: assisted_reproduction_status
+        description: Missing state of assisted_reproduction.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: prior_cesarean
+        description: "RF_CESAR, flag F_RF_CESAR."
+      - name: prior_cesarean_status
+        description: Missing state of prior_cesarean.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: smoked_during_pregnancy
+        description: "CIG_REC, flag F_TOBACO."
+      - name: smoked_during_pregnancy_status
+        description: Missing state of smoked_during_pregnancy.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: wic
+        description: "WIC food program during pregnancy, flag F_WIC."
+      - name: wic_status
+        description: Missing state of wic.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states

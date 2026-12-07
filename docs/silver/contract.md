@@ -2,7 +2,7 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | **0.1.2, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
+| Phiên bản contract | **0.1.3, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
 | Chủ sở hữu | Member 2 (Data Quality & Canonical Transformation) |
 | Bên bàn giao đầu vào | Member 1 (Bronze) |
 | Bên tiếp nhận đầu ra | Member 3 (Gold), Member 4 (KPI/EDA), Member 5 (Modelling); Member 6 đọc `silver.dq_metrics` |
@@ -231,11 +231,11 @@ Partition `data_year`, 1–1 với `birth_event`. Mỗi biến có cột trạng
 |---|---|---|
 | Khoá | `record_key`, `data_year` | |
 | Tuổi | `mother_age_years` INTEGER, `mother_age_status`; `mother_age_group9` VARCHAR | `MAGER` (`12` = ≤ 12, `50` = ≥ 50: giữ mã, ghi trong `schema.yml`), `MAGE_IMPFLG`, `MAGER9` |
-| Chủng tộc, Hispanic | `mother_race6`, `mother_hispanic`, `mother_race_hispanic` VARCHAR; `mother_race_status` | `MRACE6`, `MHISP_R`, `MRACEHISP`, `MRACEIMP` |
-| Hôn nhân | `marital_status` VARCHAR, `marital_status_status` | `DMAR`, `MAR_IMP` |
+| Chủng tộc, Hispanic | `mother_race6`, `mother_hispanic`, `mother_race_hispanic` VARCHAR (mỗi cột có `_status`) | `MRACE6` (1–6, không có mã không rõ: thiếu thì NCHS gán, cờ `MRACEIMP`); `MHISP_R` (0 không Hispanic, 1–5, `9` không rõ, cờ `F_MHISP`); `MRACEHISP` (1–7, `8` không rõ) |
+| Hôn nhân | `marital_status` VARCHAR (`married` / `unmarried`), `marital_status_status` | `DMAR`, `MAR_IMP`, `F_MAR_P`. `DMAR` trống + `F_MAR_P = '0'` → `not_reported` (2021: 420.015 / 421.088 ô trống thuộc khu vực không thu thập); trống còn lại → `unknown` |
 | Học vấn | `mother_education` VARCHAR, `mother_education_status` | `MEDUC` (`9` → unknown), `F_MEDUC` |
 | Chi trả, WIC | `payment_source`, `wic` | `PAY_REC` + `F_PAY_REC`; `WIC` + `F_WIC` |
-| Tiền sử sinh | `prior_live_births` INTEGER, `live_birth_order`, `total_birth_order` | `PRIORLIVE`, `LBO_REC`, `TBO_REC` |
+| Tiền sử sinh | `prior_live_births` INTEGER, `live_birth_order`, `total_birth_order` | `PRIORLIVE` (0–98, `99` → NULL), `LBO_REC` / `TBO_REC` (1–8, `8` = từ 8 trở lên, `9` → NULL) |
 | Khám thai | `prenatal_care_start_month` INTEGER, `prenatal_visits` INTEGER (+ `_status`) | `PRECARE` + `F_MPCB`; `PREVIS` + `F_TPCV` |
 | Thể trạng | `height_in`, `prepregnancy_weight_lb`, `weight_gain_lb` INTEGER; `bmi` DOUBLE (+ `_status`) | `M_Ht_In` + `F_M_HT`; `PWgt_R` + `F_PWGT`; `WTGAIN` + `F_WTGAIN`; `BMI` |
 | Hút thuốc | `cigarettes_prepregnancy`, `cigarettes_tri1`, `cigarettes_tri2`, `cigarettes_tri3` INTEGER; `smoked_during_pregnancy` BOOLEAN (+ `_status`) | `CIG_0`…`CIG_3` + `F_CIGS_0`…`F_CIGS_3`; `CIG_REC` + `F_TOBACO` |
@@ -476,5 +476,6 @@ Mục tiêu: chứng minh tích hợp đa nguồn và đo hiệu quả quality g
 | Phiên bản | Ngày | Nội dung |
 |---|---|---|
 | 0.1.0 | 07/12/2026 | Bản nháp đầu tiên để nhóm review |
+| 0.1.3 | 07/12/2026 | `maternal_factor` chạy thật 2021 (3.693.386 dòng, 1–1 với `birth_event`, 117/117 test). Bộ mã đối chiếu với phân bố thật năm 2021; quy tắc `DMAR` + `F_MAR_P` |
 | 0.1.2 | 07/12/2026 | Chạy thật 2021: staging tách 2 bước để Bronze chỉ quét một lần; `--threads 1` và session ít bộ nhớ; sửa giải mã `SETORDER_R` (`9` = đơn thai/không rõ) và G09 cho `DPLURAL = 4`. Kết quả: PTB 10,4848 %, LBW 8,5194 % (US), 54/54 test đạt |
 | 0.1.1 | 07/12/2026 | Khớp với khung dbt đầu tiên: thay partition theo năm thay cho `merge`; thêm `stg_nchs_natality` (nội bộ) và `ref__kpi_reference`; `infant_sex` có thể NULL; G06/G07 không báo trùng với G05; G08 chưa cài; nói rõ hệ quả khi gate fail |

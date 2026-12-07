@@ -126,7 +126,7 @@
     'dbwt', 'bwtr12', 'bwtr4', 'sex', 'imp_sex', 'dplural', 'imp_plur', 'setorder_r',
     'dmeth_rec', 'f_dmeth_rec', 'ilive',
     'mager', 'mager9', 'mage_impflg', 'mrace6', 'mhisp_r', 'f_mhisp', 'mracehisp', 'mraceimp',
-    'dmar', 'mar_imp', 'meduc', 'f_meduc', 'pay_rec', 'f_pay_rec', 'wic', 'f_wic',
+    'dmar', 'mar_imp', 'f_mar_p', 'meduc', 'f_meduc', 'pay_rec', 'f_pay_rec', 'wic', 'f_wic',
     'priorlive', 'lbo_rec', 'tbo_rec', 'precare', 'f_mpcb', 'previs', 'f_tpcv',
     'm_ht_in', 'f_m_ht', 'bmi', 'pwgt_r', 'f_pwgt', 'wtgain', 'f_wtgain',
     'cig_0', 'cig_1', 'cig_2', 'cig_3', 'f_cigs_0', 'f_cigs_1', 'f_cigs_2', 'f_cigs_3',

@@ -1,4 +1,4 @@
-"""bronze.nchs__natality_* -> silver.birth_event (+ stg_nchs_natality, quarantine__birth_event).
+"""bronze.nchs__natality_* -> silver.birth_event, maternal_factor, quarantine__birth_event.
 
 Runs when a Bronze NCHS Natality load has passed its DQ (Asset), or by hand with
 params {"data_years": [2022]}. Builds one year per dbt invocation (Trino has 512 MB of
@@ -25,6 +25,7 @@ BRONZE = [
 SILVER = [
     Asset("iceberg://lakehouse/silver/birth_event"),
     Asset("iceberg://lakehouse/silver/quarantine__birth_event"),
+    Asset("iceberg://lakehouse/silver/maternal_factor"),
 ]
 DEFAULT_YEARS = [2021]  # vertical slice first; extend to 2022-2024 once the gates are stable
 
