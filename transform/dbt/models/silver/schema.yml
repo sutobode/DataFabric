@@ -1,0 +1,262 @@
+version: 2
+# Silver contract: docs/silver/contract.md. Status columns use the states of section 3.2.
+# Heavy tests are restricted to the years of this run (var data_years); record_key embeds
+# the year, so per-year uniqueness is global uniqueness.
+
+models:
+  - name: stg_nchs_natality__hashed
+    description: >
+      Internal staging step 1: the only model that scans Bronze NCHS Natality (once per year).
+      Raw columns used downstream + SHA-256 of the full source row (row_sha256) and its first
+      8 bytes as BIGINT (row_hash64, for low-memory duplicate grouping).
+    columns:
+      - name: data_year
+        description: NCHS data year (partition).
+        data_tests: [not_null]
+      - name: row_sha256
+        description: SHA-256 of all Bronze source columns in layout order.
+        data_tests:
+          - not_null:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+
+  - name: stg_nchs_natality
+    description: >
+      Internal staging (not part of the Silver interface): NCHS Natality US + territories rows
+      of the selected years with record_key, raw codes and decoded core variables. Read by
+      birth_event, maternal_factor and quarantine__birth_event only.
+    columns:
+      - name: record_key
+        description: Contract 4.1 option B (hash of row content + duplicate ordinal).
+        data_tests:
+          - not_null:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+          - unique_by_hash:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+      - name: data_year
+        description: NCHS data year (partition).
+        data_tests: [not_null]
+
+  - name: birth_event
+    description: >
+      One row per NCHS live-birth record (US + territories). Excludes records failing G03,
+      listed in quarantine__birth_event. Contract 5.2.
+    columns:
+      - name: record_key
+        description: Record key (contract 4.1); not an identifier of any person.
+        data_tests:
+          - not_null:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+          - unique_by_hash:
+              config:
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+      - name: data_year
+        description: NCHS data year (partition).
+        data_tests: [not_null]
+      - name: birth_year
+        description: DOB_YY; always equals data_year (G03).
+        data_tests: [not_null]
+      - name: birth_month
+        description: DOB_MM, 1-12.
+        data_tests: [not_null]
+      - name: birth_weekday
+        description: DOB_WK, 1 = Sunday ... 7 = Saturday.
+      - name: geo_scope
+        description: US (50 states + DC file) or TERRITORY.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [US, TERRITORY]
+      - name: territory_code
+        description: OCTERR (territories file only), NULL for the US file.
+      - name: residence_status
+        description: RESTATUS code 1-4 (4 = foreign resident); labels in ref__nchs_code.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['1', '2', '3', '4']
+      - name: birth_place_recode
+        description: BFACIL3 code.
+      - name: birth_place_reporting_flag
+        description: F_FACILITY (2016-2021) / F_BFACIL (2022-2025) merged (contract 7.2).
+      - name: gestational_age_weeks
+        description: OEGest_Comb, obstetric estimate in completed weeks; NULL when status is not valid.
+      - name: gestational_age_status
+        description: Missing state of gestational_age_weeks.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [valid, unknown, invalid, not_in_layout]
+      - name: ga_method
+        description: obstetric_estimate when gestational_age_weeks is known, else unknown.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [obstetric_estimate, unknown]
+      - name: gestational_age_weeks_lmp
+        description: COMBGEST (LMP based). Comparison only; never mixed with the OE column.
+      - name: gestational_age_category
+        description: extremely/very/moderate/late preterm, term, post_term (contract 6.1).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [extremely_preterm, very_preterm, moderate_preterm, late_preterm, term, post_term]
+      - name: is_preterm
+        description: gestational_age_weeks < 37; NULL when unknown (excluded from the PTB denominator).
+      - name: birth_weight_g
+        description: DBWT in grams; NULL when status is not valid.
+      - name: birth_weight_status
+        description: Missing state of birth_weight_g.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [valid, unknown, invalid, not_in_layout]
+      - name: bw_method
+        description: measured when birth_weight_g is known, else unknown.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [measured, unknown]
+      - name: birth_weight_category
+        description: elbw < 1000, vlbw 1000-1499, lbw 1500-2499, normal 2500-3999, macrosomia >= 4000.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [elbw, vlbw, lbw, normal, macrosomia]
+      - name: is_lbw
+        description: birth_weight_g < 2500; NULL when unknown.
+      - name: is_vlbw
+        description: birth_weight_g < 1500 (nested in is_lbw).
+      - name: is_elbw
+        description: birth_weight_g < 1000 (nested in is_vlbw).
+      - name: infant_sex
+        description: M / F; NULL only when invalid.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [M, F]
+      - name: infant_sex_status
+        description: imputed when IMP_SEX is set.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [valid, imputed, unknown, invalid, not_in_layout]
+      - name: plurality
+        description: DPLURAL 1-4 (4 = quadruplet or more).
+      - name: plurality_status
+        description: imputed when IMP_PLUR is set.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [valid, imputed, unknown, invalid, not_in_layout]
+      - name: is_singleton
+        description: plurality = 1.
+      - name: birth_order_in_set
+        description: SETORDER_R.
+      - name: delivery_method
+        description: vaginal / cesarean (DMETH_REC); NULL when unknown.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [vaginal, cesarean]
+      - name: infant_living_at_report
+        description: ILIVE Y/N; NULL when unknown.
+      - name: in_cohort_occurrence
+        description: Always true (by place of occurrence, includes foreign residents).
+        data_tests: [not_null]
+      - name: in_cohort_resident
+        description: residence_status <> '4' (matches CDC tables by residence).
+        data_tests: [not_null]
+      - name: in_us_total
+        description: geo_scope = 'US' (CDC "United States" excludes territories).
+        data_tests: [not_null]
+      - name: sample_weight
+        description: 1.0 - NCHS is a census of births, not a survey.
+        data_tests: [not_null]
+      - name: strata
+        description: Always NULL for NCHS (kept for survey sources).
+      - name: cluster
+        description: Always NULL for NCHS (kept for survey sources).
+      - name: quality_flags
+        description: Imputation and consistency flags (contract 7.4); empty array when none.
+        data_tests: [not_null]
+      - name: source_system
+        description: nchs_natality.
+        data_tests: [not_null]
+      - name: source_file_kind
+        description: us / territories.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [us, territories]
+      - name: _source_version
+        description: Bronze release (txt file name).
+        data_tests: [not_null]
+      - name: _source_file
+        description: Raw zip URI in raw-files.
+      - name: _batch_id
+        description: Bronze batch; join bronze._ingestion_log.
+        data_tests: [not_null]
+      - name: _source_line
+        description: Line number in the source txt file; NULL until Bronze ships it (contract R1).
+      - name: source_row_hash
+        description: SHA-256 hex of all Bronze source columns in layout order.
+        data_tests: [not_null]
+      - name: silver_contract_version
+        description: Contract version the row was built with.
+        data_tests: [not_null]
+      - name: _silver_loaded_at
+        description: Load time.
+
+  - name: quarantine__birth_event
+    description: >
+      One row per (record, rule) violation with the action taken (contract 5.4, 8).
+      Individual-level data: internal only, never published.
+    columns:
+      - name: record_key
+        description: Record key; excluded records are not in birth_event.
+        data_tests: [not_null]
+      - name: data_year
+        description: NCHS data year (partition).
+        data_tests: [not_null]
+      - name: rule_id
+        description: Gate id (contract section 8).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [G03, G04, G05, G06, G07, G08, G09, G11]
+      - name: severity
+        description: error / warning.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [error, warning]
+      - name: action
+        description: excluded / nulled / flagged.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [excluded, nulled, flagged]
+      - name: column_name
+        description: Silver column concerned; NULL for record-level rules.
+      - name: observed_value
+        description: Original Bronze value(s), untrimmed.
+      - name: reason
+        description: Short reason.
+      - name: detected_at
+        description: Detection time.
+      - name: source_row_hash
+        description: SHA-256 hex of the Bronze row.
