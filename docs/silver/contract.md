@@ -2,7 +2,7 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | **0.1.5, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
+| Phiên bản contract | **0.2.0, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
 | Chủ sở hữu | Member 2 (Data Quality & Canonical Transformation) |
 | Bên bàn giao đầu vào | Member 1 (Bronze) |
 | Bên tiếp nhận đầu ra | Member 3 (Gold), Member 4 (KPI/EDA), Member 5 (Modelling); Member 6 đọc `silver.dq_metrics` |
@@ -448,12 +448,12 @@ Mục tiêu: chứng minh tích hợp đa nguồn và đo hiệu quả quality g
 ---
 
 ## 11. Tiêu chí nghiệm thu (lát cắt 2021)
-- [ ] `dbt build -s silver` đạt; mọi test `not_null`, `unique`, `accepted_values`, `relationships` đạt.
-- [ ] G01 (đối soát số dòng) và G10 (PTB 10,48 %, LBW 8,52 %) đạt trên dữ liệu thật.
-- [ ] `dq_metrics` có đủ hai `stage` cho mọi biến lõi.
-- [ ] Unit test trên fixture nhỏ (`tests/fixtures/`) bao phủ từng trạng thái ở mục 3.2 và từng gate ở mục 8.
-- [ ] `docs/silver/birth_event.md` và `docs/silver/maternal_factor.md` mô tả quy tắc biến đổi; `schema.yml` mô tả mọi cột.
-- [ ] `pre-commit run --all-files` đạt (sqlfluff, ruff).
+- [x] `dbt build -s silver` đạt; mọi test `not_null`, `unique`, `accepted_values`, `relationships` đạt.
+- [x] G01 (đối soát số dòng) và G10 (PTB 10,48 %, LBW 8,52 %) đạt trên dữ liệu thật.
+- [x] `dq_metrics` có đủ hai `stage` cho mọi biến lõi.
+- [x] Unit test trên fixture nhỏ (`tests/fixtures/nchs_natality_silver_16rows.json`) bao phủ từng trạng thái ở mục 3.2 và từng gate ở mục 8.
+- [x] `docs/silver/birth_event.md` và `docs/silver/maternal_factor.md` mô tả quy tắc biến đổi; `schema.yml` mô tả mọi cột.
+- [x] `pre-commit run --all-files` đạt (sqlfluff, ruff).
 - [ ] Các bên ở mục 0 đã xác nhận; contract nâng lên `1.0.0` và gắn tag.
 
 ---
@@ -476,6 +476,7 @@ Mục tiêu: chứng minh tích hợp đa nguồn và đo hiệu quả quality g
 | Phiên bản | Ngày | Nội dung |
 |---|---|---|
 | 0.1.0 | 07/12/2026 | Bản nháp đầu tiên để nhóm review |
+| 0.2.0 | 07/12/2026 | Bổ sung bộ giả lập cấy lỗi có kiểm soát trên mẫu 2021 (`silver.sim__birth_event`, `sim__maternal_factor`, `sim__quarantine`, `sim__fault_manifest`, `sim__gate_metrics` + DAG `silver_sim_validation`), ghi recall/precision từng gate vào `dq_metrics` (`source_system = sim_nchs_2021`, đạt 100 % recall & precision cho G03–G07, G09, G11–G13 và D6); thêm test G00, G13 cho Bronze; đưa fixture 16 dòng vào `tests/fixtures/` kèm unit/integration test; viết `docs/silver/birth_event.md` và `docs/silver/maternal_factor.md` |
 | 0.1.5 | 07/12/2026 | Silver 2022–2024 chạy thật với cùng quy tắc (không sửa quy tắc; kiểm drift mã so với 2021: chỉ có thay đổi đã dự kiến `F_FACILITY` → `F_BFACIL`, lãnh thổ `AS` từ 2024). PTB 10,379 / 10,400 / 10,401 %, LBW 8,601 / 8,577 / 8,517 %, G10 đạt mọi năm; 125/125 test mỗi năm; khoảng 8–10 phút/năm |
 | 0.1.4 | 07/12/2026 | `dq_metrics` chạy thật 2021 (335 chỉ số/lần chạy, ghi thêm theo `run_id`); cột `value` đổi thành `metric_value` (từ khoá SQL); thêm trạng thái `info`. Kết quả trước/sau: tỷ lệ chưa kết hôn 35,51 % → 40,11 %, cân nặng TB 3.256,1 → 3.249,8 g, PTB 10,476 → 10,485 % |
 | 0.1.3 | 07/12/2026 | `maternal_factor` chạy thật 2021 (3.693.386 dòng, 1–1 với `birth_event`, 117/117 test). Bộ mã đối chiếu với phân bố thật năm 2021; quy tắc `DMAR` + `F_MAR_P` |

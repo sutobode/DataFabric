@@ -1,0 +1,110 @@
+version: 2
+# Simulated fault-injection models (docs/silver/contract.md section 9).
+# Built in lakehouse.silver with the sim__ prefix so Gold/KPIs never read them.
+
+models:
+  - name: sim__stg_nchs
+    description: >
+      Internal staging for the 2021 controlled fault-injection benchmark across two simulated
+      sources (sim_registry_a, sim_registry_b). Carries origin_record_key -> silver.birth_event.
+    columns:
+      - name: record_key
+        description: Deterministic simulated record key.
+        data_tests: [not_null, unique_by_hash]
+      - name: origin_record_key
+        description: Source 2021 record_key in silver.birth_event.
+        data_tests: [not_null]
+      - name: is_simulated
+        description: Always true.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [true]
+                quote: false
+
+  - name: sim__fault_manifest
+    description: >
+      Ground-truth manifest of every record-level fault injected into the 2021 sample
+      (G03, G04, G05 incl. pound unit drift, G06, G07, G09, G11, D6 cross-source conflict).
+    columns:
+      - name: record_key
+        description: Simulated record key injected with the fault.
+        data_tests: [not_null]
+      - name: origin_record_key
+        description: Source 2021 record_key in silver.birth_event.
+        data_tests: [not_null]
+      - name: expected_rule_id
+        description: Quality gate expected to catch the fault.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [G03, G04, G05, G06, G07, G09, G11, D6]
+      - name: is_simulated
+        description: Always true.
+        data_tests: [not_null]
+
+  - name: sim__birth_event
+    description: >
+      Cleaned simulated birth events (contract 9.2). Isolated from silver.birth_event; includes
+      origin_record_key and is_simulated = true.
+    columns:
+      - name: record_key
+        description: Simulated record key (G02).
+        data_tests: [not_null, unique_by_hash]
+      - name: origin_record_key
+        description: Origin 2021 NCHS record_key in silver.birth_event.
+        data_tests: [not_null]
+      - name: is_simulated
+        description: Always true.
+        data_tests: [not_null]
+
+  - name: sim__maternal_factor
+    description: >
+      Cleaned simulated maternal factors, 1-1 with sim__birth_event (contract 9.2).
+    columns:
+      - name: record_key
+        description: Same key as sim__birth_event.
+        data_tests: [not_null, unique_by_hash]
+      - name: origin_record_key
+        description: Origin 2021 NCHS record_key.
+        data_tests: [not_null]
+      - name: is_simulated
+        description: Always true.
+        data_tests: [not_null]
+
+  - name: sim__quarantine
+    description: >
+      Detected violations on simulated sources (G03, G04, G05, G06, G07, G09, G11, D6).
+      For D6 cross-source conflicts, both the excluded older record and the flagged winning
+      newer record are logged.
+    columns:
+      - name: record_key
+        description: Simulated record key.
+        data_tests: [not_null]
+      - name: rule_id
+        description: Triggered quality gate.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [G03, G04, G05, G06, G07, G09, G11, D6]
+      - name: is_simulated
+        description: Always true.
+        data_tests: [not_null]
+
+  - name: sim__gate_metrics
+    description: >
+      True positives, false positives, false negatives, recall (%) and precision (%) per gate
+      (G03, G04, G05, G06, G07, G09, G11, G12, G13, D6) on the simulated 2021 benchmark.
+    columns:
+      - name: rule_id
+        description: Evaluated quality gate.
+        data_tests: [not_null, unique]
+      - name: recall_pct
+        description: 100 * TP / (TP + FN).
+        data_tests: [not_null]
+      - name: precision_pct
+        description: 100 * TP / (TP + FP).
+        data_tests: [not_null]

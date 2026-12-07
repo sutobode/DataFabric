@@ -14,8 +14,8 @@
 {%- set years = var('data_years') | join(', ') -%}
 {%- set raw_columns = nchs_raw_columns() -%}
 {%- set sources = [
-    ('us', source('bronze', 'nchs__natality_us')),
-    ('territories', source('bronze', 'nchs__natality_territories')),
+    ('us', nchs_source_relation('us')),
+    ('territories', nchs_source_relation('territories')),
 ] -%}
 
 WITH unioned AS (

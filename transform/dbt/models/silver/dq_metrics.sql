@@ -273,7 +273,8 @@ SELECT
     ref_kpi.tolerance_pp AS threshold,
     CASE
         -- G10: PTB / LBW of the US file against the reference rates
-        WHEN ref_kpi.expected_pct IS NOT NULL
+        WHEN {{ 'TRUE' if var('kpi_reference_check', true) else 'FALSE' }}
+            AND ref_kpi.expected_pct IS NOT NULL
             THEN IF(
                 abs(v.metric_value - ref_kpi.expected_pct) <= ref_kpi.tolerance_pp, 'pass', 'fail'
             )

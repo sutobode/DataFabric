@@ -7,7 +7,7 @@ WITH bronze AS (
         data_year,
         'us' AS source_file_kind,
         count(*) AS n_bronze
-    FROM {{ source('bronze', 'nchs__natality_us') }}
+    FROM {{ nchs_source_relation('us') }}
     WHERE data_year IN ({{ years }})
     GROUP BY data_year
     UNION ALL
@@ -15,7 +15,7 @@ WITH bronze AS (
         data_year,
         'territories' AS source_file_kind,
         count(*) AS n_bronze
-    FROM {{ source('bronze', 'nchs__natality_territories') }}
+    FROM {{ nchs_source_relation('territories') }}
     WHERE data_year IN ({{ years }})
     GROUP BY data_year
 ),

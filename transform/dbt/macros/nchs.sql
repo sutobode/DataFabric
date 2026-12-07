@@ -138,6 +138,16 @@
     ]) }}
 {%- endmacro %}
 
+{#- Bronze NCHS relation, overridable with var('nchs_source_prefix') for isolated fixture tests. -#}
+{% macro nchs_source_relation(kind) -%}
+    {%- set prefix = var('nchs_source_prefix', '') -%}
+    {%- if execute and prefix -%}
+        {{ return(api.Relation.create(database=target.database, schema='silver', identifier=prefix ~ kind)) }}
+    {%- else -%}
+        {{ return(source('bronze', 'nchs__natality_' ~ kind)) }}
+    {%- endif -%}
+{%- endmacro %}
+
 {#- Session settings for wide NCHS writes on the 1 GB Trino of the MVP (512 MB per query).
     With the defaults, the Parquet writers and the local exchange feeding them used ~270 MB on
     top of the scan and the query failed (EXCEEDED_LOCAL_MEMORY_LIMIT, 2026-12-07). One writer

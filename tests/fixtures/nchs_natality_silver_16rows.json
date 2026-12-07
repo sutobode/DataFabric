@@ -1,0 +1,324 @@
+{
+  "description": "Synthetic 16-row NCHS Natality 2021 fixture covering every missing state (contract 3.2) and every Silver quality gate (contract 8). Contains zero real individual records.",
+  "data_year": 2021,
+  "defaults": {
+    "dob_yy": "2021",
+    "dob_mm": "06",
+    "dob_wk": "3",
+    "octerr": "  ",
+    "bfacil3": "1",
+    "restatus": "1",
+    "f_facility": "1",
+    "f_bfacil": null,
+    "oegest_comb": "39",
+    "oegest_r10": "07",
+    "oegest_r3": "2",
+    "combgest": "39",
+    "lmpused": " ",
+    "obgest_flg": " ",
+    "compgst_imp": " ",
+    "dbwt": "3300",
+    "bwtr12": "07",
+    "bwtr4": "3",
+    "sex": "F",
+    "imp_sex": " ",
+    "dplural": "1",
+    "imp_plur": " ",
+    "setorder_r": "9",
+    "dmeth_rec": "1",
+    "f_dmeth_rec": "1",
+    "ilive": "Y",
+    "mager": "29",
+    "mager9": "4",
+    "mage_impflg": " ",
+    "mrace6": "1",
+    "mhisp_r": "0",
+    "f_mhisp": "1",
+    "mracehisp": "1",
+    "mraceimp": " ",
+    "dmar": "1",
+    "mar_imp": " ",
+    "f_mar_p": "1",
+    "meduc": "6",
+    "f_meduc": "1",
+    "pay_rec": "2",
+    "f_pay_rec": "1",
+    "wic": "N",
+    "f_wic": "1",
+    "priorlive": "01",
+    "lbo_rec": "2",
+    "tbo_rec": "2",
+    "precare": "02",
+    "f_mpcb": "1",
+    "previs": "11",
+    "f_tpcv": "1",
+    "m_ht_in": "64",
+    "f_m_ht": "1",
+    "bmi": "23.5",
+    "pwgt_r": "137",
+    "f_pwgt": "1",
+    "wtgain": "28",
+    "f_wtgain": "1",
+    "cig_0": "00",
+    "cig_1": "00",
+    "cig_2": "00",
+    "cig_3": "00",
+    "f_cigs_0": "1",
+    "f_cigs_1": "1",
+    "f_cigs_2": "1",
+    "f_cigs_3": "1",
+    "cig_rec": "N",
+    "f_tobaco": "1",
+    "rf_pdiab": "N",
+    "rf_gdiab": "N",
+    "rf_phype": "N",
+    "rf_ghype": "N",
+    "rf_ehype": "N",
+    "rf_ppterm": "N",
+    "rf_inftr": "N",
+    "rf_fedrg": "X",
+    "rf_artec": "X",
+    "rf_cesar": "N",
+    "f_rf_pdiab": "1",
+    "f_rf_gdiab": "1",
+    "f_rf_phyper": "1",
+    "f_rf_ghyper": "1",
+    "f_rf_eclamp": "1",
+    "f_rf_ppb": "1",
+    "f_rf_inft": "1",
+    "f_rf_inf_drg": "1",
+    "f_rf_inf_art": "1",
+    "f_rf_cesar": "1"
+  },
+  "rows": [
+    {
+      "id": "r01_valid_term_normal_dup_a",
+      "kind": "us",
+      "purpose": "Valid baseline US singleton term/normal; paired with r16 for G11 exact duplicate; RF_FEDRG/RF_ARTEC = X (not_applicable).",
+      "overrides": {}
+    },
+    {
+      "id": "r02_extremely_preterm_elbw",
+      "kind": "us",
+      "purpose": "Extremely preterm (<28w) and ELBW (<1000g, nested is_lbw/is_vlbw/is_elbw = true), cesarean, unmarried.",
+      "overrides": {
+        "oegest_comb": "26",
+        "oegest_r10": "02",
+        "oegest_r3": "1",
+        "combgest": "26",
+        "dbwt": "0850",
+        "bwtr12": "02",
+        "bwtr4": "1",
+        "dmeth_rec": "2",
+        "dmar": "2",
+        "cig_0": "10",
+        "cig_1": "05",
+        "cig_rec": "Y"
+      }
+    },
+    {
+      "id": "r03_very_preterm_vlbw_quad_order5",
+      "kind": "us",
+      "purpose": "Very preterm (28-31w), VLBW (1000-1499g), quadruplet+ with SETORDER_R=5 (must NOT trigger G09 because DPLURAL=4 means >=4).",
+      "overrides": {
+        "oegest_comb": "30",
+        "oegest_r10": "03",
+        "oegest_r3": "1",
+        "dbwt": "1350",
+        "bwtr12": "03",
+        "bwtr4": "1",
+        "dplural": "4",
+        "setorder_r": "5"
+      }
+    },
+    {
+      "id": "r04_moderate_preterm_lbw",
+      "kind": "us",
+      "purpose": "Moderate preterm (32-33w) and LBW (1500-2499g).",
+      "overrides": {
+        "oegest_comb": "33",
+        "oegest_r10": "04",
+        "oegest_r3": "1",
+        "dbwt": "2100",
+        "bwtr12": "05",
+        "bwtr4": "2",
+        "sex": "M"
+      }
+    },
+    {
+      "id": "r05_late_preterm_twin",
+      "kind": "us",
+      "purpose": "Late preterm (34-36w), normal BW, twin order 2 (is_singleton = false).",
+      "overrides": {
+        "oegest_comb": "35",
+        "oegest_r10": "05",
+        "oegest_r3": "1",
+        "dbwt": "2650",
+        "bwtr12": "06",
+        "bwtr4": "3",
+        "dplural": "2",
+        "setorder_r": "2"
+      }
+    },
+    {
+      "id": "r06_post_term_macrosomia_foreign_res",
+      "kind": "us",
+      "purpose": "Post-term (>=42w), macrosomia (>=4000g), foreign resident RESTATUS=4 (in_cohort_resident = false, in_cohort_occurrence = true).",
+      "overrides": {
+        "oegest_comb": "42",
+        "oegest_r10": "10",
+        "oegest_r3": "2",
+        "dbwt": "4250",
+        "bwtr12": "09",
+        "bwtr4": "3",
+        "restatus": "4",
+        "mager": "34"
+      }
+    },
+    {
+      "id": "r07_territory_pr_not_in_layout",
+      "kind": "territories",
+      "purpose": "Territory record (OCTERR=PR, in_us_total = false) and wic = null to test *_status = not_in_layout.",
+      "overrides": {
+        "octerr": "PR",
+        "sex": "M",
+        "dbwt": "3150",
+        "wic": null
+      }
+    },
+    {
+      "id": "r08_all_source_imputations",
+      "kind": "us",
+      "purpose": "All six NCHS imputation flags set -> *_status = imputed and all six *_imputed entries in quality_flags.",
+      "overrides": {
+        "mager": "27",
+        "mage_impflg": "1",
+        "mrace6": "2",
+        "mraceimp": "1",
+        "dmar": "2",
+        "mar_imp": "1",
+        "sex": "M",
+        "imp_sex": "1",
+        "dplural": "1",
+        "imp_plur": "1",
+        "combgest": "38",
+        "compgst_imp": "1"
+      }
+    },
+    {
+      "id": "r09_unknown_special_codes",
+      "kind": "us",
+      "purpose": "Unknown special codes (99, 9999, 99.9, 9, U, blank DMAR with F_MAR_P=1) -> NULL values, *_status = unknown, excluded from PTB/LBW denominators.",
+      "overrides": {
+        "oegest_comb": "99",
+        "oegest_r10": "99",
+        "oegest_r3": "3",
+        "combgest": "99",
+        "dbwt": "9999",
+        "bwtr12": "12",
+        "bwtr4": "4",
+        "dmeth_rec": "9",
+        "ilive": "U",
+        "dmar": " ",
+        "f_mar_p": "1",
+        "meduc": "9",
+        "pay_rec": "9",
+        "bmi": "99.9",
+        "precare": "99",
+        "previs": "99",
+        "m_ht_in": "99",
+        "pwgt_r": "999",
+        "wtgain": "99",
+        "cig_0": "99",
+        "cig_rec": "U",
+        "rf_pdiab": "U"
+      }
+    },
+    {
+      "id": "r10_not_reported_flags",
+      "kind": "us",
+      "purpose": "Reporting flags F_* = 0 -> *_status = not_reported (including blank DMAR with F_MAR_P=0).",
+      "overrides": {
+        "dmar": " ",
+        "f_mar_p": "0",
+        "meduc": "9",
+        "f_meduc": "0",
+        "pay_rec": "9",
+        "f_pay_rec": "0",
+        "wic": "U",
+        "f_wic": "0",
+        "cig_0": "99",
+        "f_cigs_0": "0",
+        "cig_rec": "U",
+        "f_tobaco": "0",
+        "rf_pdiab": "U",
+        "f_rf_pdiab": "0",
+        "precare": "99",
+        "f_mpcb": "0"
+      }
+    },
+    {
+      "id": "r11_g03_excluded_bad_birth_year",
+      "kind": "us",
+      "purpose": "Gate G03 error: DOB_YY != data_year (and DOB_MM=13) -> excluded from birth_event and maternal_factor, logged in quarantine.",
+      "overrides": {
+        "dob_yy": "2020",
+        "dob_mm": "13"
+      }
+    },
+    {
+      "id": "r12_g04_invalid_categorical_codes",
+      "kind": "us",
+      "purpose": "Gate G04 warning: SEX=Z, DPLURAL=9, RESTATUS=9 -> nulled, *_status = invalid, logged in quarantine.",
+      "overrides": {
+        "sex": "Z",
+        "dplural": "9",
+        "restatus": "9",
+        "meduc": "0",
+        "rf_gdiab": " "
+      }
+    },
+    {
+      "id": "r13_g05_invalid_continuous_ranges",
+      "kind": "us",
+      "purpose": "Gate G05 warning: OEGest_Comb=12, COMBGEST=55, DBWT=9000 -> nulled, *_status = invalid; must NOT also trigger G06/G07.",
+      "overrides": {
+        "oegest_comb": "12",
+        "oegest_r3": "1",
+        "combgest": "55",
+        "dbwt": "9000",
+        "bwtr4": "3",
+        "mager": "09",
+        "bmi": "85.0"
+      }
+    },
+    {
+      "id": "r14_g06_g07_recode_mismatches",
+      "kind": "us",
+      "purpose": "Gates G06 & G07 warning: OEGest_Comb=35 (<37) vs OEGest_R3=2 (>=37), and DBWT=2200 (<2500) vs BWTR4=3 (>=2500) -> flagged.",
+      "overrides": {
+        "oegest_comb": "35",
+        "oegest_r3": "2",
+        "dbwt": "2200",
+        "bwtr4": "3"
+      }
+    },
+    {
+      "id": "r15_g09_set_order_exceeds_plurality",
+      "kind": "us",
+      "purpose": "Gate G09 warning: twin (DPLURAL=2) with SETORDER_R=3 -> flagged set_order_exceeds_plurality.",
+      "overrides": {
+        "dplural": "2",
+        "setorder_r": "3",
+        "dbwt": "2450",
+        "bwtr4": "2"
+      }
+    },
+    {
+      "id": "r16_exact_duplicate_of_r01",
+      "kind": "us",
+      "purpose": "Gate G11 warning & G02 uniqueness: identical source columns to r01 -> kept with dup_ordinal=2, flagged exact_duplicate_row.",
+      "overrides": {}
+    }
+  ]
+}

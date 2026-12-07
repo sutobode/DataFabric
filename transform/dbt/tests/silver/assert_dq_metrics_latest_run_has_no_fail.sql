@@ -1,10 +1,14 @@
-{#- The latest dq_metrics run must not contain a failed check (G10 today). -#}
+{#- The latest dq_metrics run of each source_system must not contain a failed check. -#}
 WITH latest AS (
-    SELECT max_by(run_id, measured_at) AS run_id
+    SELECT
+        source_system,
+        max_by(run_id, measured_at) AS run_id
     FROM {{ ref('dq_metrics') }}
+    GROUP BY source_system
 )
 
 SELECT
+    d.source_system,
     d.data_year,
     d.source_file_kind,
     d.variable,
@@ -12,5 +16,6 @@ SELECT
     d.metric_value,
     d.threshold
 FROM {{ ref('dq_metrics') }} AS d
-INNER JOIN latest AS l ON d.run_id = l.run_id
+INNER JOIN latest AS l
+    ON d.source_system = l.source_system AND d.run_id = l.run_id
 WHERE d.status = 'fail'

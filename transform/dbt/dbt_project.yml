@@ -20,6 +20,9 @@ models:
     silver:
       +schema: silver
       +materialized: table
+    silver_sim:
+      +schema: silver
+      +materialized: table
     gold:
       +schema: gold
       +materialized: table
@@ -33,7 +36,7 @@ vars:
   # run on the 1 GB Trino heap, e.g. dbt build -s silver --vars '{data_years: [2022]}'.
   # 2025 is the locked test year: run it only from a tagged contract version (section 1.3).
   data_years: [2021]
-  silver_contract_version: "0.1.5"
+  silver_contract_version: "0.2.0"
   # Gate G10 (KPI vs seeds/ref__kpi_reference.csv). Off for fixture runs with toy data.
   kpi_reference_check: true
 
