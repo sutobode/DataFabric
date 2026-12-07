@@ -552,3 +552,58 @@ models:
           - accepted_values:
               arguments:
                 values: *missing_states
+
+  - name: dq_metrics
+    description: >
+      Data-quality metrics per run x year x file x variable (contract 5.5). Append-only
+      (one set of rows per dbt run). before_cleaning = naive reading of the raw codes,
+      after_cleaning = contract definitions on Silver, missing-state rates and quarantine
+      counts. Aggregates only; suppress cells < 10 in Gold before publishing.
+    columns:
+      - name: run_id
+        description: dbt invocation_id of the run that measured the row.
+        data_tests: [not_null]
+      - name: measured_at
+        description: Measurement time.
+      - name: stage
+        description: before_cleaning / after_cleaning.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [before_cleaning, after_cleaning]
+      - name: table_name
+        description: Table the metric was measured on.
+      - name: source_system
+        description: nchs_natality (sim_* for simulated sources later).
+      - name: source_file_kind
+        description: us / territories.
+      - name: data_year
+        description: NCHS data year.
+        data_tests: [not_null]
+      - name: variable
+        description: Silver column, or * for whole-table metrics.
+      - name: metric
+        description: >
+          row_count, duplicate_row_count, ptb_rate, lbw_rate, mean, smoking_rate,
+          unmarried_rate, bachelor_or_higher_rate, <state>_rate (unknown, not_reported,
+          not_applicable, imputed, invalid), excluded_count / nulled_count / flagged_count.
+        data_tests: [not_null]
+      - name: numerator
+        description: Count (or sum for metric = mean).
+      - name: denominator
+        description: Count; NULL for plain counts.
+      - name: metric_value
+        description: Percent for rates, units for means, the count otherwise.
+      - name: threshold
+        description: Tolerance in percentage points when the metric has a reference (G10).
+      - name: status
+        description: pass / warn / fail for checked metrics, info otherwise.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [pass, warn, fail, info]
+      - name: rule_id
+        description: Gate of the quarantine counts.
+      - name: silver_contract_version
+        description: Contract version of the run.

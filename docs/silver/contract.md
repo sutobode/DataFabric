@@ -2,7 +2,7 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | **0.1.3, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
+| Phiên bản contract | **0.1.4, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
 | Chủ sở hữu | Member 2 (Data Quality & Canonical Transformation) |
 | Bên bàn giao đầu vào | Member 1 (Bronze) |
 | Bên tiếp nhận đầu ra | Member 3 (Gold), Member 4 (KPI/EDA), Member 5 (Modelling); Member 6 đọc `silver.dq_metrics` |
@@ -267,16 +267,16 @@ Không partition. Mỗi lần chạy Silver **ghi thêm** (append), không ghi �
 |---|---|---|
 | `run_id` | VARCHAR | `invocation_id` của dbt hoặc `run_id` của Airflow |
 | `measured_at` | TIMESTAMP(6) WITH TIME ZONE | |
-| `stage` | VARCHAR | `before_cleaning` (đo trên Bronze đã giải mã, chưa áp quy tắc) / `after_cleaning` (đo trên Silver) |
+| `stage` | VARCHAR | `before_cleaning`: đọc mã gốc kiểu "ngây thơ" trên mọi dòng Bronze (mã `99`/`9999` coi như số, dòng không rõ / không thu thập vẫn nằm trong mẫu số) / `after_cleaning`: cùng chỉ số theo định nghĩa contract trên Silver, cộng tỷ lệ trạng thái thiếu và số đếm quarantine |
 | `table_name` | VARCHAR | `birth_event`, `maternal_factor` |
 | `source_system`, `source_file_kind` | VARCHAR | |
 | `data_year` | INTEGER | |
 | `variable` | VARCHAR | Tên cột Silver, hoặc `'*'` cho chỉ số cả bảng |
-| `metric` | VARCHAR | `row_count`, `unknown_rate`, `not_reported_rate`, `imputed_rate`, `invalid_rate`, `excluded_count`, `flagged_count`, `ptb_rate`, `lbw_rate`, `duplicate_row_count` |
+| `metric` | VARCHAR | `row_count`, `duplicate_row_count`; cặp trước/sau: `ptb_rate`, `lbw_rate`, `mean` (tuổi thai, cân nặng), `smoking_rate`, `unmarried_rate`, `bachelor_or_higher_rate`; trạng thái: `unknown_rate`, `not_reported_rate`, `not_applicable_rate`, `imputed_rate`, `invalid_rate`; quarantine: `excluded_count`, `nulled_count`, `flagged_count` |
 | `numerator`, `denominator` | BIGINT | Luôn lưu cả hai |
-| `value` | DOUBLE | `numerator / denominator` (hoặc số đếm) |
+| `metric_value` | DOUBLE | Tỷ lệ (%) = `100 × numerator / denominator`; trung bình = `numerator / denominator`; số đếm khi không có mẫu số |
 | `threshold` | DOUBLE | Ngưỡng áp dụng, nếu có |
-| `status` | VARCHAR | `pass` / `warn` / `fail` |
+| `status` | VARCHAR | `pass` / `warn` / `fail` cho chỉ số có kiểm tra (G10, `invalid_rate`, `excluded_count`, dòng trùng), `info` cho chỉ số chỉ để theo dõi. Test `assert_dq_metrics_latest_run_has_no_fail` chặn lần đo mới nhất có `fail` |
 | `rule_id` | VARCHAR | Nếu chỉ số gắn với một quy tắc |
 | `silver_contract_version` | VARCHAR | |
 
@@ -476,6 +476,7 @@ Mục tiêu: chứng minh tích hợp đa nguồn và đo hiệu quả quality g
 | Phiên bản | Ngày | Nội dung |
 |---|---|---|
 | 0.1.0 | 07/12/2026 | Bản nháp đầu tiên để nhóm review |
+| 0.1.4 | 07/12/2026 | `dq_metrics` chạy thật 2021 (335 chỉ số/lần chạy, ghi thêm theo `run_id`); cột `value` đổi thành `metric_value` (từ khoá SQL); thêm trạng thái `info`. Kết quả trước/sau: tỷ lệ chưa kết hôn 35,51 % → 40,11 %, cân nặng TB 3.256,1 → 3.249,8 g, PTB 10,476 → 10,485 % |
 | 0.1.3 | 07/12/2026 | `maternal_factor` chạy thật 2021 (3.693.386 dòng, 1–1 với `birth_event`, 117/117 test). Bộ mã đối chiếu với phân bố thật năm 2021; quy tắc `DMAR` + `F_MAR_P` |
 | 0.1.2 | 07/12/2026 | Chạy thật 2021: staging tách 2 bước để Bronze chỉ quét một lần; `--threads 1` và session ít bộ nhớ; sửa giải mã `SETORDER_R` (`9` = đơn thai/không rõ) và G09 cho `DPLURAL = 4`. Kết quả: PTB 10,4848 %, LBW 8,5194 % (US), 54/54 test đạt |
 | 0.1.1 | 07/12/2026 | Khớp với khung dbt đầu tiên: thay partition theo năm thay cho `merge`; thêm `stg_nchs_natality` (nội bộ) và `ref__kpi_reference`; `infant_sex` có thể NULL; G06/G07 không báo trùng với G05; G08 chưa cài; nói rõ hệ quả khi gate fail |

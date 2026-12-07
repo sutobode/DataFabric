@@ -26,6 +26,7 @@ SILVER = [
     Asset("iceberg://lakehouse/silver/birth_event"),
     Asset("iceberg://lakehouse/silver/quarantine__birth_event"),
     Asset("iceberg://lakehouse/silver/maternal_factor"),
+    Asset("iceberg://lakehouse/silver/dq_metrics"),
 ]
 DEFAULT_YEARS = [2021]  # vertical slice first; extend to 2022-2024 once the gates are stable
 
