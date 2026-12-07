@@ -28,7 +28,7 @@ SILVER = [
     Asset("iceberg://lakehouse/silver/maternal_factor"),
     Asset("iceberg://lakehouse/silver/dq_metrics"),
 ]
-DEFAULT_YEARS = [2021]  # vertical slice first; extend to 2022-2024 once the gates are stable
+DEFAULT_YEARS = [2021, 2022, 2023, 2024]  # 2025 = locked test year, pass it explicitly
 
 
 def _alert(context: dict) -> None:
