@@ -53,7 +53,13 @@
   SELECT ... FROM {{ ref('birth_event') }} WHERE data_year IN ({{ var('data_years') | join(', ') }})
   ```
 - Join `birth_event` × `maternal_factor` trong **một năm** chạy được (khoảng 25 giây cho truy vấn tổng hợp ở mục 5). Chưa thử join nhiều năm cùng lúc.
-- Mỗi thành viên có lakehouse riêng: dựng Silver mất khoảng 8–10 phút/năm.
+- **Cách nhanh, không cần dựng lại:** nạp gói Silver có sẵn (`datafabric-silver-<utc>.tar`, khoảng 2,3 GB, phát cùng snapshot Bronze qua kênh nội bộ). Mất khoảng 2–3 phút, kết quả giống hệt bảng gốc (đã đối chiếu kiểu cột, số dòng, tổng kiểm từng năm). Hướng dẫn chi tiết nằm trong `README.md` của gói.
+  ```bash
+  docker compose run --rm --no-deps -v "<thư mục chứa gói>:/package" --entrypoint python airflow \
+    -m transform.jobs.silver_package import /package/<tên gói>.tar      # thêm --replace để ghi đè
+  ```
+  Người giữ Silver tạo gói bằng lệnh `... silver_package export /package` (xem docstring `transform/jobs/silver_package.py`). Gói chứa dữ liệu cá thể NCHS: chỉ chia sẻ trong nhóm.
+- Hoặc tự dựng: mỗi thành viên có lakehouse riêng, dựng Silver mất khoảng 8–10 phút/năm.
   ```bash
   git pull
   docker compose exec airflow dbt seed -s ref__nchs_code ref__kpi_reference
