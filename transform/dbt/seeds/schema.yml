@@ -3,11 +3,12 @@ version: 2
 seeds:
   - name: ref__nchs_code
     description: >
-      NCHS Natality code -> label and missing state (docs/silver/contract.md 5.1).
-      Codes are kept as strings (leading zeros matter). verified_against = User Guide year the
-      row was checked against (UG2025 = docs/sources/nchs_natality.md; data2021 = inferred from the
-      2021 value distribution, to confirm in the User Guide); empty = still to be
-      checked against the 2021 User Guide before contract v1.0.0.
+      NCHS Natality code -> label and missing state (docs/silver/contract.md 5.1), checked
+      against the NCHS 2021 User Guide (verified_against = UG2021). Codes are kept as strings
+      (leading zeros matter). Blank values are not listed: per the User Guide a blank is
+      "not on certificate" (non-reporting area), resolved with the F_* flags in Silver
+      (*_status = not_reported). Puerto Rico codes DMAR differently (1 yes, 2/3 unmarried,
+      9 unknown); the 2021-2024 territories files only contain 1 and 2.
     config:
       column_types:
         variable: VARCHAR
