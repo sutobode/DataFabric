@@ -1,0 +1,82 @@
+version: 2
+
+seeds:
+  - name: ref__nchs_code
+    description: >
+      NCHS Natality code -> label and missing state (docs/silver/contract.md 5.1), checked
+      against the NCHS 2021 User Guide (verified_against = UG2021). Codes are kept as strings
+      (leading zeros matter). Blank values are not listed: per the User Guide a blank is
+      "not on certificate" (non-reporting area), resolved with the F_* flags in Silver
+      (*_status = not_reported). Puerto Rico codes DMAR differently (1 yes, 2/3 unmarried,
+      9 unknown); the 2021-2024 territories files only contain 1 and 2.
+    config:
+      column_types:
+        variable: VARCHAR
+        code: VARCHAR
+        label_en: VARCHAR
+        label_vi: VARCHAR
+        missing_state: VARCHAR
+        valid_from_year: INTEGER
+        valid_to_year: INTEGER
+        verified_against: VARCHAR
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [variable, code, valid_from_year]
+    columns:
+      - name: variable
+        description: Bronze column name, lower case; _yn_item = every Y/N/U/X item.
+        data_tests: [not_null]
+      - name: code
+        description: Trimmed original code.
+        data_tests: [not_null]
+      - name: label_en
+        description: Label as in the NCHS User Guide.
+      - name: label_vi
+        description: Vietnamese label.
+      - name: missing_state
+        description: valid / unknown / not_applicable / invalid (contract 3.2).
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [valid, unknown, not_applicable, invalid]
+      - name: valid_from_year
+        description: First data year the code applies to.
+      - name: valid_to_year
+        description: Last data year the code applies to.
+      - name: verified_against
+        description: User Guide year checked against; empty = not yet verified.
+
+  - name: ref__kpi_reference
+    description: >
+      Reference PTB / LBW rates per year used by gate G10 (docs/team-guide.md A8; cohort =
+      US file, all records, denominator = known values).
+    config:
+      column_types:
+        data_year: INTEGER
+        metric: VARCHAR
+        expected_pct: DOUBLE
+        tolerance_pp: DOUBLE
+        cohort: VARCHAR
+        reference_source: VARCHAR
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [data_year, metric]
+    columns:
+      - name: data_year
+        description: NCHS data year.
+      - name: metric
+        description: ptb_rate or lbw_rate.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [ptb_rate, lbw_rate]
+      - name: expected_pct
+        description: Reference rate in percent.
+      - name: tolerance_pp
+        description: Allowed absolute difference, percentage points.
+      - name: cohort
+        description: Cohort the reference applies to.
+      - name: reference_source
+        description: Where the reference number comes from.

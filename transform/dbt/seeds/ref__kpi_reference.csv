@@ -1,0 +1,13 @@
+data_year,metric,expected_pct,tolerance_pp,cohort,reference_source
+2020,ptb_rate,10.09,0.02,us_occurrence_known_ga,docs/team-guide.md A8 (CDC published PTB)
+2021,ptb_rate,10.48,0.02,us_occurrence_known_ga,docs/team-guide.md A8 (CDC published PTB)
+2022,ptb_rate,10.38,0.02,us_occurrence_known_ga,docs/team-guide.md A8 (CDC published PTB)
+2023,ptb_rate,10.40,0.02,us_occurrence_known_ga,docs/team-guide.md A8 (CDC published PTB)
+2024,ptb_rate,10.40,0.02,us_occurrence_known_ga,docs/team-guide.md A8 (CDC published PTB)
+2025,ptb_rate,10.41,0.02,us_occurrence_known_ga,docs/team-guide.md A8 (CDC published PTB)
+2020,lbw_rate,8.24,0.02,us_occurrence_known_bw,docs/team-guide.md A8 (computed from Bronze 2026-12-04)
+2021,lbw_rate,8.52,0.02,us_occurrence_known_bw,docs/team-guide.md A8 (computed from Bronze 2026-12-04)
+2022,lbw_rate,8.60,0.02,us_occurrence_known_bw,docs/team-guide.md A8 (computed from Bronze 2026-12-04)
+2023,lbw_rate,8.58,0.02,us_occurrence_known_bw,docs/team-guide.md A8 (computed from Bronze 2026-12-04)
+2024,lbw_rate,8.52,0.02,us_occurrence_known_bw,docs/team-guide.md A8 (computed from Bronze 2026-12-04)
+2025,lbw_rate,8.42,0.02,us_occurrence_known_bw,docs/team-guide.md A8 (computed from Bronze 2026-12-04)

@@ -9,6 +9,7 @@ profile: datafabric
 model-paths: ["models"]
 macro-paths: ["macros"]
 test-paths: ["tests"]
+seed-paths: ["seeds"]
 
 flags:
   require_certificate_validation: true  # Trino is plain HTTP inside the Docker network
@@ -19,11 +20,26 @@ models:
     silver:
       +schema: silver
       +materialized: table
+    silver_sim:
+      +schema: silver
+      +materialized: table
     gold:
       +schema: gold
       +materialized: table
 
+seeds:
+  datafabric:
+    +schema: silver  # reference tables silver.ref__* (docs/silver/contract.md section 5.1)
+
 vars:
+  # Silver contract (docs/silver/contract.md). NCHS years processed by this run: one year per
+  # run on the 1 GB Trino heap, e.g. dbt build -s silver --vars '{data_years: [2022]}'.
+  # 2025 is the locked test year: run it only from a tagged contract version (section 1.3).
+  data_years: [2021]
+  silver_contract_version: "0.2.1"
+  # Gate G10 (KPI vs seeds/ref__kpi_reference.csv). Off for fixture runs with toy data.
+  kpi_reference_check: true
+
   # CLAUDE.md section 6: counts below this are hidden in published marts (gold.mart_*).
   # Use the macro: {{ suppress_small_cell('n_births') }}
   small_cell_threshold: 10

@@ -1,0 +1,108 @@
+variable,code,label_en,label_vi,missing_state,valid_from_year,valid_to_year,verified_against
+oegest_r3,1,Under 37 weeks,Dưới 37 tuần (sinh non),valid,2016,2025,UG2021
+oegest_r3,2,37 weeks and over,Từ 37 tuần,valid,2016,2025,UG2021
+oegest_r3,3,Not stated,Không rõ,unknown,2016,2025,UG2021
+oegest_r10,01,Under 20 weeks,Dưới 20 tuần,valid,2016,2025,UG2021
+oegest_r10,02,20-27 weeks,20-27 tuần,valid,2016,2025,UG2021
+oegest_r10,03,28-31 weeks,28-31 tuần,valid,2016,2025,UG2021
+oegest_r10,04,32-33 weeks,32-33 tuần,valid,2016,2025,UG2021
+oegest_r10,05,34-36 weeks,34-36 tuần,valid,2016,2025,UG2021
+oegest_r10,06,37-38 weeks,37-38 tuần,valid,2016,2025,UG2021
+oegest_r10,07,39 weeks,39 tuần,valid,2016,2025,UG2021
+oegest_r10,08,40 weeks,40 tuần,valid,2016,2025,UG2021
+oegest_r10,09,41 weeks,41 tuần,valid,2016,2025,UG2021
+oegest_r10,10,42 weeks and over,Từ 42 tuần,valid,2016,2025,UG2021
+oegest_r10,99,Unknown,Không rõ,unknown,2016,2025,UG2021
+oegest_comb,99,Unknown,Không rõ,unknown,2016,2025,UG2021
+combgest,99,Unknown,Không rõ,unknown,2016,2025,UG2021
+dbwt,9999,Not stated birth weight,Không rõ cân nặng,unknown,2016,2025,UG2021
+bwtr4,1,0227-1499 grams,227-1499 g (VLBW),valid,2016,2025,UG2021
+bwtr4,2,1500-2499 grams,1500-2499 g,valid,2016,2025,UG2021
+bwtr4,3,2500-8165 grams,2500-8165 g,valid,2016,2025,UG2021
+bwtr4,4,Unknown or not stated,Không rõ,unknown,2016,2025,UG2021
+bwtr12,01,0227-0499 grams,0227-0499 g,valid,2016,2025,UG2021
+bwtr12,02,0500-0999 grams,0500-0999 g,valid,2016,2025,UG2021
+bwtr12,03,1000-1499 grams,1000-1499 g,valid,2016,2025,UG2021
+bwtr12,04,1500-1999 grams,1500-1999 g,valid,2016,2025,UG2021
+bwtr12,05,2000-2499 grams,2000-2499 g,valid,2016,2025,UG2021
+bwtr12,06,2500-2999 grams,2500-2999 g,valid,2016,2025,UG2021
+bwtr12,07,3000-3499 grams,3000-3499 g,valid,2016,2025,UG2021
+bwtr12,08,3500-3999 grams,3500-3999 g,valid,2016,2025,UG2021
+bwtr12,09,4000-4499 grams,4000-4499 g,valid,2016,2025,UG2021
+bwtr12,10,4500-4999 grams,4500-4999 g,valid,2016,2025,UG2021
+bwtr12,11,5000-8165 grams,5000-8165 g,valid,2016,2025,UG2021
+bwtr12,12,Not stated,Không rõ,unknown,2016,2025,UG2021
+sex,M,Male,Nam,valid,2016,2025,UG2021
+sex,F,Female,Nữ,valid,2016,2025,UG2021
+dplural,1,Single,Đơn thai,valid,2016,2025,UG2021
+dplural,2,Twin,Song thai,valid,2016,2025,UG2021
+dplural,3,Triplet,Tam thai,valid,2016,2025,UG2021
+dplural,4,Quadruplet or higher,Từ bốn thai,valid,2016,2025,UG2021
+setorder_r,1,1st,Con thứ 1,valid,2016,2025,UG2021
+setorder_r,2,2nd,Con thứ 2,valid,2016,2025,UG2021
+setorder_r,3,3rd,Con thứ 3,valid,2016,2025,UG2021
+setorder_r,4,4th,Con thứ 4,valid,2016,2025,UG2021
+setorder_r,5,5th to 16th,Con thứ 5-16,valid,2016,2025,UG2021
+setorder_r,9,Unknown or not stated (all singletons),Không rõ / đơn thai,unknown,2016,2025,UG2021
+restatus,1,Resident,"Cư dân (cùng bang, cùng hạt)",valid,2016,2025,UG2021
+restatus,2,Intrastate nonresident,"Khác hạt, cùng bang",valid,2016,2025,UG2021
+restatus,3,Interstate nonresident,Khác bang,valid,2016,2025,UG2021
+restatus,4,Foreign resident,Cư dân nước ngoài,valid,2016,2025,UG2021
+bfacil3,1,In hospital,Tại bệnh viện,valid,2016,2025,UG2021
+bfacil3,2,Not in hospital,Ngoài bệnh viện,valid,2016,2025,UG2021
+bfacil3,3,Unknown or not stated,Không rõ,unknown,2016,2025,UG2021
+mager9,1,Under 15 years,Dưới 15 tuổi,valid,2016,2025,UG2021
+mager9,2,15-19 years,15-19 tuổi,valid,2016,2025,UG2021
+mager9,3,20-24 years,20-24 tuổi,valid,2016,2025,UG2021
+mager9,4,25-29 years,25-29 tuổi,valid,2016,2025,UG2021
+mager9,5,30-34 years,30-34 tuổi,valid,2016,2025,UG2021
+mager9,6,35-39 years,35-39 tuổi,valid,2016,2025,UG2021
+mager9,7,40-44 years,40-44 tuổi,valid,2016,2025,UG2021
+mager9,8,45-49 years,45-49 tuổi,valid,2016,2025,UG2021
+mager9,9,50-54 years,50-54 tuổi,valid,2016,2025,UG2021
+mrace6,1,White (only),Da trắng (đơn chủng),valid,2016,2025,UG2021
+mrace6,2,Black (only),Da đen (đơn chủng),valid,2016,2025,UG2021
+mrace6,3,AIAN (only),Thổ dân Mỹ / Alaska (đơn chủng),valid,2016,2025,UG2021
+mrace6,4,Asian (only),Châu Á (đơn chủng),valid,2016,2025,UG2021
+mrace6,5,NHOPI (only),Thổ dân Hawaii / đảo Thái Bình Dương (đơn chủng),valid,2016,2025,UG2021
+mrace6,6,More than one race,Đa chủng tộc,valid,2016,2025,UG2021
+mraceimp,1,Unknown race imputed,"Chủng tộc không rõ, đã gán",valid,2016,2025,UG2021
+mraceimp,2,"All other races, formerly coded 09, imputed","Chủng tộc khác (mã cũ 09), đã gán",valid,2016,2025,UG2021
+mhisp_r,0,Non-Hispanic,Không phải Hispanic,valid,2016,2025,UG2021
+mhisp_r,1,Mexican,Mexico,valid,2016,2025,UG2021
+mhisp_r,2,Puerto Rican,Puerto Rico,valid,2016,2025,UG2021
+mhisp_r,3,Cuban,Cuba,valid,2016,2025,UG2021
+mhisp_r,4,Central and South American,Trung và Nam Mỹ,valid,2016,2025,UG2021
+mhisp_r,5,Other and unknown Hispanic origin,Hispanic khác / không rõ nhóm,valid,2016,2025,UG2021
+mhisp_r,9,Hispanic origin not stated,Không rõ gốc Hispanic,unknown,2016,2025,UG2021
+mracehisp,1,Non-Hispanic White (only),Da trắng không Hispanic,valid,2016,2025,UG2021
+mracehisp,2,Non-Hispanic Black (only),Da đen không Hispanic,valid,2016,2025,UG2021
+mracehisp,3,Non-Hispanic AIAN (only),Thổ dân Mỹ / Alaska không Hispanic,valid,2016,2025,UG2021
+mracehisp,4,Non-Hispanic Asian (only),Châu Á không Hispanic,valid,2016,2025,UG2021
+mracehisp,5,Non-Hispanic NHOPI (only),Thổ dân Hawaii / TBD không Hispanic,valid,2016,2025,UG2021
+mracehisp,6,Non-Hispanic more than one race,Đa chủng tộc không Hispanic,valid,2016,2025,UG2021
+mracehisp,7,Hispanic,Hispanic,valid,2016,2025,UG2021
+mracehisp,8,Origin unknown or not stated,Không rõ gốc,unknown,2016,2025,UG2021
+dmar,1,Married (Puerto Rico: yes),Đã kết hôn,valid,2016,2025,UG2021
+dmar,2,Unmarried,Chưa kết hôn,valid,2016,2025,UG2021
+meduc,1,8th grade or less,Lớp 8 trở xuống,valid,2016,2025,UG2021
+meduc,2,9th through 12th grade with no diploma,"Lớp 9-12, chưa tốt nghiệp",valid,2016,2025,UG2021
+meduc,3,High school graduate or GED completed,Tốt nghiệp THPT hoặc GED,valid,2016,2025,UG2021
+meduc,4,"Some college credit, but not a degree","Học cao đẳng/đại học, chưa có bằng",valid,2016,2025,UG2021
+meduc,5,"Associate degree (AA, AS)",Bằng cao đẳng (associate),valid,2016,2025,UG2021
+meduc,6,"Bachelor's degree (BA, AB, BS)",Cử nhân,valid,2016,2025,UG2021
+meduc,7,"Master's degree (MA, MS, MEng, MEd, MSW, MBA)",Thạc sĩ,valid,2016,2025,UG2021
+meduc,8,"Doctorate (PhD, EdD) or professional degree (MD, DDS, DVM, LLB, JD)",Tiến sĩ hoặc bằng chuyên môn,valid,2016,2025,UG2021
+meduc,9,Unknown,Không rõ,unknown,2016,2025,UG2021
+pay_rec,1,Medicaid,Medicaid,valid,2016,2025,UG2021
+pay_rec,2,Private insurance,Bảo hiểm tư,valid,2016,2025,UG2021
+pay_rec,3,Self pay,Tự chi trả,valid,2016,2025,UG2021
+pay_rec,4,Other,Khác,valid,2016,2025,UG2021
+pay_rec,9,Unknown,Không rõ,unknown,2016,2025,UG2021
+dmeth_rec,1,Vaginal,Sinh thường,valid,2016,2025,UG2021
+dmeth_rec,2,C-section,Sinh mổ,valid,2016,2025,UG2021
+dmeth_rec,9,Unknown,Không rõ,unknown,2016,2025,UG2021
+_yn_item,Y,Yes,Có,valid,2016,2025,UG2021
+_yn_item,N,No,Không,valid,2016,2025,UG2021
+_yn_item,U,Unknown or not stated,Không rõ,unknown,2016,2025,UG2021
+_yn_item,X,Not applicable,Không áp dụng,not_applicable,2016,2025,UG2021

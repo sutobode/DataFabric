@@ -12,6 +12,10 @@ exclude_rules = structure.column_order, capitalisation.functions
 apply_dbt_builtins = True
 load_macros_from_path = transform/dbt/macros
 
+[sqlfluff:templater:jinja:context]
+# dbt context variables that apply_dbt_builtins does not mock.
+invocation_id = sqlfluff-lint
+
 [sqlfluff:rules:capitalisation.keywords]
 capitalisation_policy = upper
 
