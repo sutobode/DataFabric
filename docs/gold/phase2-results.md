@@ -1,6 +1,6 @@
 # Phase 2 — Gold Foundation: triển khai và kiểm chứng
 
-**Hiện tại: Foundation 2021 đã qua acceptance kỹ thuật**, candidate `lakehouse.gold_test_2021_batch_01`, trạng thái `candidate_validated_not_published`. Blocker version và memory phía dưới là lịch sử. Không có bảng serving/pointer trong `lakehouse.gold`. Xem kết quả bounded build và benchmark ở cuối tài liệu.
+**Hiện tại: Phase 2B, Foundation 2021–2024 đã qua acceptance kỹ thuật**, candidate duy nhất `lakehouse.gold_test_history_2021_2024_01`, trạng thái `candidate_validated_not_published`. Candidate 2021 cũ được giữ nguyên. Các kết quả Phase 2 bên dưới là lịch sử; kết quả hiện hành ở mục Phase 2B cuối tài liệu. Không kích hoạt publication.
 
 ## Phạm vi đã có
 
@@ -138,3 +138,85 @@ Trade-off: lọc prefix không phải partition pruning của file Parquet hiệ
 `C:\Users\Asus\AppData\Local\Temp\opencode\gold_2021_batch_01\`: `inputs.json` (validated/not published, snapshots, actual code, versions, counts, step times), `03_build_normal/target/run_results.json`, `03_build_normal/query-stats.json` (đủ 16 write queries), logs acceptance. Fixture tương ứng ở `gold_batch_fixture_01\`. Plans: `gold_fact_plan_before.txt`, `gold_fact_plan_binary.txt`, `gold_fact_plan_batch.txt` cùng thư mục temp cha.
 
 Foundation 2021 **sẵn sàng review nghiệm thu kỹ thuật**; không đồng nghĩa approved/published business release. Tiếp theo: duyệt các OPEN nghiệp vụ, chuyển evidence tới nơi lưu bền vững được duyệt, rồi thiết kế publication/mart. Không mở thêm năm hoặc tự xóa các candidate thử.
+
+## Phase 2B — Full Historical Foundation 2021–2024
+
+### Triển khai và safety
+
+- Runner nhận `--years 2021 2022 2023 2024` (mặc định vẫn `[2021]`), từ chối năm ngoài miền, danh sách rỗng, trùng hoặc không tăng dần. Một namespace mới, **một publication_id** cho toàn release.
+- Dimensions lấy toàn bộ các năm đã chọn. Fact dùng **year × hex-prefix**, 64 batch tuần tự; chỉ batch đầu CTAS, 63 batch sau INSERT vào candidate vừa tạo. Giữ partition `(publication_id,data_year)`, memory/session settings và toàn bộ version/snapshot gates.
+- Preflight, exact key checks và source preservation lặp từng năm với số dòng chuẩn riêng. Kiểm năm ngoài phạm vi/NULL, count từng năm, publication ID, FK, labels và timestamp vẫn bắt buộc. Exact equality mỗi năm cộng kiểm coverage/count toàn bộ bảo đảm equality/uniqueness toàn release, không dùng sampling.
+- Thêm đối soát dimensions hai chiều bằng EXCEPT với thành viên/nhãn thực từ pinned Silver; không giả định số members trước khi chạy. Fixture cố ý có cùng key ở nhiều năm để bắt join bỏ `data_year`, và nhãn học vấn đổi hiệu lực từ 2022.
+- Metric collector đọc Trino API trong lúc build để giữ đủ thống kê của **64** write queries trước khi query history bị loại bỏ. Không đổi cấu hình hạ tầng.
+
+### Kết quả thực tế
+
+Namespace: **`lakehouse.gold_test_history_2021_2024_01`**. Publication ID: **`gold_test_history_2021_2024_01`**.
+
+| Năm | Fact rows thực = Silver | Month members thực | Education members thực | Ineligible education còn value |
+|---|---:|---:|---:|---:|
+| 2021 | 3.693.386 | 12 | 18 | 5.240 |
+| 2022 | 3.699.040 | 12 | 18 | 7.802 |
+| 2023 | 3.627.522 | 12 | 18 | 8.473 |
+| 2024 | 3.661.098 | 12 | 18 | 8.883 |
+| **Tổng** | **14.681.046** | **48** | **72** | **30.398** |
+
+- **Ba models build thành công, 48/48 schema tests đạt.** Đã chạy lại đủ 48 tests khi nghiệm thu chỉ đọc, không nhân đôi số tests độc lập trong báo cáo.
+- Full acceptance **đạt**: exact b/m/f key equality và multiplicity từng năm/toàn bộ; không duplicate/orphan/missing keys; per-year/global counts; FK; dimension coverage/labels đúng năm; mọi mapped values/statuses/lineage và publication consistency.
+- Chỉ có 2021–2024, không có 2025. Giữ nguyên `silver_contract_version=0.1.4` và source-imputation/missing statuses. 30.398 ca ở cột cuối không bị null/clean lại hoặc coi eligible.
+- Cả ba snapshots/schema fingerprints Silver không đổi; cả ba snapshots candidate cũng không đổi trong lần nghiệm thu chỉ đọc. Fact snapshot sau nghiệm thu: **804635036927490179**.
+- Không tạo bảng serving/pointer hoặc cập nhật publication. Không sửa/xóa các candidates cũ.
+
+### Lỗi acceptance và cách hoàn tất an toàn
+
+Sau khi ghi đủ 64 batch và schema tests đã đạt, truy vấn FK/outcome quét **bốn năm cùng lúc** vượt 512 MB/query: TableScan page source 358 MB, Exchange 69,78 MB, LazyOutputBuffer 61,03 MB; allocated 509,17 MB + yêu cầu 8 MB. Đây là lỗi resource của SELECT kiểm tra, không phải thiếu batch hoặc sai dữ liệu.
+
+Đã chia **cùng các điều kiện FK/outcome** thành bốn SELECT theo năm. Không nới ngưỡng/giảm độ phủ. Runner thêm `--validate-built-manifest` chỉ để kiểm tra đọc trên candidate **đã có bằng chứng build hoàn tất**:
+
+1. Namespace phải tồn tại, mode Silver, đúng package, years, publication và pinned inputs của manifest gốc.
+2. Manifest/run_results phải chứng minh đúng một build thành công, đủ ba models và mọi tests build pass. Build dở hoặc lỗi ghi bị từ chối; phải dùng namespace mới, không resume.
+3. Chỉ chạy parse, read-only preflight, dbt tests và acceptance; không `run/build`, không INSERT/CTAS. Giữ `gold_loaded_at` gốc.
+4. Ghi evidence vào **thư mục mới**; kiểm snapshots candidate trước/sau giống nhau. Không sửa manifest thất bại ban đầu hoặc bảng candidate.
+
+Lần chỉ đọc hoàn tất thành công. Vì vậy **không phải rebuild/ghi đè candidate**, và không replay batch nào. Đây không phải cơ chế tiếp tục tải dữ liệu sau một build partial.
+
+### Tests an toàn
+
+- Fixture bốn năm `gold_test_history_fixture_01`: **40 fact / 4 month / 32 education rows**, 48 schema tests và full acceptance đạt.
+- Negative cases: thiếu key chỉ ở năm cuối, key thiếu/trùng, lineage, nhãn overlap, key không canonical, evidence/version sai, publication sai đều bị chặn.
+- Ngắt cố ý ở **2024 batch 3**: candidate riêng còn **36/40 rows**; acceptance từ chối, retry bị chặn và snapshot không đổi. Không tự cleanup.
+- Host unit tests **5/5**: schema isolation, years validation, yêu cầu bằng chứng completed build cho read-only retry. Ruff lint/format và whitespace checks đạt; SQLFluff chưa có trên host như các pha trước.
+
+### Benchmark quan sát (không reset cache)
+
+| Năm | Batch | Tổng rows đã ghi | Tổng elapsed write queries | Peak query memory lớn nhất |
+|---|---:|---:|---:|---:|
+| 2021 | 16 | 3.693.386 | 110,62 s | 151.743.288 B ≈ 144,7 MiB |
+| 2022 | 16 | 3.699.040 | 93,06 s | 171.612.864 B ≈ 163,7 MiB |
+| 2023 | 16 | 3.627.522 | 90,12 s | 137.904.196 B ≈ 131,5 MiB |
+| 2024 | 16 | 3.661.098 | 88,95 s | 154.220.860 B ≈ 147,1 MiB |
+| **Toàn bộ** | **64** | **14.681.046** | **382,75 s** | **163,7 MiB**, dưới trần 512 MB |
+
+Tất cả 64 write queries có trạng thái FINISHED trong evidence. Tổng physical input của write queries **26.106.949.312 B ≈ 24,31 GiB** (do quét lại theo prefix, chưa tính kiểm chứng).
+
+- Preflight ban đầu: **512,341 s**.
+- Toàn dbt build + schema tests: **900,472 s (~15 phút)**; riêng fact model **884,054 s**, gồm preflight lặp và reconciliation.
+- Lượt acceptance bị resource error: **179,666 s**, không tính là pass.
+- Nghiệm thu chỉ đọc: preflight **401,943 s**, 48 schema tests **14,938 s**, full acceptance **914,266 s (~15 phút 14 s)**; parse **7,047 s**.
+- Các số là elapsed quan sát của từng subprocess/query, không phải benchmark nhiều lần hoặc RSS container. Không thay đổi memory limits; không cộng peak memory các batch tuần tự.
+
+### Evidence, chạy lại và readiness Phase 3
+
+Host evidence dưới `C:\Users\Asus\AppData\Local\Temp\opencode\`:
+
+- `gold_history_fixture_01\`: fixture/failure-injection results.
+- `gold_history_2021_2024_01\`: build đủ 64 batch, schema results, query stats; manifest **giữ trạng thái thất bại của acceptance đầu tiên**.
+- **`gold_history_2021_2024_validation_02\inputs.json`**: evidence nghiệm thu mới, `candidate_validated_not_published`; liên kết manifest build gốc, counts theo năm/toàn bộ, DQ, source snapshots và candidate snapshots trước/sau. Đây là kết quả hiện hành, không đọc trạng thái cũ như kết luận cuối.
+
+Lệnh build cho một namespace/evidence directory **mới** (không chạy lại vào namespace hiện có):
+
+```powershell
+docker compose run --rm --no-deps -v 'C:\DataFabricPackages\gold-evidence:/evidence' --entrypoint python airflow -m transform.jobs.gold_foundation --mode silver --years 2021 2022 2023 2024 --schema gold_test_history_new --evidence-dir /evidence/history_new --package-sha256 <checksum-da-xac-minh> --code-commit <git-head-40-ky-tu>
+```
+
+**Sẵn sàng làm Phase 3 Data Marts trên candidate lịch sử đã nghiệm thu kỹ thuật.** Không còn blocker kỹ thuật của Foundation. Các OPEN về cohort/KPI, missingness và suppression structural-zero cần M4/M6 duyệt trước mart công bố; publication/retention evidence vẫn chưa kích hoạt. Cần lưu evidence ở vị trí bền vững trước publication, không tự nâng trạng thái candidate thành release đã publish.

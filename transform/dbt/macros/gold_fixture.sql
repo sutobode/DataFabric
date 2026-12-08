@@ -3,7 +3,8 @@
     {% set fault = var('gold_fixture_fault', '') %}
     {% if name == 'ref__nchs_code' %}
         SELECT * FROM (VALUES
-            ('meduc', '6', 'Bachelor', CAST(NULL AS VARCHAR), 2021, 2024),
+            ('meduc', '6', 'Bachelor', CAST(NULL AS VARCHAR), 2021, 2021),
+            ('meduc', '6', 'Bachelor revised', CAST(NULL AS VARCHAR), 2022, 2024),
             ('meduc', '3', 'High school', 'Trung hoc', 2021, 2024)
             {% if fault == 'label_overlap' %}, ('meduc', '6', 'Overlap', 'Overlap', 2021, 2021){% endif %}
         ) AS r(variable, code, label_en, label_vi, valid_from_year, valid_to_year)
@@ -29,9 +30,9 @@
             {% endif %}
         )
         SELECT {{ 'LOWER' if fault == 'noncanonical_key' else '' }}(TO_HEX(SHA256(TO_UTF8(record_key)))) AS record_key,
-            2021 AS data_year,
+            y.data_year,
             {% if name == 'birth_event' %}
-                2021 AS birth_year, 1 AS birth_month,
+                y.data_year AS birth_year, 1 AS birth_month,
                 CASE WHEN record_key = 'j' THEN 'TERRITORY' ELSE 'US' END AS geo_scope,
                 CASE WHEN record_key = 'j' THEN 'PR' END AS territory_code,
                 CASE WHEN record_key = 'i' THEN '4' ELSE '1' END AS residence_status,
@@ -61,6 +62,11 @@
             'fixture://synthetic' AS _source_file,
             CAST(NULL AS BIGINT) AS _source_line,
             TIMESTAMP '2026-12-07 00:00:00.000000 UTC' AS _silver_loaded_at
-        FROM selected
+        FROM selected CROSS JOIN (
+            VALUES {% for year in var('data_years', [2021]) %}({{ year }}){{ ', ' if not loop.last }}{% endfor %}
+        ) AS y(data_year)
+        {% if name == 'maternal_factor' and fault == 'missing_last_year' %}
+            WHERE NOT (y.data_year = {{ var('data_years', [2021])[-1] }} AND record_key = 'b')
+        {% endif %}
     {% endif %}
 {% endmacro %}

@@ -3,7 +3,7 @@
 WITH categories AS (
     SELECT DISTINCT data_year, mother_education, mother_education_status
     FROM {{ gold_input('maternal_factor') }}
-    WHERE data_year = 2021
+    WHERE data_year IN ({{ var('data_years', [2021]) | join(', ') }})
 )
 
 SELECT

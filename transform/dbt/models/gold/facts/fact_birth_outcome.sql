@@ -21,7 +21,8 @@ FROM {{ gold_input('birth_event') }} AS b
 INNER JOIN {{ gold_input('maternal_factor') }} AS m
     -- Lossless for the uppercase 64-hex domain enforced by preflight. Preserve b.record_key.
     ON b.data_year = m.data_year AND FROM_HEX(b.record_key) = FROM_HEX(m.record_key)
-WHERE b.data_year = 2021 AND m.data_year = 2021
+WHERE b.data_year = CAST('__GOLD_DATA_YEAR__' AS INTEGER)
+    AND m.data_year = CAST('__GOLD_DATA_YEAR__' AS INTEGER)
     -- Replaced only by the create-only materialization, exhaustively for 0..F.
     AND SUBSTR(b.record_key, 1, 1) = '__GOLD_HEX_BUCKET__'
     AND SUBSTR(m.record_key, 1, 1) = '__GOLD_HEX_BUCKET__'

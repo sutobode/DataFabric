@@ -45,7 +45,8 @@ models:
 
   - name: fact_birth_outcome
     description: >
-      Unpublished 2021 birth-record candidate. Exact key uniqueness and source equality
+      Unpublished birth-record candidate for explicitly selected years in 2021-2024.
+      Exact key uniqueness and source equality
       are checked by gold_acceptance in bounded buckets, not approximate checksums.
       record_key is not a persistent person identifier. Source values/statuses are preserved.
     columns:

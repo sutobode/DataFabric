@@ -1,5 +1,7 @@
 # Tương thích Silver nhập sẵn với Gold Foundation
 
+**Phase 2B:** cùng artifact và ba snapshot IDs dưới đây đã qua đầy đủ preflight, schema tests và exact acceptance **cho từng năm 2021–2024** trong `gold_test_history_2021_2024_01`. Phạm vi tương thích Foundation nay bao gồm cả bốn năm, không mở thêm version/package/snapshots. Các mục dưới giữ bằng chứng review 2021 ban đầu; kết quả lịch sử hiện hành ở [phase2-results.md](phase2-results.md), mục Phase 2B.
+
 **Cập nhật sau review:** lỗi memory ở lần build lịch sử bên dưới đã được giải quyết bằng bounded loading; candidate `gold_test_2021_batch_01` đã qua full acceptance, vẫn chưa publish. Xem [phase2-results.md](phase2-results.md). Version/snapshot gate của review này không bị nới thêm.
 
 ## Kết luận và giới hạn

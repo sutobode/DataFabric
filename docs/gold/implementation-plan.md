@@ -1,5 +1,7 @@
 # Gold Phase 1 — Kế hoạch triển khai
 
+**Cập nhật Phase 2B:** dimensions/fact 2021–2024 đã build và qua full acceptance trong một candidate mới, chưa publish. Các bước 2–5 và phần mở rộng foundation của bước 8 đã thực hiện; marts và publication vẫn là việc tiếp theo. Kết quả, memory và evidence xem [phase2-results.md](phase2-results.md), mục Phase 2B.
+
 Thiết kế: [architecture.md](architecture.md), schema chính xác: [contracts.md](contracts.md). Phase 2 đã hiện thực foundation candidate và kiểm thử fixtures; chưa publish hoặc tạo mart. Xem lệnh chạy và kết quả thực tại [phase2-results.md](phase2-results.md). Không cần rebuild hoặc khôi phục Bronze.
 
 ## 1. Các bước nhỏ và tiêu chí hoàn thành

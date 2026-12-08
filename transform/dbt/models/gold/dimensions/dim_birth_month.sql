@@ -7,4 +7,4 @@ SELECT DISTINCT
     b.birth_month,
     CAST(FLOOR((b.birth_month - 1) / 3.0) + 1 AS INTEGER) AS birth_quarter
 FROM {{ gold_input('birth_event') }} AS b
-WHERE b.data_year = 2021
+WHERE b.data_year IN ({{ var('data_years', [2021]) | join(', ') }})

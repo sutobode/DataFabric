@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.request
 from datetime import UTC, datetime
@@ -28,6 +29,7 @@ REVIEWED_PACKAGE_SHA256 = "8bbd2e76c3ced67d2d32c5330b4eec83ffa2fb047a064334b5916
 FAULTS = {
     "noncanonical_key": "Non-canonical record_key; binary join is unsafe",
     "missing_maternal": "Exact key/multiplicity failure",
+    "missing_last_year": "Exact key/multiplicity failure",
     "duplicate_maternal": "Exact key/multiplicity failure",
     "lineage": "Silver lineage/status/year invariant failed",
     "label_overlap": "Education label coverage/overlap failed",
@@ -37,6 +39,26 @@ FAULTS = {
 def validate_schema(schema: str) -> None:
     if not re.fullmatch(r"gold_test_[a-z0-9_]+", schema):
         raise ValueError("Only a fresh gold_test_* schema is allowed")
+
+
+def validate_years(years: list[int]) -> None:
+    if (
+        not years
+        or any(type(year) is not int or year not in range(2021, 2025) for year in years)
+        or years != sorted(set(years))
+    ):
+        raise ValueError("Years must be nonempty, unique, ascending integers in 2021..2024")
+
+
+def completed_build_step(manifest: dict[str, Any]) -> str:
+    builds = [
+        step["name"]
+        for step in manifest["steps"]
+        if "_build_" in step["name"] and step["returncode"] == 0
+    ]
+    if len(builds) != 1:
+        raise ValueError("No unique completed build; incomplete candidates require a fresh schema")
+    return builds[0]
 
 
 def main() -> None:
@@ -49,8 +71,12 @@ def main() -> None:
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--package-sha256", default="")
     parser.add_argument("--code-commit", required=True)
+    parser.add_argument("--years", nargs="+", type=int, default=[2021])
+    parser.add_argument("--validate-built-manifest", type=Path)
     args = parser.parse_args()
     validate_schema(args.schema)
+    validate_years(args.years)
+    year_sql = ", ".join(map(str, args.years))
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_commit):
         raise ValueError(
             "code-commit must be the full reviewed Git commit; working diff saved separately"
@@ -72,8 +98,11 @@ def main() -> None:
     schema_check = (
         f"SELECT schema_name FROM information_schema.schemata WHERE schema_name = '{args.schema}'"
     )
-    if query(schema_check):
-        raise RuntimeError("Candidate schema already exists; refusing any build")
+    validation_only = args.validate_built_manifest is not None
+    if bool(query(schema_check)) != validation_only:
+        raise RuntimeError(
+            "Build requires a fresh schema; read-only validation requires an existing one"
+        )
     args.evidence_dir.mkdir(parents=True, exist_ok=False)
     variables: dict[str, Any] = {
         "gold_enabled": True,
@@ -82,7 +111,7 @@ def main() -> None:
         "gold_input_mode": args.mode,
         "gold_package_sha256": args.package_sha256,
         "gold_loaded_at": datetime.now(UTC).isoformat(),
-        "data_years": [2021],
+        "data_years": args.years,
     }
 
     def capture_inputs() -> dict[str, Any]:
@@ -107,6 +136,46 @@ def main() -> None:
 
     inputs = capture_inputs() if args.mode == "silver" else {}
     variables["gold_snapshots"] = {name: info["snapshot_id"] for name, info in inputs.items()}
+    candidate_snapshots_before = None
+
+    def capture_candidate_snapshots() -> dict[str, Any]:
+        return {
+            model: query(
+                f"SELECT snapshot_id FROM {args.schema}.\"{model}$refs\" WHERE name = 'main'"
+            )
+            for model in MODELS
+        }
+
+    if validation_only:
+        previous = json.loads(args.validate_built_manifest.read_text(encoding="utf-8"))
+        if (
+            args.mode != "silver"
+            or previous["inputs"] != inputs
+            or previous["package_sha256"] != args.package_sha256
+            or previous["variables"]["gold_candidate_schema"] != args.schema
+            or previous["variables"]["gold_publication_id"] != args.schema
+            or previous["variables"]["data_years"] != args.years
+        ):
+            raise RuntimeError("Read-only validation must use the exact built candidate and inputs")
+        results_path = (
+            args.validate_built_manifest.parent
+            / completed_build_step(previous)
+            / "target/run_results.json"
+        )
+        results = json.loads(results_path.read_text(encoding="utf-8"))["results"]
+        built_models = {
+            result["unique_id"].split(".")[-1]
+            for result in results
+            if result["unique_id"].startswith("model.") and result["status"] == "success"
+        }
+        if built_models != set(MODELS) or any(
+            result["status"] not in ("success", "pass") for result in results
+        ):
+            raise RuntimeError(
+                "Build evidence is not complete/successful; no read-only acceptance retry"
+            )
+        variables["gold_loaded_at"] = previous["variables"]["gold_loaded_at"]
+        candidate_snapshots_before = capture_candidate_snapshots()
     manifest = {
         "state": "candidate_unvalidated",
         "variables": variables,
@@ -118,13 +187,16 @@ def main() -> None:
         "silver_row_versions": {
             table: query(
                 f"SELECT DISTINCT silver_contract_version FROM silver.{table} "
-                f"FOR VERSION AS OF {inputs[table]['snapshot_id']} WHERE data_year = 2021"
+                f"FOR VERSION AS OF {inputs[table]['snapshot_id']} WHERE data_year IN ({year_sql})"
             )
             for table in TABLES[:2]
         }
         if args.mode == "silver"
         else {},
         "publication_created": False,
+        "validation_only": validation_only,
+        "built_manifest": str(args.validate_built_manifest) if validation_only else None,
+        "candidate_snapshots_before": candidate_snapshots_before,
     }
     manifest_path = args.evidence_dir / "inputs.json"
     manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
@@ -165,6 +237,42 @@ def main() -> None:
             "DBT_TARGET_PATH": str(step / "target"),
             "DBT_LOG_PATH": str(step / "logs"),
         }
+        # Preserve completed batch metrics before Trino's bounded query history evicts them.
+        observed: dict[str, Any] = {}
+        stop_metrics = threading.Event()
+        base_url = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query"
+
+        def read_json(url: str) -> dict[str, Any] | list[dict[str, Any]]:
+            request = urllib.request.Request(url, headers={"X-Trino-User": "dbt"})  # noqa: S310
+            with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+                return json.load(response)
+
+        def collect_write_metrics() -> None:
+            while not stop_metrics.is_set():
+                try:
+                    for item in read_json(base_url):
+                        query_id = item["queryId"]
+                        sql = item.get("query", "")
+                        if (
+                            query_id not in observed
+                            and f'."{current["gold_candidate_schema"]}".' in sql
+                            and item.get("state") in ("FINISHED", "FAILED")
+                            and re.search(r"\b(CREATE TABLE|INSERT INTO)\b", sql)
+                        ):
+                            info = read_json(base_url + "/" + query_id)
+                            observed[query_id] = {
+                                "query_id": query_id,
+                                "query": info.get("query"),
+                                "queryStats": info.get("queryStats"),
+                                "state": info.get("state"),
+                            }
+                except (OSError, ValueError):
+                    pass  # Diagnostics only; SQL/acceptance still determines success.
+                stop_metrics.wait(2)
+
+        monitor = threading.Thread(target=collect_write_metrics, daemon=True)
+        if arguments[0] in ("build", "run"):
+            monitor.start()
         started = time.monotonic()
         result = subprocess.run(  # noqa: S603 -- fixed dbt command, no shell
             [
@@ -184,21 +292,25 @@ def main() -> None:
             stderr=subprocess.STDOUT,
             check=False,
         )
+        elapsed = time.monotonic() - started
+        stop_metrics.set()
+        if monitor.is_alive():
+            monitor.join(timeout=12)
         manifest["steps"].append(
             {
                 "name": step.name,
-                "elapsed_seconds": round(time.monotonic() - started, 3),
+                "elapsed_seconds": round(elapsed, 3),
                 "returncode": result.returncode,
             }
         )
         # Read-only diagnostics; unavailable/expired query stats do not change acceptance.
-        diagnostics = []
+        diagnostics = list(observed.values())
         log = step / "logs/dbt.log"
         if log.exists():
             ids = re.findall(r"Trino query id: (\w+)", log.read_text(encoding="utf-8"))
             base_url = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query"
             try:
-                request = urllib.request.Request(base_url, headers={"X-Trino-User": "dbt"})
+                request = urllib.request.Request(base_url, headers={"X-Trino-User": "dbt"})  # noqa: S310
                 with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
                     recent = json.load(response)
                 ids.extend(
@@ -210,6 +322,8 @@ def main() -> None:
             except (OSError, ValueError) as exc:
                 diagnostics.append({"listing_unavailable": str(exc)})
             for query_id in dict.fromkeys(ids):
+                if query_id in observed:
+                    continue
                 url = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query/{query_id}"
                 try:
                     request = urllib.request.Request(url, headers={"X-Trino-User": "dbt"})
@@ -273,6 +387,7 @@ def main() -> None:
                 "gold_candidate_schema": interrupted_schema,
                 "gold_publication_id": interrupted_schema,
                 "gold_fixture_stop_after_bucket": "3",
+                "gold_fixture_stop_year": args.years[-1],
             }
             run_dbt(
                 ["run", "--select", "fact_birth_outcome", "--threads", "1"],
@@ -281,7 +396,7 @@ def main() -> None:
             )
             partial_rows = query(f"SELECT COUNT(*) FROM {interrupted_schema}.fact_birth_outcome")
             partial_count = partial_rows[0][0]
-            if not 0 < partial_count < 10:
+            if not 10 * (len(args.years) - 1) < partial_count < 10 * len(args.years):
                 raise RuntimeError("Interruption fixture did not create a partial candidate")
             partial_snapshot_sql = (
                 f'SELECT snapshot_id FROM {interrupted_schema}."fact_birth_outcome$refs" '
@@ -306,10 +421,13 @@ def main() -> None:
                 "snapshot_unchanged": True,
             }
         run_dbt(["run-operation", "gold_preflight"])
-        # Preflight must be read-only, including negative cases.
-        if query(schema_check):
-            raise RuntimeError("Unexpected schema created during read-only preflight")
-        run_dbt(["build", "--select", *MODELS, "--threads", "1"])
+        if not validation_only:
+            # Preflight must be read-only, including negative cases.
+            if query(schema_check):
+                raise RuntimeError("Unexpected schema created during read-only preflight")
+            run_dbt(["build", "--select", *MODELS, "--threads", "1"])
+        else:
+            run_dbt(["test", "--select", *MODELS, "--threads", "1"])
         expected_models = yaml.safe_load(
             (project_path / "models/gold/schema.yml").read_text(encoding="utf-8")
         )["models"]
@@ -332,19 +450,34 @@ def main() -> None:
         snapshot_check = (
             f"SELECT snapshot_id FROM {args.schema}.\"dim_birth_month$refs\" WHERE name = 'main'"
         )
-        before = query(snapshot_check)
-        run_dbt(
-            ["run", "--select", "dim_birth_month", "--threads", "1"],
-            expected_error="Refusing existing candidate",
-        )
-        after = query(snapshot_check)
-        if before != after:
-            raise RuntimeError("Existing candidate changed during refusal test")
+        if not validation_only:
+            before = query(snapshot_check)
+            run_dbt(
+                ["run", "--select", "dim_birth_month", "--threads", "1"],
+                expected_error="Refusing existing candidate",
+            )
+            after = query(snapshot_check)
+            if before != after:
+                raise RuntimeError("Existing candidate changed during refusal test")
+        elif capture_candidate_snapshots() != candidate_snapshots_before:
+            raise RuntimeError("Candidate changed during read-only validation")
+        manifest["candidate_snapshots_after"] = capture_candidate_snapshots()
         if args.mode == "silver" and capture_inputs() != inputs:
             raise RuntimeError("Silver changed during run; candidate cannot be accepted")
         manifest["counts"] = {
             model: query(f"SELECT COUNT(*) FROM {args.schema}.{model}")[0][0] for model in MODELS
         }
+        manifest["counts_by_year"] = {
+            model: query(
+                f"SELECT {'birth_year' if model == 'dim_birth_month' else 'data_year'}, COUNT(*) "
+                f"FROM {args.schema}.{model} GROUP BY 1 ORDER BY 1"
+            )
+            for model in MODELS
+        }
+        manifest["education_ineligible_with_value"] = query(
+            f"SELECT data_year, COUNT(*) FROM {args.schema}.fact_birth_outcome "
+            "WHERE NOT is_education_eligible AND mother_education IS NOT NULL GROUP BY 1 ORDER BY 1"
+        )
         manifest["state"] = "candidate_validated_not_published"
         print(json.dumps({"state": manifest["state"], "counts": manifest["counts"]}), flush=True)
     except Exception as exc:

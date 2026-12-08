@@ -5,9 +5,15 @@
           or not modules.re.fullmatch('[a-z0-9_]+', publication) %}
         {{ exceptions.raise_compiler_error('Gold requires an isolated gold_test_* schema and publication ID') }}
     {% endif %}
-    {% if var('data_years', [2021]) != [2021] or var('table_prefix', '') != '' %}
-        {{ exceptions.raise_compiler_error('Foundation supports only [2021], without table_prefix') }}
+    {% set years = var('data_years', [2021]) %}
+    {% if not years or years != (years | unique | sort) or var('table_prefix', '') != '' %}
+        {{ exceptions.raise_compiler_error('Years must be nonempty, unique, ascending; no table_prefix') }}
     {% endif %}
+    {% for year in years %}
+        {% if year is not integer or year not in [2021, 2022, 2023, 2024] %}
+            {{ exceptions.raise_compiler_error('Foundation years must be integers in 2021..2024') }}
+        {% endif %}
+    {% endfor %}
     {% if var('gold_input_mode', '') not in ['fixture', 'silver'] %}
         {{ exceptions.raise_compiler_error('gold_input_mode must be fixture or silver') }}
     {% endif %}
@@ -87,47 +93,56 @@
 {% macro gold_key_checks(include_fact=false) %}
     {# Full keyspace, exact counts, bounded memory. No hashing-based equality shortcut. #}
     {% set buckets = 16 if var('gold_input_mode') == 'silver' else 1 %}
+    {% for year in var('data_years', [2021]) %}
     {% for bucket in range(buckets) %}
         {% set sql %}
             WITH keys AS (
                 SELECT record_key, data_year, 1 AS b, 0 AS m, 0 AS f
-                FROM {{ gold_input('birth_event') }} WHERE data_year = 2021
+                FROM {{ gold_input('birth_event') }} WHERE data_year = {{ year }}
                 UNION ALL
                 SELECT record_key, data_year, 0, 1, 0
-                FROM {{ gold_input('maternal_factor') }} WHERE data_year = 2021
+                FROM {{ gold_input('maternal_factor') }} WHERE data_year = {{ year }}
                 {% if include_fact %}
                     UNION ALL
                     SELECT record_key, data_year, 0, 0, 1 FROM {{ ref('fact_birth_outcome') }}
+                    WHERE data_year = {{ year }}
                 {% endif %}
             )
             SELECT record_key, data_year, SUM(b), SUM(m), SUM(f)
             FROM keys
             WHERE MOD(CRC32(TO_UTF8(COALESCE(record_key, ''))), {{ buckets }}) = {{ bucket }}
             GROUP BY record_key, data_year
-            HAVING record_key IS NULL OR data_year <> 2021 OR SUM(b) <> 1 OR SUM(m) <> 1
+            HAVING record_key IS NULL OR data_year <> {{ year }} OR SUM(b) <> 1 OR SUM(m) <> 1
                 {% if include_fact %} OR SUM(f) <> 1 {% endif %}
             LIMIT 1
         {% endset %}
-        {% do gold_assert_empty(sql, 'Exact key/multiplicity failure, bucket ' ~ bucket) %}
+        {% do gold_assert_empty(sql, 'Exact key/multiplicity failure, year ' ~ year ~ ', bucket ' ~ bucket) %}
     {% endfor %}
+    {% endfor %}
+{% endmacro %}
+
+{% macro gold_expected_rows(year) %}
+    {% set counts = {2021: 3693386, 2022: 3699040, 2023: 3627522, 2024: 3661098} %}
+    {{ return(10 if var('gold_input_mode') == 'fixture' else counts[year]) }}
 {% endmacro %}
 
 {% macro gold_preflight() %}
     {% do gold_validate_candidate() %}
     {% do gold_low_memory() %}
+    {% do gold_key_checks() %}
+    {% for year in var('data_years', [2021]) %}
     {% for name in ['birth_event', 'maternal_factor'] %}
         {% set sql %}
-            SELECT record_key FROM {{ gold_input(name) }} WHERE data_year = 2021
+            SELECT record_key FROM {{ gold_input(name) }} WHERE data_year = {{ year }}
                 AND (record_key IS NULL OR NOT REGEXP_LIKE(record_key, '^[0-9A-F]{64}$')) LIMIT 1
         {% endset %}
         {% do gold_assert_empty(sql, 'Non-canonical record_key; binary join is unsafe') %}
     {% endfor %}
-    {% do gold_key_checks() %}
     {% set sql %}
-        SELECT COUNT(*) AS n FROM {{ gold_input('birth_event') }} WHERE data_year = 2021
-        HAVING COUNT(*) <> {{ 10 if var('gold_input_mode') == 'fixture' else 3693386 }}
+        SELECT COUNT(*) AS n FROM {{ gold_input('birth_event') }} WHERE data_year = {{ year }}
+        HAVING COUNT(*) <> {{ gold_expected_rows(year) }}
     {% endset %}
-    {% do gold_assert_empty(sql, '2021 input count mismatch') %}
+    {% do gold_assert_empty(sql, 'Input count mismatch: ' ~ year) %}
     {% set buckets = 16 if var('gold_input_mode') == 'silver' else 1 %}
     {% for bucket in range(buckets) %}
     {% set sql %}
@@ -135,7 +150,7 @@
             {% for name in ['birth_event', 'maternal_factor'] %}
                 SELECT record_key, source_system, source_file_kind, _source_version,
                     _batch_id, source_row_hash, silver_contract_version
-                FROM {{ gold_input(name) }} WHERE data_year = 2021
+                FROM {{ gold_input(name) }} WHERE data_year = {{ year }}
                     AND MOD(CRC32(TO_UTF8(record_key)), {{ buckets }}) = {{ bucket }}
                 {% if not loop.last %} UNION ALL {% endif %}
             {% endfor %}
@@ -151,7 +166,7 @@
     {% endfor %}
     {% set sql %}
         SELECT m.record_key FROM {{ gold_input('maternal_factor') }} AS m
-        WHERE m.data_year = 2021 AND (
+        WHERE m.data_year = {{ year }} AND (
             m.mother_education_status IS NULL
             OR m.mother_education_status NOT IN ('valid', 'imputed', 'unknown', 'not_reported',
                 'not_applicable', 'invalid', 'not_in_layout')
@@ -162,7 +177,7 @@
     {% do gold_assert_empty(sql, 'Silver lineage/status/year invariant failed') %}
     {% set sql %}
         SELECT record_key FROM {{ gold_input('birth_event') }}
-        WHERE data_year = 2021 AND (
+        WHERE data_year = {{ year }} AND (
             birth_year IS DISTINCT FROM data_year OR birth_month IS NULL
             OR birth_month NOT BETWEEN 1 AND 12
         ) LIMIT 1
@@ -172,7 +187,7 @@
         WITH codes AS (
             SELECT DISTINCT data_year, mother_education
             FROM {{ gold_input('maternal_factor') }} AS m
-            WHERE data_year = 2021 AND {{ gold_eligible('m') }}
+            WHERE data_year = {{ year }} AND {{ gold_eligible('m') }}
         )
         SELECT c.mother_education FROM codes AS c
         LEFT JOIN {{ gold_input('ref__nchs_code') }} AS r
@@ -182,6 +197,8 @@
         HAVING COUNT(r.code) <> 1 OR COUNT(r.label_en) <> 1
     {% endset %}
     {% do gold_assert_empty(sql, 'Education label coverage/overlap failed') %}
+    {{ log('Gold preflight year ' ~ year ~ ' passed', info=true) }}
+    {% endfor %}
     {{ log('Gold preflight passed (exact keys, counts, lineage, labels)', info=true) }}
 {% endmacro %}
 
@@ -213,13 +230,14 @@
     {% endif %}
     {% do gold_low_memory() %}
     {% if model.name == 'fact_birth_outcome' %}
-        {% if sql.count('__GOLD_HEX_BUCKET__') != 2 %}
+        {% if sql.count('__GOLD_HEX_BUCKET__') != 2 or sql.count('__GOLD_DATA_YEAR__') != 2 %}
             {{ exceptions.raise_compiler_error('Fact requires two bounded source predicates') }}
         {% endif %}
+        {% for year in var('data_years', [2021]) %}
         {% for bucket in '0123456789ABCDEF' %}
-            {% set batch_sql = sql.replace('__GOLD_HEX_BUCKET__', bucket) %}
+            {% set batch_sql = sql.replace('__GOLD_HEX_BUCKET__', bucket).replace('__GOLD_DATA_YEAR__', year | string) %}
             {% call statement('main') %}
-                {% if loop.first %}
+                {% if year == var('data_years', [2021])[0] and loop.first %}
                     CREATE TABLE {{ this }}
                     WITH (format_version = 2, partitioning = ARRAY['publication_id', 'data_year'])
                     AS {{ batch_sql }}
@@ -229,17 +247,19 @@
             {% endcall %}
             {% set check_sql %}
                 SELECT COUNT(*) FROM {{ this }}
-                WHERE SUBSTR(record_key, 1, 1) = '{{ bucket }}'
+                WHERE data_year = {{ year }} AND SUBSTR(record_key, 1, 1) = '{{ bucket }}'
                 HAVING COUNT(*) <> (
                     SELECT COUNT(*) FROM {{ gold_input('birth_event') }}
-                    WHERE data_year = 2021 AND SUBSTR(record_key, 1, 1) = '{{ bucket }}'
+                    WHERE data_year = {{ year }} AND SUBSTR(record_key, 1, 1) = '{{ bucket }}'
                 )
             {% endset %}
             {% do gold_assert_empty(check_sql, 'Batch row-count mismatch: ' ~ bucket) %}
-            {{ log('Gold fact batch ' ~ bucket ~ '/F committed and reconciled', info=true) }}
-            {% if var('gold_input_mode') == 'fixture' and var('gold_fixture_stop_after_bucket', '') == bucket %}
+            {{ log('Gold fact ' ~ year ~ ' batch ' ~ bucket ~ '/F committed and reconciled', info=true) }}
+            {% if var('gold_input_mode') == 'fixture' and var('gold_fixture_stop_after_bucket', '') == bucket
+                and year == var('gold_fixture_stop_year', var('data_years', [2021])[0]) %}
                 {{ exceptions.raise_compiler_error('Intentional fixture interruption after batch ' ~ bucket) }}
             {% endif %}
+        {% endfor %}
         {% endfor %}
     {% else %}
     {% call statement('main') %}
