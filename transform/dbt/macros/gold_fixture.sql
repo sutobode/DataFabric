@@ -28,7 +28,8 @@
                 UNION ALL SELECT * FROM cases WHERE record_key = 'b'
             {% endif %}
         )
-        SELECT record_key, 2021 AS data_year,
+        SELECT {{ 'LOWER' if fault == 'noncanonical_key' else '' }}(TO_HEX(SHA256(TO_UTF8(record_key)))) AS record_key,
+            2021 AS data_year,
             {% if name == 'birth_event' %}
                 2021 AS birth_year, 1 AS birth_month,
                 CASE WHEN record_key = 'j' THEN 'TERRITORY' ELSE 'US' END AS geo_scope,

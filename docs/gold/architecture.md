@@ -5,7 +5,7 @@ Trạng thái: **DRAFT 0.1.0**. Phase 2 đã có ba model foundation và fixture
 ### Giới hạn triển khai Phase 2
 
 - Dùng dbt `source('gold_silver', ...)` thay `ref()` tới model Silver: ghi nhận lineage nhưng không kéo upstream build khi chưa có Bronze/staging. `gold_input` pin snapshot thực của ba inputs.
-- Models mặc định disabled; cần `gold_enabled: true`, namespace `gold_test_*` và ID/timestamp explicit. Materialization `gold_candidate` chỉ `CREATE TABLE`, từ chối bảng hiện hữu và `--full-refresh`; không DELETE/DROP/REPLACE.
+- Models mặc định disabled; cần `gold_enabled: true`, namespace `gold_test_*` và ID/timestamp explicit. Materialization `gold_candidate` từ chối bảng hiện hữu và `--full-refresh`; không DELETE/DROP/REPLACE. Fact tạo mới bằng CTAS batch hex `0`, sau đó INSERT tuần tự `1…F` trong cùng invocation; không resume/append vào candidate cũ. Chi tiết memory và restart safety tại [phase2-results.md](phase2-results.md).
 - Mỗi candidate một schema mới, chỉ năm 2021; chưa append nhiều publication vào shared `gold`. Chưa tạo `publication_input`/`publication_current` hoặc views serving. Runner ghi input manifest và validation artifacts ra thư mục người chạy chỉ định; chỉ gắn trạng thái validated sau khi mọi check đạt.
 - Dbt có thể để lại schema rỗng/candidate dở khi lỗi; giữ nguyên để điều tra. Runner từ chối tái dùng schema, không tự cleanup.
 

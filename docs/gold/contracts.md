@@ -2,7 +2,7 @@
 
 **DRAFT, chưa là schema runtime.** Tất cả cột mới dưới đây là output Gold được đề xuất, không phải cột Silver có sẵn. Chỉ triển khai subset này trước; thêm trường phải cập nhật contract.
 
-Phase 2 hiện thực §1–3 trong schema cách ly `gold_test_*` với đúng tập cột/type; §4–5 chưa triển khai. Snapshot-pinned inputs, bằng chứng checks và trạng thái candidate lưu ngoài DB; không coi file này là publication manifest đã được M2 duyệt. Row-level version 0.1.4 đã được [review tương thích](silver-compatibility.md) cho đúng package/snapshots local: preflight chấp nhận có điều kiện, không viết lại lineage thành 0.2.1. Build fact thật hiện bị chặn bởi memory, không còn bởi mismatch version.
+Phase 2 hiện thực §1–3 trong schema cách ly `gold_test_*` với đúng tập cột/type; §4–5 chưa triển khai. Snapshot-pinned inputs, bằng chứng checks và trạng thái candidate lưu ngoài DB; không coi file này là publication manifest đã được M2 duyệt. Row-level version 0.1.4 đã được [review tương thích](silver-compatibility.md) cho đúng package/snapshots local: preflight chấp nhận có điều kiện, không viết lại lineage thành 0.2.1. Candidate 2021 đã build/accept thành công bằng 16 batch có giới hạn, chưa publish; xem [kết quả](phase2-results.md).
 
 Quy ước: `NN` = bắt buộc non-null qua tests, `N` = cho phép NULL. Kiểu là Trino SQL. PK/FK là invariant do dbt kiểm, không giả định Iceberg enforce. Các tên cùng một ô là các cột riêng có cùng kiểu/nullability. Mọi model dữ liệu có `publication_id VARCHAR NN` lấy từ tham số run. Không dùng `SELECT *` từ Silver.
 

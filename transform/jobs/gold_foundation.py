@@ -16,6 +16,8 @@ import os
 import re
 import shutil
 import subprocess
+import time
+import urllib.request
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -24,6 +26,7 @@ TABLES = ("birth_event", "maternal_factor", "ref__nchs_code")
 MODELS = ("dim_birth_month", "dim_mother_education", "fact_birth_outcome")
 REVIEWED_PACKAGE_SHA256 = "8bbd2e76c3ced67d2d32c5330b4eec83ffa2fb047a064334b59162db456e60cc"
 FAULTS = {
+    "noncanonical_key": "Non-canonical record_key; binary join is unsafe",
     "missing_maternal": "Exact key/multiplicity failure",
     "duplicate_maternal": "Exact key/multiplicity failure",
     "lineage": "Silver lineage/status/year invariant failed",
@@ -143,6 +146,7 @@ def main() -> None:
         for path in code_files
     }
     sequence = 0
+    manifest["steps"] = []
 
     def run_dbt(
         arguments: list[str],
@@ -161,6 +165,7 @@ def main() -> None:
             "DBT_TARGET_PATH": str(step / "target"),
             "DBT_LOG_PATH": str(step / "logs"),
         }
+        started = time.monotonic()
         result = subprocess.run(  # noqa: S603 -- fixed dbt command, no shell
             [
                 dbt,
@@ -179,6 +184,48 @@ def main() -> None:
             stderr=subprocess.STDOUT,
             check=False,
         )
+        manifest["steps"].append(
+            {
+                "name": step.name,
+                "elapsed_seconds": round(time.monotonic() - started, 3),
+                "returncode": result.returncode,
+            }
+        )
+        # Read-only diagnostics; unavailable/expired query stats do not change acceptance.
+        diagnostics = []
+        log = step / "logs/dbt.log"
+        if log.exists():
+            ids = re.findall(r"Trino query id: (\w+)", log.read_text(encoding="utf-8"))
+            base_url = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query"
+            try:
+                request = urllib.request.Request(base_url, headers={"X-Trino-User": "dbt"})
+                with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+                    recent = json.load(response)
+                ids.extend(
+                    item["queryId"]
+                    for item in recent
+                    if current["gold_candidate_schema"] in item.get("query", "")
+                    and re.search(r"\b(CREATE TABLE|INSERT INTO)\b", item.get("query", ""))
+                )
+            except (OSError, ValueError) as exc:
+                diagnostics.append({"listing_unavailable": str(exc)})
+            for query_id in dict.fromkeys(ids):
+                url = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query/{query_id}"
+                try:
+                    request = urllib.request.Request(url, headers={"X-Trino-User": "dbt"})
+                    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+                        info = json.load(response)
+                    diagnostics.append(
+                        {
+                            "query_id": query_id,
+                            "query": info.get("query"),
+                            "queryStats": info.get("queryStats"),
+                            "state": info.get("state"),
+                        }
+                    )
+                except (OSError, ValueError) as exc:
+                    diagnostics.append({"query_id": query_id, "unavailable": str(exc)})
+        (step / "query-stats.json").write_text(json.dumps(diagnostics, indent=2), encoding="utf-8")
         (step / "console.log").write_text(result.stdout, encoding="utf-8")
         print(
             f"{step.name}: exit={result.returncode}; expected_error={expected_error!r}", flush=True
@@ -216,6 +263,48 @@ def main() -> None:
                     expected_error="Silver lineage/status/year invariant failed",
                 )
             run_dbt(["run-operation", "gold_preflight"], overrides=reviewed)
+            interrupted_schema = args.schema + "_interrupted"
+            if query(
+                "SELECT schema_name FROM information_schema.schemata "
+                f"WHERE schema_name = '{interrupted_schema}'"
+            ):
+                raise RuntimeError("Interruption-test schema already exists")
+            interrupted = {
+                "gold_candidate_schema": interrupted_schema,
+                "gold_publication_id": interrupted_schema,
+                "gold_fixture_stop_after_bucket": "3",
+            }
+            run_dbt(
+                ["run", "--select", "fact_birth_outcome", "--threads", "1"],
+                overrides=interrupted,
+                expected_error="Intentional fixture interruption after batch 3",
+            )
+            partial_rows = query(f"SELECT COUNT(*) FROM {interrupted_schema}.fact_birth_outcome")
+            partial_count = partial_rows[0][0]
+            if not 0 < partial_count < 10:
+                raise RuntimeError("Interruption fixture did not create a partial candidate")
+            partial_snapshot_sql = (
+                f'SELECT snapshot_id FROM {interrupted_schema}."fact_birth_outcome$refs" '
+                "WHERE name = 'main'"
+            )
+            partial_snapshot = query(partial_snapshot_sql)
+            run_dbt(
+                ["run", "--select", "fact_birth_outcome", "--threads", "1"],
+                overrides=interrupted,
+                expected_error="Refusing existing candidate",
+            )
+            run_dbt(
+                ["run-operation", "gold_acceptance"],
+                overrides=interrupted,
+                expected_error="Exact key/multiplicity failure",
+            )
+            if query(partial_snapshot_sql) != partial_snapshot:
+                raise RuntimeError("Partial candidate changed during restart refusal")
+            manifest["interruption_test"] = {
+                "schema": interrupted_schema,
+                "rows": partial_count,
+                "snapshot_unchanged": True,
+            }
         run_dbt(["run-operation", "gold_preflight"])
         # Preflight must be read-only, including negative cases.
         if query(schema_check):

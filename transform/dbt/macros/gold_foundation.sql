@@ -115,6 +115,13 @@
 {% macro gold_preflight() %}
     {% do gold_validate_candidate() %}
     {% do gold_low_memory() %}
+    {% for name in ['birth_event', 'maternal_factor'] %}
+        {% set sql %}
+            SELECT record_key FROM {{ gold_input(name) }} WHERE data_year = 2021
+                AND (record_key IS NULL OR NOT REGEXP_LIKE(record_key, '^[0-9A-F]{64}$')) LIMIT 1
+        {% endset %}
+        {% do gold_assert_empty(sql, 'Non-canonical record_key; binary join is unsafe') %}
+    {% endfor %}
     {% do gold_key_checks() %}
     {% set sql %}
         SELECT COUNT(*) AS n FROM {{ gold_input('birth_event') }} WHERE data_year = 2021
@@ -205,6 +212,36 @@
         {% do gold_preflight() %}
     {% endif %}
     {% do gold_low_memory() %}
+    {% if model.name == 'fact_birth_outcome' %}
+        {% if sql.count('__GOLD_HEX_BUCKET__') != 2 %}
+            {{ exceptions.raise_compiler_error('Fact requires two bounded source predicates') }}
+        {% endif %}
+        {% for bucket in '0123456789ABCDEF' %}
+            {% set batch_sql = sql.replace('__GOLD_HEX_BUCKET__', bucket) %}
+            {% call statement('main') %}
+                {% if loop.first %}
+                    CREATE TABLE {{ this }}
+                    WITH (format_version = 2, partitioning = ARRAY['publication_id', 'data_year'])
+                    AS {{ batch_sql }}
+                {% else %}
+                    INSERT INTO {{ this }} {{ batch_sql }}
+                {% endif %}
+            {% endcall %}
+            {% set check_sql %}
+                SELECT COUNT(*) FROM {{ this }}
+                WHERE SUBSTR(record_key, 1, 1) = '{{ bucket }}'
+                HAVING COUNT(*) <> (
+                    SELECT COUNT(*) FROM {{ gold_input('birth_event') }}
+                    WHERE data_year = 2021 AND SUBSTR(record_key, 1, 1) = '{{ bucket }}'
+                )
+            {% endset %}
+            {% do gold_assert_empty(check_sql, 'Batch row-count mismatch: ' ~ bucket) %}
+            {{ log('Gold fact batch ' ~ bucket ~ '/F committed and reconciled', info=true) }}
+            {% if var('gold_input_mode') == 'fixture' and var('gold_fixture_stop_after_bucket', '') == bucket %}
+                {{ exceptions.raise_compiler_error('Intentional fixture interruption after batch ' ~ bucket) }}
+            {% endif %}
+        {% endfor %}
+    {% else %}
     {% call statement('main') %}
         CREATE TABLE {{ this }}
         WITH (
@@ -212,5 +249,6 @@
             partitioning = ARRAY['publication_id'{% if model.name == 'fact_birth_outcome' %}, 'data_year'{% endif %}]
         ) AS {{ sql }}
     {% endcall %}
+    {% endif %}
     {{ return({'relations': [this]}) }}
 {% endmaterialization %}

@@ -1,5 +1,7 @@
 # Tương thích Silver nhập sẵn với Gold Foundation
 
+**Cập nhật sau review:** lỗi memory ở lần build lịch sử bên dưới đã được giải quyết bằng bounded loading; candidate `gold_test_2021_batch_01` đã qua full acceptance, vẫn chưa publish. Xem [phase2-results.md](phase2-results.md). Version/snapshot gate của review này không bị nới thêm.
+
 ## Kết luận và giới hạn
 
 **COMPATIBLE cho subset Gold Foundation 2021**, với package và snapshots local xác định dưới đây; không chứng nhận toàn bộ Silver đáp ứng mọi dòng của contract DRAFT 0.2.1, không phê duyệt publication. Không cần yêu cầu M2 xác nhận riêng về mismatch version để chạy candidate này. Các quyết định nghiệp vụ OPEN vẫn giữ nguyên.

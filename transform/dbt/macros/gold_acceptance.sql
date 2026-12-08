@@ -89,8 +89,8 @@
             SELECT COUNT(*) FROM {{ fact }}
             HAVING COUNT(*) <> 10 OR COUNT_IF(is_education_eligible) <> 5
                 OR COUNT_IF(mother_education_status = 'imputed') <> 1
-                OR COUNT_IF(record_key IN ('a', 'b')) <> 2
-                OR COUNT_IF(record_key = 'd' AND mother_education = '6'
+                OR COUNT_IF(record_key IN (TO_HEX(SHA256(TO_UTF8('a'))), TO_HEX(SHA256(TO_UTF8('b'))))) <> 2
+                OR COUNT_IF(record_key = TO_HEX(SHA256(TO_UTF8('d'))) AND mother_education = '6'
                     AND mother_education_status = 'not_reported' AND NOT is_education_eligible) <> 1
                 OR COUNT_IF(is_preterm) <> 6 OR COUNT(is_preterm) <> 7
         {% endset %}
