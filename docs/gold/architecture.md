@@ -41,6 +41,8 @@ Fact giữ mọi birth record Silver được chấp nhận, US và territories;
 
 ## 3. Serving và bên tiếp nhận
 
+Phase 3A đã có hai marts **candidate riêng**, đọc snapshot-pinned Foundation bằng `source()` và không rebuild Foundation: [contract](phase3a-contract.md), [kết quả](phase3a-results.md). Chưa tạo serving views hoặc publication pointer. Các mô tả M6 dưới đây là thiết kế đích, không phải quyền public serving hiện tại.
+
 - M4: fact và mart nội bộ có numerator/denominator, missingness; M4 phê duyệt cohort/KPI.
 - M6: chỉ mart đã publish, được suppression; không tự average tỷ lệ hoặc cộng total với strata.
 - M5: fact là đầu vào mô tả có thể tái lập, **chưa phải feature set**. Timing, leakage, imputation và split do M5 quyết định; không dùng GA để dự đoán PTB hay BW để dự đoán LBW.

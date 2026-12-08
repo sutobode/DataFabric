@@ -75,6 +75,8 @@ Không loại bản ghi vì maternal ineligible. Giữ giá trị/status nguyên
 
 ## 4. `gold.mart_ptb_lbw_rate`
 
+> **Đề xuất lịch sử, chưa áp dụng.** Phase 3A hiện dùng [phase3a-contract.md](phase3a-contract.md), version `exploratory_0.1.0`: cohorts provisional, count thô nội bộ, suppression threshold/state NULL và safe serving FALSE. Các đề xuất threshold=10, NULL rate mọi ineligible group và cohort mặc định dưới đây **không được kích hoạt**. Kết quả thực tại [phase3a-results.md](phase3a-results.md).
+
 PK `(publication_id,data_year,cohort_id,stratum_type,stratum_key)`; partition `publication_id`. Có hàng `all/ALL` mỗi năm và các hàng `education/<education_key>` hiện có. Chưa thêm tháng hoặc tổ hợp nhiều chiều.
 
 | Cột | Kiểu | NULL | Mapping |

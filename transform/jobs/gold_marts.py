@@ -1,0 +1,325 @@
+"""Create-only exploratory marts from evidence-validated, snapshot-pinned Gold Foundation."""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import time
+import urllib.request
+from pathlib import Path
+from typing import Any
+
+from transform.jobs.gold_foundation import validate_schema
+
+# All SQL identifiers below are fixed or validated isolated schema names.
+# ruff: noqa: S608
+MODELS = ("mart_ptb_lbw_rate", "mart_birth_trend")
+YEARS = [2021, 2022, 2023, 2024]
+REQUIRED = {
+    "fact_birth_outcome": {
+        "publication_id": "varchar",
+        "data_year": "integer",
+        "birth_month_key": "integer",
+        "is_preterm": "boolean",
+        "is_lbw": "boolean",
+        "in_us_total": "boolean",
+        "in_cohort_resident": "boolean",
+        "is_singleton": "boolean",
+        "mother_education": "varchar",
+        "mother_education_status": "varchar",
+        "is_education_eligible": "boolean",
+    },
+    "dim_birth_month": {
+        "publication_id": "varchar",
+        "birth_year": "integer",
+        "birth_month_key": "integer",
+        "birth_month": "integer",
+    },
+    "dim_mother_education": {
+        "publication_id": "varchar",
+        "data_year": "integer",
+        "education_code": "varchar",
+        "education_status": "varchar",
+        "is_education_eligible": "boolean",
+    },
+}
+
+
+def validate_evidence(proof: dict[str, Any]) -> tuple[str, str, dict[str, int]]:
+    if (
+        proof.get("state") != "candidate_validated_not_published"
+        or proof.get("publication_created") is not False
+        or proof.get("variables", {}).get("data_years") != YEARS
+        or proof.get("counts", {}).get("fact_birth_outcome") != 14681046
+    ):
+        raise ValueError("A fully validated, unpublished 2021-2024 Foundation is required")
+    schema = proof["variables"]["gold_candidate_schema"]
+    publication = proof["variables"]["gold_publication_id"]
+    validate_schema(schema)
+    validate_schema(publication)
+    snapshots = {}
+    for name in REQUIRED:
+        rows = proof.get("candidate_snapshots_after", {}).get(name, [])
+        if len(rows) != 1 or len(rows[0]) != 1 or type(rows[0][0]) is not int or rows[0][0] <= 0:
+            raise ValueError(f"Missing validated Foundation snapshot: {name}")
+        snapshots[name] = rows[0][0]
+    return schema, publication, snapshots
+
+
+def main() -> None:
+    import yaml
+    from trino.dbapi import connect
+
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--mode", choices=("fixture", "foundation"), required=True)
+    parser.add_argument("--schema", required=True)
+    parser.add_argument("--evidence-dir", type=Path, required=True)
+    parser.add_argument("--foundation-evidence", type=Path)
+    parser.add_argument("--code-commit", required=True)
+    args = parser.parse_args()
+    validate_schema(args.schema)
+    if not re.fullmatch(r"[0-9a-f]{40}", args.code_commit):
+        raise ValueError("Full Git commit required; actual working code is also captured")
+    source_schema, publication, snapshots = (
+        "gold_test_mart_fixture_input",
+        "gold_test_mart_fixture_input",
+        {},
+    )
+    proof_sha256 = None
+    if args.mode == "foundation":
+        if args.foundation_evidence is None:
+            raise ValueError("Foundation acceptance evidence is mandatory")
+        raw = args.foundation_evidence.read_bytes()
+        proof_sha256 = hashlib.sha256(raw).hexdigest()
+        source_schema, publication, snapshots = validate_evidence(json.loads(raw))
+    if source_schema == args.schema:
+        raise ValueError("Source and target must differ")
+    conn = connect(
+        host=os.environ.get("TRINO_HOST", "trino"),
+        port=8080,
+        user="gold_marts",
+        catalog="lakehouse",
+    )
+
+    def query(sql: str) -> list[Any]:
+        return conn.cursor().execute(sql).fetchall()
+
+    if query(
+        f"SELECT schema_name FROM information_schema.schemata WHERE schema_name='{args.schema}'"
+    ):
+        raise RuntimeError(
+            "Refusing existing mart schema; partial candidates require a fresh namespace"
+        )
+
+    def capture_inputs() -> dict[str, Any]:
+        result = {}
+        for name, required in REQUIRED.items():
+            refs = query(
+                f"SELECT snapshot_id FROM {source_schema}.\"{name}$refs\" WHERE name='main'"
+            )
+            if refs != [[snapshots[name]]]:
+                raise RuntimeError(f"Foundation snapshot differs from validated evidence: {name}")
+            cols = query(
+                "SELECT column_name,data_type FROM information_schema.columns "
+                f"WHERE table_schema='{source_schema}' AND table_name='{name}' "
+                "ORDER BY ordinal_position"
+            )
+            actual = dict(cols)
+            if any(actual.get(col) != typ for col, typ in required.items()):
+                raise RuntimeError(f"Missing/incompatible required Foundation fields: {name}")
+            result[name] = {
+                "snapshot_id": snapshots[name],
+                "columns": cols,
+                "schema_sha256": hashlib.sha256(json.dumps(cols).encode()).hexdigest(),
+            }
+        return result
+
+    inputs = capture_inputs() if args.mode == "foundation" else {}
+    args.evidence_dir.mkdir(parents=True, exist_ok=False)
+    variables = {
+        "gold_marts_enabled": True,
+        "gold_enabled": False,
+        "mart_mode": args.mode,
+        "mart_schema": args.schema,
+        "mart_publication_id": args.schema,
+        "foundation_schema": source_schema,
+        "foundation_publication_id": publication,
+        "foundation_snapshots": snapshots,
+        "mart_years": YEARS,
+    }
+    project = Path(os.environ.get("DBT_PROJECT_DIR", "/opt/datafabric/transform/dbt"))
+    files = [
+        *project.joinpath("models/gold/marts").rglob("*.*"),
+        *project.joinpath("macros").glob("gold_mart*.sql"),
+        Path(__file__),
+    ]
+    manifest: dict[str, Any] = {
+        "state": "candidate_unvalidated",
+        "publication_created": False,
+        "is_safe_for_public_serving": False,
+        "variables": variables,
+        "inputs": inputs,
+        "foundation_evidence_sha256": proof_sha256,
+        "code_commit": args.code_commit,
+        "implementation": {
+            str(p): {
+                "sha256": hashlib.sha256(p.read_bytes()).hexdigest(),
+                "content": p.read_text(encoding="utf-8"),
+            }
+            for p in files
+        },
+        "steps": [],
+    }
+    manifest_path = args.evidence_dir / "inputs.json"
+    dbt = shutil.which("dbt") or "/opt/dbt-venv/bin/dbt"
+
+    def run(
+        arguments: list[str], *, overrides: dict[str, Any] | None = None, expected_error: str = ""
+    ) -> None:
+        step = args.evidence_dir / f"{len(manifest['steps']) + 1:02d}_{arguments[0]}"
+        step.mkdir()
+        start = time.monotonic()
+        result = subprocess.run(  # noqa: S603 -- fixed command, no shell
+            [
+                dbt,
+                *arguments,
+                "--project-dir",
+                str(project),
+                "--profiles-dir",
+                str(project),
+                "--vars",
+                json.dumps({**variables, **(overrides or {})}),
+                "--no-partial-parse",
+            ],
+            env={
+                **os.environ,
+                "DBT_TARGET_PATH": str(step / "target"),
+                "DBT_LOG_PATH": str(step / "logs"),
+            },
+            text=True,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            check=False,
+        )
+        manifest["steps"].append(
+            {
+                "name": step.name,
+                "elapsed_seconds": time.monotonic() - start,
+                "returncode": result.returncode,
+            }
+        )
+        (step / "console.log").write_text(result.stdout, encoding="utf-8")
+        print(
+            f"{step.name}: exit={result.returncode}, expected_error={expected_error!r}", flush=True
+        )
+        if expected_error:
+            if not result.returncode or expected_error not in result.stdout:
+                raise RuntimeError("Expected safety failure was not observed")
+        elif result.returncode:
+            print(result.stdout, flush=True)
+            raise RuntimeError(f"Failed; no retry or cleanup: {step}")
+        if arguments[0] == "build":
+            stats = []
+            base = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query"
+            try:
+
+                def get_json(url: str) -> dict[str, Any] | list[dict[str, Any]]:
+                    request = urllib.request.Request(url, headers={"X-Trino-User": "dbt"})  # noqa: S310
+                    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+                        return json.load(response)
+
+                for item in get_json(base):
+                    if f'."{args.schema}".' in item.get("query", "") and re.search(
+                        r"\b(CREATE TABLE|INSERT INTO)\b", item.get("query", "")
+                    ):
+                        info = get_json(base + "/" + item["queryId"])
+                        stats.append(
+                            {
+                                "query_id": item["queryId"],
+                                "query": info["query"],
+                                "state": info["state"],
+                                "queryStats": info["queryStats"],
+                            }
+                        )
+            except (OSError, ValueError) as exc:
+                stats.append({"unavailable": str(exc)})
+            (step / "query-stats.json").write_text(json.dumps(stats, indent=2), encoding="utf-8")
+
+    try:
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        run(["parse"])
+        run(["run-operation", "mart_preflight"])
+        run(["build", "--select", *MODELS, "--threads", "1"])
+        schemas = yaml.safe_load((project / "models/gold/marts/schema.yml").read_text())["models"]
+        for model in schemas:
+            actual = query(
+                "SELECT column_name,data_type FROM information_schema.columns "
+                f"WHERE table_schema='{args.schema}' AND table_name='{model['name']}'"
+            )
+            if {n: re.sub(r"varchar\(\d+\)", "varchar", t) for n, t in actual} != {
+                c["name"]: c["data_type"] for c in model["columns"]
+            }:
+                raise RuntimeError(f"Physical mart schema mismatch: {model['name']}")
+        run(["run-operation", "mart_acceptance"])
+        if args.mode == "fixture":
+            for override in (
+                {"foundation_publication_id": "gold_test_wrong"},
+                {"foundation_snapshots": {"fact_birth_outcome": 1}},
+            ):
+                run(
+                    ["run-operation", "mart_acceptance"],
+                    overrides=override,
+                    expected_error="Mart metadata/rate/serving invariant failed",
+                )
+        snapshot_sql = (
+            f"SELECT snapshot_id FROM {args.schema}.\"mart_birth_trend$refs\" WHERE name='main'"
+        )
+        before = query(snapshot_sql)
+        run(
+            ["run", "--select", "mart_birth_trend", "--threads", "1"],
+            expected_error="Refusing existing mart candidate",
+        )
+        if query(snapshot_sql) != before:
+            raise RuntimeError("Mart changed during overwrite refusal")
+        if args.mode == "foundation" and capture_inputs() != inputs:
+            raise RuntimeError("Foundation changed during mart run")
+        manifest["counts"] = {
+            name: query(f"SELECT COUNT(*) FROM {args.schema}.{name}")[0][0] for name in MODELS
+        }
+        manifest["kpi_columns"] = [
+            "data_year",
+            "cohort_id",
+            "n_births",
+            "n_preterm",
+            "n_known_ga",
+            "n_missing_ga",
+            "ptb_pct",
+            "n_lbw",
+            "n_known_bw",
+            "n_missing_bw",
+            "lbw_pct",
+        ]
+        manifest["kpi_rows"] = query(
+            "SELECT "
+            + ",".join(manifest["kpi_columns"])
+            + f" FROM {args.schema}.mart_ptb_lbw_rate "
+            "WHERE stratum_type='all' ORDER BY data_year,cohort_id"
+        )
+        manifest["state"] = "candidate_validated_not_published"
+        print(json.dumps({"state": manifest["state"], "counts": manifest["counts"]}), flush=True)
+    except Exception as exc:
+        manifest["state"] = "failed_not_published"
+        manifest["error"] = str(exc)
+        raise
+    finally:
+        manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        conn.close()
+
+
+if __name__ == "__main__":
+    main()
