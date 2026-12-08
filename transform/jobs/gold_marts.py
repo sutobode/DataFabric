@@ -50,6 +50,23 @@ REQUIRED = {
 }
 
 
+def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
+    fields = {name: dict(columns) for name, columns in REQUIRED.items()}
+    if mart_set == "maternal":
+        fields["fact_birth_outcome"].update(
+            {"mother_age_years": "integer", "mother_age_status": "varchar"}
+        )
+    elif mart_set != "core":
+        raise ValueError("Unsupported mart set")
+    return fields
+
+
+def validate_fields(actual: dict[str, str], required: dict[str, str], table: str) -> None:
+    missing = [col for col, typ in required.items() if actual.get(col) != typ]
+    if missing:
+        raise ValueError(f"Missing/incompatible required Foundation fields in {table}: {missing}")
+
+
 def validate_evidence(proof: dict[str, Any]) -> tuple[str, str, dict[str, int]]:
     if (
         proof.get("state") != "candidate_validated_not_published"
@@ -81,8 +98,13 @@ def main() -> None:
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--foundation-evidence", type=Path)
     parser.add_argument("--code-commit", required=True)
+    parser.add_argument("--mart-set", choices=("core", "maternal"), default="core")
     args = parser.parse_args()
     validate_schema(args.schema)
+    models = ("mart_maternal_risk",) if args.mart_set == "maternal" else MODELS
+    schema_file = "maternal_schema.yml" if args.mart_set == "maternal" else "schema.yml"
+    acceptance = "maternal_acceptance" if args.mart_set == "maternal" else "mart_acceptance"
+    required_inputs = required_fields(args.mart_set)
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_commit):
         raise ValueError("Full Git commit required; actual working code is also captured")
     source_schema, publication, snapshots = (
@@ -118,7 +140,7 @@ def main() -> None:
 
     def capture_inputs() -> dict[str, Any]:
         result = {}
-        for name, required in REQUIRED.items():
+        for name, required in required_inputs.items():
             refs = query(
                 f"SELECT snapshot_id FROM {source_schema}.\"{name}$refs\" WHERE name='main'"
             )
@@ -130,8 +152,7 @@ def main() -> None:
                 "ORDER BY ordinal_position"
             )
             actual = dict(cols)
-            if any(actual.get(col) != typ for col, typ in required.items()):
-                raise RuntimeError(f"Missing/incompatible required Foundation fields: {name}")
+            validate_fields(actual, required, name)
             result[name] = {
                 "snapshot_id": snapshots[name],
                 "columns": cols,
@@ -151,6 +172,7 @@ def main() -> None:
         "foundation_publication_id": publication,
         "foundation_snapshots": snapshots,
         "mart_years": YEARS,
+        "mart_set": args.mart_set,
     }
     project = Path(os.environ.get("DBT_PROJECT_DIR", "/opt/datafabric/transform/dbt"))
     files = [
@@ -254,8 +276,10 @@ def main() -> None:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         run(["parse"])
         run(["run-operation", "mart_preflight"])
-        run(["build", "--select", *MODELS, "--threads", "1"])
-        schemas = yaml.safe_load((project / "models/gold/marts/schema.yml").read_text())["models"]
+        run(["build", "--select", *models, "--threads", "1"])
+        schemas = yaml.safe_load((project / "models/gold/marts" / schema_file).read_text())[
+            "models"
+        ]
         for model in schemas:
             actual = query(
                 "SELECT column_name,data_type FROM information_schema.columns "
@@ -265,23 +289,23 @@ def main() -> None:
                 c["name"]: c["data_type"] for c in model["columns"]
             }:
                 raise RuntimeError(f"Physical mart schema mismatch: {model['name']}")
-        run(["run-operation", "mart_acceptance"])
+        run(["run-operation", acceptance])
         if args.mode == "fixture":
             for override in (
                 {"foundation_publication_id": "gold_test_wrong"},
                 {"foundation_snapshots": {"fact_birth_outcome": 1}},
             ):
                 run(
-                    ["run-operation", "mart_acceptance"],
+                    ["run-operation", acceptance],
                     overrides=override,
                     expected_error="Mart metadata/rate/serving invariant failed",
                 )
         snapshot_sql = (
-            f"SELECT snapshot_id FROM {args.schema}.\"mart_birth_trend$refs\" WHERE name='main'"
+            f"SELECT snapshot_id FROM {args.schema}.\"{models[-1]}$refs\" WHERE name='main'"
         )
         before = query(snapshot_sql)
         run(
-            ["run", "--select", "mart_birth_trend", "--threads", "1"],
+            ["run", "--select", models[-1], "--threads", "1"],
             expected_error="Refusing existing mart candidate",
         )
         if query(snapshot_sql) != before:
@@ -289,7 +313,7 @@ def main() -> None:
         if args.mode == "foundation" and capture_inputs() != inputs:
             raise RuntimeError("Foundation changed during mart run")
         manifest["counts"] = {
-            name: query(f"SELECT COUNT(*) FROM {args.schema}.{name}")[0][0] for name in MODELS
+            name: query(f"SELECT COUNT(*) FROM {args.schema}.{name}")[0][0] for name in models
         }
         manifest["kpi_columns"] = [
             "data_year",
@@ -304,10 +328,10 @@ def main() -> None:
             "n_missing_bw",
             "lbw_pct",
         ]
+        if args.mart_set == "maternal":
+            manifest["kpi_columns"].append("factor_name")
         manifest["kpi_rows"] = query(
-            "SELECT "
-            + ",".join(manifest["kpi_columns"])
-            + f" FROM {args.schema}.mart_ptb_lbw_rate "
+            "SELECT " + ",".join(manifest["kpi_columns"]) + f" FROM {args.schema}.{models[0]} "
             "WHERE stratum_type='all' ORDER BY data_year,cohort_id"
         )
         manifest["state"] = "candidate_validated_not_published"

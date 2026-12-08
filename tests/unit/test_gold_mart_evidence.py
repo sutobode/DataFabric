@@ -3,10 +3,25 @@
 import copy
 import unittest
 
-from transform.jobs.gold_marts import REQUIRED, validate_evidence
+from transform.jobs.gold_marts import REQUIRED, required_fields, validate_evidence, validate_fields
 
 
 class MartEvidenceTest(unittest.TestCase):
+    def test_maternal_profile_requires_real_age_fields(self) -> None:
+        core = required_fields("core")["fact_birth_outcome"]
+        maternal = required_fields("maternal")["fact_birth_outcome"]
+        validate_fields(core, core, "fact_birth_outcome")
+        with self.assertRaises(ValueError):
+            validate_fields(core, maternal, "fact_birth_outcome")
+        validate_fields(maternal, maternal, "fact_birth_outcome")
+        with self.assertRaises(ValueError):
+            validate_fields(
+                {**maternal, "mother_age_years": "varchar"}, maternal, "fact_birth_outcome"
+            )
+        self.assertNotIn("mother_age_years", REQUIRED["fact_birth_outcome"])
+        with self.assertRaises(ValueError):
+            required_fields("smoking")
+
     def setUp(self) -> None:
         self.proof = {
             "state": "candidate_validated_not_published",

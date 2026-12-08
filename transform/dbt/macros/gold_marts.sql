@@ -89,7 +89,7 @@
         {% set sql %}
             SELECT COUNT(*) FROM {{ mart_input('fact_birth_outcome') }}
             WHERE data_year = {{ year }}
-            HAVING COUNT(*) <> {{ 7 if var('mart_mode') == 'fixture' else expected[year] }}
+            HAVING COUNT(*) <> {{ (10 if var('mart_set', 'core') == 'maternal' else 7) if var('mart_mode') == 'fixture' else expected[year] }}
                 OR COUNT_IF(publication_id IS DISTINCT FROM '{{ var("foundation_publication_id") }}') <> 0
         {% endset %}
         {% do gold_assert_empty(sql, 'Foundation count/publication mismatch') %}

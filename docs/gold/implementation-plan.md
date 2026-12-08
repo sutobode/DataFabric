@@ -1,5 +1,7 @@
 # Gold Phase 1 — Kế hoạch triển khai
 
+**Phase 3B:** subset maternal tuổi/học vấn đã qua acceptance trong candidate mới, chưa publish; các yếu tố smoking/diabetes/hypertension/prior PTB chưa có ở Foundation. Xem [coverage/contract](phase3b-contract.md) và [kết quả](phase3b-results.md).
+
 **Phase 3A:** hai core marts exploratory đã được triển khai/kiểm chứng trong candidate riêng, chưa publish. Contract Phase 3A tạm thay đề xuất suppression/cohort cũ cho thử nghiệm nội bộ: [contract](phase3a-contract.md), [kết quả](phase3a-results.md).
 
 **Cập nhật Phase 2B:** dimensions/fact 2021–2024 đã build và qua full acceptance trong một candidate mới, chưa publish. Các bước 2–5 và phần mở rộng foundation của bước 8 đã thực hiện; marts và publication vẫn là việc tiếp theo. Kết quả, memory và evidence xem [phase2-results.md](phase2-results.md), mục Phase 2B.

@@ -1,4 +1,4 @@
-{% macro mart_violation_predicate() %}
+{% macro mart_common_violation_predicate() %}
     publication_id IS DISTINCT FROM '{{ var("mart_publication_id", "") }}'
     OR foundation_publication_id IS DISTINCT FROM '{{ var("foundation_publication_id", "") }}'
     OR foundation_fact_snapshot_id IS DISTINCT FROM {{ var('foundation_snapshots', {}).get('fact_birth_outcome', 0) }}
@@ -18,6 +18,10 @@
     OR n_preterm > n_known_ga OR n_known_ga > n_births
     OR n_lbw > n_known_bw OR n_known_bw > n_births
     OR n_known_ga + n_missing_ga <> n_births OR n_known_bw + n_missing_bw <> n_births
+{% endmacro %}
+
+{% macro mart_violation_predicate() %}
+    {{ mart_common_violation_predicate() }}
     OR n_education_eligible + n_education_ineligible <> n_births
     OR n_education_imputed > n_education_eligible
     OR n_retained_ineligible_code > n_education_ineligible
