@@ -2,6 +2,8 @@
 
 **DRAFT, chưa là schema runtime.** Tất cả cột mới dưới đây là output Gold được đề xuất, không phải cột Silver có sẵn. Chỉ triển khai subset này trước; thêm trường phải cập nhật contract.
 
+Phase 2 hiện thực §1–3 trong schema cách ly `gold_test_*` với đúng tập cột/type; §4–5 chưa triển khai. Snapshot-pinned inputs, bằng chứng checks và trạng thái candidate lưu ngoài DB; không coi file này là publication manifest đã được M2 duyệt. Row-level version 0.1.4 đã được [review tương thích](silver-compatibility.md) cho đúng package/snapshots local: preflight chấp nhận có điều kiện, không viết lại lineage thành 0.2.1. Build fact thật hiện bị chặn bởi memory, không còn bởi mismatch version.
+
 Quy ước: `NN` = bắt buộc non-null qua tests, `N` = cho phép NULL. Kiểu là Trino SQL. PK/FK là invariant do dbt kiểm, không giả định Iceberg enforce. Các tên cùng một ô là các cột riêng có cùng kiểu/nullability. Mọi model dữ liệu có `publication_id VARCHAR NN` lấy từ tham số run. Không dùng `SELECT *` từ Silver.
 
 ## 1. `gold.dim_birth_month`
@@ -146,5 +148,8 @@ URI trỏ báo cáo kiểm chứng lưu bền vững (dbt results + counts/KPI/e
 | G05 | M4/M6 | Suppression bảo thủ và cách hiển thị missing groups; chặn công bố ngoài nhóm |
 | G06 | M5 | G08 plausibility, prediction horizon, features, split/source-imputation policy; chặn model-ready dataset, không chặn descriptive pilot |
 | G07 | M2/M3/M4 | Nhãn theo năm 2022–2024 và D7 bảng mã chung; missing/overlap lookup chặn mở rộng năm |
+| G08 — RESOLVED có giới hạn | M3 | COMPATIBLE cho Foundation 2021 của artifact/snapshots đã review; version khác, package/snapshots mới vẫn cần review. Không chứng nhận toàn Silver hoặc publication |
+
+**Bất nhất cần giải quyết trước mart (G05):** chính sách che mọi count <10 ở §4 sẽ che toàn bộ năm khi một nhóm eligible có `n_education_ineligible=0` (và ngược lại). Structural zero không tự động đồng nghĩa ô nhạy cảm. Phase 2 chưa có mart; M4/M6 cần duyệt phân biệt structural zero, outcome cells và complementary suppression trước khi hiện thực, không âm thầm đổi định nghĩa.
 
 Chưa duyệt OPEN vẫn có thể build/test candidate nội bộ; không đổi DRAFT thành approved hoặc tuyên bố production-ready.

@@ -1,6 +1,6 @@
 # Gold Phase 1 — Kế hoạch triển khai
 
-Thiết kế: [architecture.md](architecture.md), schema chính xác: [contracts.md](contracts.md). Tài liệu này không chạy lệnh hoặc tạo model. Điểm xuất phát: Silver package 2021–2024 đã nhập theo xác nhận người dùng; không cần rebuild hoặc khôi phục Bronze.
+Thiết kế: [architecture.md](architecture.md), schema chính xác: [contracts.md](contracts.md). Phase 2 đã hiện thực foundation candidate và kiểm thử fixtures; chưa publish hoặc tạo mart. Xem lệnh chạy và kết quả thực tại [phase2-results.md](phase2-results.md). Không cần rebuild hoặc khôi phục Bronze.
 
 ## 1. Các bước nhỏ và tiêu chí hoàn thành
 
@@ -43,7 +43,7 @@ transform/dbt/tests/gold/
 tests/fixtures/gold/
 ```
 
-Chưa thêm file trong các thư mục trên ở pha thiết kế. Publication writer cần thiết kế quyền chỉ ghi Gold; không sao chép pre-hook DELETE Silver. Adapter support cho Iceberg format-v2, composite partition, snapshot reads và append retry guard phải integration-test trên bảng thử trước. Trước code nếu cơ chế publication thay đổi kiến trúc hiện hành cần ADR được duyệt; không triển khai Iceberg branch/WAP hoặc dịch vụ Sau MVP trong Phase 1.
+Hiện có `dimensions/`, `facts/`, `schema.yml`, macros `gold_foundation`, `gold_fixture`, `gold_acceptance` và runner `transform/jobs/gold_foundation.py`. Fixtures là canonical SQL VALUES trong macro, không đọc/ghi Silver. Schema tests ở YAML; exact bounded-memory acceptance checks ở macro run-operation, bắt buộc qua runner sau dbt build. Chưa có marts/metadata publisher. Publication writer vẫn cần thiết kế quyền chỉ ghi Gold; không sao chép pre-hook DELETE Silver. Không triển khai Iceberg branch/WAP hoặc dịch vụ Sau MVP trong Phase 2.
 
 ## 4. Kiểm chứng và bàn giao
 
