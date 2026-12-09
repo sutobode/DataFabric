@@ -1,0 +1,92 @@
+version: 2
+sources:
+  - name: validated_foundation
+    description: Validated but unpublished Foundation; exact local snapshots required.
+    database: lakehouse
+    schema: "{{ var('foundation_schema', 'gold_test_unconfigured') }}"
+    tables:
+      - name: fact_birth_outcome
+      - name: dim_birth_month
+      - name: dim_mother_education
+
+models:
+  - name: mart_ptb_lbw_rate
+    description: Exploratory annual total/education outcome counts; never public-serving eligible.
+    data_tests:
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, data_year, cohort_id, stratum_type, stratum_key]
+      - mart_invariants
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_fact_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_month_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_education_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_input_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: kpi_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: cohort_id, data_type: varchar, data_tests: [not_null]}
+      - {name: stratum_type, data_type: varchar, data_tests: [not_null]}
+      - {name: stratum_key, data_type: varchar, data_tests: [not_null]}
+      - {name: education_code, data_type: varchar}
+      - {name: education_status, data_type: varchar}
+      - {name: is_education_eligible, data_type: boolean}
+      - {name: n_births, data_type: bigint, data_tests: [not_null]}
+      - {name: n_preterm, data_type: bigint, data_tests: [not_null]}
+      - {name: n_known_ga, data_type: bigint, data_tests: [not_null]}
+      - {name: n_missing_ga, data_type: bigint, data_tests: [not_null]}
+      - {name: n_lbw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_known_bw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_missing_bw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_education_eligible, data_type: bigint, data_tests: [not_null]}
+      - {name: n_education_ineligible, data_type: bigint, data_tests: [not_null]}
+      - {name: n_education_imputed, data_type: bigint, data_tests: [not_null]}
+      - {name: n_retained_ineligible_code, data_type: bigint, data_tests: [not_null]}
+      - {name: ptb_pct, data_type: double}
+      - {name: lbw_pct, data_type: double}
+      - {name: is_structural_zero, data_type: boolean, data_tests: [not_null]}
+      - {name: cohort_approval_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_policy_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_threshold, data_type: integer}
+      - {name: is_suppressed, data_type: boolean}
+      - {name: is_safe_for_public_serving, data_type: boolean, data_tests: [not_null]}
+
+  - name: mart_birth_trend
+    description: Exploratory monthly cohorts including structural-zero dimension members.
+    data_tests:
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, data_year, cohort_id, birth_month_key]
+      - mart_invariants
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_fact_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_month_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_education_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_input_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: kpi_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: cohort_id, data_type: varchar, data_tests: [not_null]}
+      - {name: birth_month_key, data_type: integer, data_tests: [not_null]}
+      - {name: birth_month, data_type: integer, data_tests: [not_null]}
+      - {name: n_births, data_type: bigint, data_tests: [not_null]}
+      - {name: n_preterm, data_type: bigint, data_tests: [not_null]}
+      - {name: n_known_ga, data_type: bigint, data_tests: [not_null]}
+      - {name: n_missing_ga, data_type: bigint, data_tests: [not_null]}
+      - {name: n_lbw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_known_bw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_missing_bw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_education_eligible, data_type: bigint, data_tests: [not_null]}
+      - {name: n_education_ineligible, data_type: bigint, data_tests: [not_null]}
+      - {name: n_education_imputed, data_type: bigint, data_tests: [not_null]}
+      - {name: n_retained_ineligible_code, data_type: bigint, data_tests: [not_null]}
+      - {name: ptb_pct, data_type: double}
+      - {name: lbw_pct, data_type: double}
+      - {name: is_structural_zero, data_type: boolean, data_tests: [not_null]}
+      - {name: cohort_approval_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_policy_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_threshold, data_type: integer}
+      - {name: is_suppressed, data_type: boolean}
+      - {name: is_safe_for_public_serving, data_type: boolean, data_tests: [not_null]}

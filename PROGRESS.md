@@ -59,6 +59,8 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 09/12/2026 | M3 Phase 3D: `gold_test_stat_2021_2024_01.stat_birth_analysis` validated, chưa publish: 14.681.046 records, 36 columns; 37 schema tests và exact source reconciliation đạt. 64 bounded writes, peak ~187,7 MiB; xử lý lỗi SELECT acceptance toàn bảng bằng kiểm theo năm và retry chỉ đọc. Handoff M5 (prediction/splits OPEN) và guide M6 ở `docs/gold/phase3d-*`, `member6-consumer-guide.md`; source/marts cũ không đổi. |
+| 09/12/2026 | M3 Phase 3C: `gold_test_dq_2021_2024_01.mart_data_quality` đã validated, chưa publish: 1.364 observations / 93 metric IDs (992 Gold completeness + 372 Silver DQ history). 28 schema tests + exact reconciliation đạt; 4 input snapshots và marts cũ không đổi. Serving FALSE, suppression policy OPEN. Evidence/catalog/giới hạn: `docs/gold/phase3c-results.md`; không phải realtime monitor hoặc chứng nhận toàn pipeline đạt DQ. |
 | 04/12/2026 | README viết lại: tóm tắt dự án, sơ đồ kiến trúc theo lớp + sơ đồ luồng medallion (ảnh PNG từ `docs/diagrams/*.mmd`, vì GitHub thu nhỏ Mermaid rộng), bảng stack có `mem_limit`, số dòng Bronze, cổng SeaweedFS; đã soát sơ đồ với code (Spark chỉ đọc `staging` cho NCHS, API/TPEHG gửi dòng qua Spark Connect) |
 | 04/12/2026 | `data-access.md` mục 8: ví dụ PTB/LBW theo năm (NCHS) và LBW Việt Nam (WHO, kỳ mới nhất) đã chạy thử, khớp số kiểm chứng; tin nhắn mẫu trỏ tới `data-access.md` |
 | 04/12/2026 | Bỏ nội dung phân công trong tài liệu (chủ dự án: không phân công) |

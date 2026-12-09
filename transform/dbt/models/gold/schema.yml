@@ -1,0 +1,95 @@
+version: 2
+
+sources:
+  - name: gold_silver
+    description: Imported canonical Silver; SELECT only, snapshot pinned by gold_input.
+    database: lakehouse
+    schema: silver
+    tables:
+      - name: birth_event
+      - name: maternal_factor
+      - name: ref__nchs_code
+
+models:
+  - name: dim_birth_month
+    description: Unpublished candidate month dimension; one month per publication.
+    data_tests:
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, birth_month_key]
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: birth_month_key, data_type: integer, data_tests: [not_null]}
+      - {name: birth_year, data_type: integer, data_tests: [not_null]}
+      - {name: birth_month, data_type: integer, data_tests: [not_null]}
+      - {name: birth_quarter, data_type: integer, data_tests: [not_null]}
+
+  - name: dim_mother_education
+    description: Unpublished year/code/status dimension; ineligible codes retained without labels.
+    data_tests:
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, education_key]
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, data_year, education_code, education_status]
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: education_key, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: education_code, data_type: varchar}
+      - {name: education_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: is_education_eligible, data_type: boolean, data_tests: [not_null]}
+      - {name: label_en, data_type: varchar}
+      - {name: label_vi, data_type: varchar}
+
+  - name: fact_birth_outcome
+    description: >
+      Unpublished birth-record candidate for explicitly selected years in 2021-2024.
+      Exact key uniqueness and source equality
+      are checked by gold_acceptance in bounded buckets, not approximate checksums.
+      record_key is not a persistent person identifier. Source values/statuses are preserved.
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: record_key, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: birth_month_key, data_type: integer, data_tests: [not_null]}
+      - {name: education_key, data_type: varchar, data_tests: [not_null]}
+      - {name: geo_scope, data_type: varchar, data_tests: [not_null]}
+      - {name: territory_code, data_type: varchar}
+      - {name: residence_status, data_type: varchar}
+      - {name: in_us_total, data_type: boolean, data_tests: [not_null]}
+      - {name: in_cohort_occurrence, data_type: boolean, data_tests: [not_null]}
+      - {name: in_cohort_resident, data_type: boolean, data_tests: [not_null]}
+      - {name: gestational_age_weeks, data_type: integer}
+      - {name: gestational_age_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: ga_method, data_type: varchar, data_tests: [not_null]}
+      - {name: is_preterm, data_type: boolean}
+      - {name: birth_weight_g, data_type: integer}
+      - {name: birth_weight_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: bw_method, data_type: varchar, data_tests: [not_null]}
+      - {name: is_lbw, data_type: boolean}
+      - {name: is_vlbw, data_type: boolean}
+      - {name: is_elbw, data_type: boolean}
+      - {name: infant_sex, data_type: varchar}
+      - {name: infant_sex_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: plurality, data_type: integer}
+      - {name: plurality_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: is_singleton, data_type: boolean}
+      - {name: mother_age_years, data_type: integer}
+      - {name: mother_age_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: mother_education, data_type: varchar}
+      - {name: mother_education_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: is_education_eligible, data_type: boolean, data_tests: [not_null]}
+      - {name: quality_flags, data_type: 'array(varchar)', data_tests: [not_null]}
+      - {name: source_system, data_type: varchar, data_tests: [not_null]}
+      - {name: source_file_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: _source_version, data_type: varchar, data_tests: [not_null]}
+      - {name: _batch_id, data_type: varchar, data_tests: [not_null]}
+      - {name: source_row_hash, data_type: varchar, data_tests: [not_null]}
+      - {name: silver_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: _source_file, data_type: varchar}
+      - {name: _source_line, data_type: bigint}
+      - {name: birth_silver_loaded_at, data_type: 'timestamp(6) with time zone', data_tests: [not_null]}
+      - {name: maternal_silver_loaded_at, data_type: 'timestamp(6) with time zone', data_tests: [not_null]}
+      - {name: gold_loaded_at, data_type: 'timestamp(6) with time zone', data_tests: [not_null]}
