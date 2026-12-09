@@ -1,0 +1,42 @@
+version: 2
+models:
+  - name: stat_birth_analysis
+    description: One birth record per pinned Foundation publication/year/key; no row exclusions or approved prediction split.
+    data_tests: [stat_invariants]
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: analysis_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: input_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: prediction_ready, data_type: boolean, data_tests: [not_null]}
+      - {name: prediction_timing_status, data_type: varchar, data_tests: [not_null]}
+      - {name: split_policy_status, data_type: varchar, data_tests: [not_null]}
+      - {name: is_safe_for_public_serving, data_type: boolean, data_tests: [not_null]}
+      - {name: record_key, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: is_preterm, data_type: boolean}
+      - {name: is_lbw, data_type: boolean}
+      - {name: gestational_age_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: birth_weight_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: ga_method, data_type: varchar, data_tests: [not_null]}
+      - {name: bw_method, data_type: varchar, data_tests: [not_null]}
+      - {name: mother_age_years, data_type: integer}
+      - {name: mother_age_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: mother_education, data_type: varchar}
+      - {name: mother_education_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: is_education_eligible, data_type: boolean, data_tests: [not_null]}
+      - {name: in_us_total, data_type: boolean, data_tests: [not_null]}
+      - {name: in_cohort_occurrence, data_type: boolean, data_tests: [not_null]}
+      - {name: in_cohort_resident, data_type: boolean, data_tests: [not_null]}
+      - {name: is_singleton, data_type: boolean}
+      - {name: plurality_status, data_type: varchar, data_tests: [not_null, gold_status]}
+      - {name: quality_flags, data_type: 'array(varchar)', data_tests: [not_null]}
+      - {name: source_system, data_type: varchar, data_tests: [not_null]}
+      - {name: source_file_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: _source_version, data_type: varchar, data_tests: [not_null]}
+      - {name: silver_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: source_row_hash, data_type: varchar, data_tests: [not_null]}
+      - {name: is_mother_age_eligible, data_type: boolean, data_tests: [not_null]}
+      - {name: is_preterm_observed, data_type: boolean, data_tests: [not_null]}
+      - {name: is_lbw_observed, data_type: boolean, data_tests: [not_null]}

@@ -9,6 +9,7 @@ import os
 import re
 import shutil
 import subprocess
+import threading
 import time
 import urllib.request
 from datetime import UTC, datetime
@@ -16,6 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from transform.jobs.gold_foundation import validate_schema
+from transform.jobs.stat_contract import SOURCE_FIELDS
 
 # All SQL identifiers below are fixed or validated isolated schema names.
 # ruff: noqa: S608
@@ -94,6 +96,8 @@ def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
                 "source_system": "varchar",
             }
         )
+    elif mart_set == "statistical":
+        fields["fact_birth_outcome"] = dict(SOURCE_FIELDS)
     elif mart_set != "core":
         raise ValueError("Unsupported mart set")
     return fields
@@ -126,6 +130,17 @@ def validate_evidence(proof: dict[str, Any]) -> tuple[str, str, dict[str, int]]:
     return schema, publication, snapshots
 
 
+def successful_mart_build(proof: dict[str, Any]) -> str:
+    steps = [
+        step["name"]
+        for step in proof["steps"]
+        if step["name"].split("_")[1:2] == ["build"] and step["returncode"] == 0
+    ]
+    if len(steps) != 1:
+        raise ValueError("Incomplete candidates cannot be resumed; use a fresh namespace")
+    return steps[0]
+
+
 def main() -> None:
     import yaml
     from trino.dbapi import connect
@@ -136,14 +151,18 @@ def main() -> None:
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--foundation-evidence", type=Path)
     parser.add_argument("--code-commit", required=True)
-    parser.add_argument("--mart-set", choices=("core", "maternal", "dq"), default="core")
+    parser.add_argument(
+        "--mart-set", choices=("core", "maternal", "dq", "statistical"), default="core"
+    )
     parser.add_argument("--silver-dq-snapshot", type=int)
+    parser.add_argument("--validate-built-manifest", type=Path)
     args = parser.parse_args()
     validate_schema(args.schema)
     profiles = {
         "core": (MODELS, "schema.yml", "mart_acceptance"),
         "maternal": (("mart_maternal_risk",), "maternal_schema.yml", "maternal_acceptance"),
         "dq": (("mart_data_quality",), "dq_schema.yml", "dq_acceptance"),
+        "statistical": (("stat_birth_analysis",), "stat_schema.yml", "stat_acceptance"),
     }
     models, schema_file, acceptance = profiles[args.mart_set]
     required_inputs = required_fields(args.mart_set)
@@ -183,12 +202,16 @@ def main() -> None:
     def query(sql: str) -> list[Any]:
         return conn.cursor().execute(sql).fetchall()
 
-    if query(
+    validation_only = args.validate_built_manifest is not None
+    exists = query(
         f"SELECT schema_name FROM information_schema.schemata WHERE schema_name='{args.schema}'"
-    ):
+    )
+    if bool(exists) != validation_only:
         raise RuntimeError(
-            "Refusing existing mart schema; partial candidates require a fresh namespace"
+            "Build requires a fresh namespace; read-only validation requires an existing one"
         )
+    if validation_only and (args.mart_set != "statistical" or args.mode != "foundation"):
+        raise ValueError("Read-only retry is limited to completed real statistical products")
 
     def capture_inputs() -> dict[str, Any]:
         result = {}
@@ -246,6 +269,30 @@ def main() -> None:
         "mart_years": YEARS,
         "mart_set": args.mart_set,
     }
+    if args.mart_set == "statistical":
+        variables["data_years"] = YEARS  # canonical fixtures use the Foundation year variable
+    candidate_snapshot_before = None
+    candidate_snapshot_sql = (
+        f"SELECT snapshot_id FROM {args.schema}.\"{models[-1]}$refs\" WHERE name='main'"
+    )
+    if validation_only:
+        previous = json.loads(args.validate_built_manifest.read_text(encoding="utf-8"))
+        if previous["variables"] != variables or previous["inputs"] != inputs:
+            raise ValueError(
+                "Read-only retry must preserve the exact original variables and source snapshots"
+            )
+        build_dir = args.validate_built_manifest.parent / successful_mart_build(previous)
+        results = json.loads((build_dir / "target/run_results.json").read_text())["results"]
+        built = {
+            item["unique_id"].split(".")[-1]
+            for item in results
+            if item["unique_id"].startswith("model.") and item["status"] == "success"
+        }
+        if built != set(models) or any(
+            item["status"] not in ("success", "pass") for item in results
+        ):
+            raise ValueError("Read-only retry requires a successful full build and schema tests")
+        candidate_snapshot_before = query(candidate_snapshot_sql)
     if args.mart_set == "dq":
         flags = {"age_imputed", "flag_demo", "sex_imputed"}
         if args.mode == "foundation":
@@ -291,6 +338,9 @@ def main() -> None:
             for p in files
         },
         "steps": [],
+        "validation_only": validation_only,
+        "built_manifest": str(args.validate_built_manifest) if validation_only else None,
+        "candidate_snapshot_before": candidate_snapshot_before,
     }
     manifest_path = args.evidence_dir / "inputs.json"
     dbt = shutil.which("dbt") or "/opt/dbt-venv/bin/dbt"
@@ -300,6 +350,40 @@ def main() -> None:
     ) -> None:
         step = args.evidence_dir / f"{len(manifest['steps']) + 1:02d}_{arguments[0]}"
         step.mkdir()
+        observed: dict[str, Any] = {}
+        stop_monitor = threading.Event()
+        base = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query"
+
+        def get_json(url: str) -> dict[str, Any] | list[dict[str, Any]]:
+            request = urllib.request.Request(url, headers={"X-Trino-User": "dbt"})  # noqa: S310
+            with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
+                return json.load(response)
+
+        def collect_stats() -> None:
+            while not stop_monitor.is_set():
+                try:
+                    for item in get_json(base):
+                        query_id = item["queryId"]
+                        if (
+                            query_id not in observed
+                            and f'."{args.schema}".' in item.get("query", "")
+                            and item.get("state") in ("FINISHED", "FAILED")
+                            and re.search(r"\b(CREATE TABLE|INSERT INTO)\b", item.get("query", ""))
+                        ):
+                            info = get_json(base + "/" + query_id)
+                            observed[query_id] = {
+                                "query_id": query_id,
+                                "query": info["query"],
+                                "state": info["state"],
+                                "queryStats": info["queryStats"],
+                            }
+                except (OSError, ValueError):
+                    pass  # Optional diagnostics; never substitute for acceptance checks.
+                stop_monitor.wait(2)
+
+        monitor = threading.Thread(target=collect_stats, daemon=True)
+        if args.mart_set == "statistical" and arguments[0] == "build":
+            monitor.start()
         start = time.monotonic()
         result = subprocess.run(  # noqa: S603 -- fixed command, no shell
             [
@@ -323,10 +407,14 @@ def main() -> None:
             stderr=subprocess.STDOUT,
             check=False,
         )
+        elapsed = time.monotonic() - start
+        stop_monitor.set()
+        if monitor.is_alive():
+            monitor.join(timeout=12)
         manifest["steps"].append(
             {
                 "name": step.name,
-                "elapsed_seconds": time.monotonic() - start,
+                "elapsed_seconds": elapsed,
                 "returncode": result.returncode,
             }
         )
@@ -341,16 +429,11 @@ def main() -> None:
             print(result.stdout, flush=True)
             raise RuntimeError(f"Failed; no retry or cleanup: {step}")
         if arguments[0] == "build":
-            stats = []
-            base = f"http://{os.environ.get('TRINO_HOST', 'trino')}:8080/v1/query"
+            stats = list(observed.values())
             try:
-
-                def get_json(url: str) -> dict[str, Any] | list[dict[str, Any]]:
-                    request = urllib.request.Request(url, headers={"X-Trino-User": "dbt"})  # noqa: S310
-                    with urllib.request.urlopen(request, timeout=10) as response:  # noqa: S310
-                        return json.load(response)
-
                 for item in get_json(base):
+                    if item["queryId"] in observed:
+                        continue
                     if f'."{args.schema}".' in item.get("query", "") and re.search(
                         r"\b(CREATE TABLE|INSERT INTO)\b", item.get("query", "")
                     ):
@@ -370,6 +453,43 @@ def main() -> None:
     try:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         run(["parse"])
+        if args.mart_set == "statistical" and args.mode == "fixture":
+            partial_schema = args.schema + "_partial"
+            if query(
+                "SELECT schema_name FROM information_schema.schemata "
+                f"WHERE schema_name='{partial_schema}'"
+            ):
+                raise RuntimeError("Partial-fixture namespace exists")
+            partial = {
+                "mart_schema": partial_schema,
+                "mart_publication_id": partial_schema,
+                "stat_fixture_interrupt": True,
+            }
+            run(
+                ["run", "--select", *models, "--threads", "1"],
+                overrides=partial,
+                expected_error="Intentional statistical fixture interruption",
+            )
+            partial_ref = (
+                f'SELECT snapshot_id FROM {partial_schema}."stat_birth_analysis$refs" '
+                "WHERE name='main'"
+            )
+            before_partial = query(partial_ref)
+            run(
+                ["run", "--select", *models, "--threads", "1"],
+                overrides=partial,
+                expected_error="Refusing existing mart candidate",
+            )
+            run(
+                ["run-operation", "stat_acceptance"],
+                overrides=partial,
+                expected_error="Stat exact key/multiplicity mismatch",
+            )
+            if query(partial_ref) != before_partial:
+                raise RuntimeError("Partial statistical candidate changed during refusal tests")
+            manifest["partial_fixture_rows"] = query(
+                f"SELECT COUNT(*) FROM {partial_schema}.stat_birth_analysis"
+            )[0][0]
         if args.mart_set == "dq" and args.mode == "fixture":
             for fault, message in (
                 ("duplicate_observation", "DQ upstream grain failed"),
@@ -380,8 +500,11 @@ def main() -> None:
                     overrides={"dq_fixture_fault": fault},
                     expected_error=message,
                 )
-        run(["run-operation", "dq_preflight" if args.mart_set == "dq" else "mart_preflight"])
-        run(["build", "--select", *models, "--threads", "1"])
+        preflight = {"dq": "dq_preflight", "statistical": "stat_preflight"}.get(
+            args.mart_set, "mart_preflight"
+        )
+        run(["run-operation", preflight])
+        run(["test" if validation_only else "build", "--select", *models, "--threads", "1"])
         schemas = yaml.safe_load((project / "models/gold/marts" / schema_file).read_text())[
             "models"
         ]
@@ -411,18 +534,35 @@ def main() -> None:
         snapshot_sql = (
             f"SELECT snapshot_id FROM {args.schema}.\"{models[-1]}$refs\" WHERE name='main'"
         )
-        before = query(snapshot_sql)
-        run(
-            ["run", "--select", models[-1], "--threads", "1"],
-            expected_error="Refusing existing mart candidate",
-        )
-        if query(snapshot_sql) != before:
-            raise RuntimeError("Mart changed during overwrite refusal")
+        if not validation_only:
+            before = query(snapshot_sql)
+            run(
+                ["run", "--select", models[-1], "--threads", "1"],
+                expected_error="Refusing existing mart candidate",
+            )
+            if query(snapshot_sql) != before:
+                raise RuntimeError("Mart changed during overwrite refusal")
+        elif query(candidate_snapshot_sql) != candidate_snapshot_before:
+            raise RuntimeError("Statistical product changed during read-only validation")
+        manifest["candidate_snapshot_after"] = query(candidate_snapshot_sql)
         if args.mode == "foundation" and capture_inputs() != inputs:
             raise RuntimeError("Foundation changed during mart run")
         manifest["counts"] = {
             name: query(f"SELECT COUNT(*) FROM {args.schema}.{name}")[0][0] for name in models
         }
+        if args.mart_set == "statistical":
+            manifest["coverage_by_year"] = query(
+                "SELECT data_year,COUNT(*),COUNT_IF(is_preterm_observed),COUNT_IF(is_lbw_observed),"
+                "COUNT_IF(is_mother_age_eligible),COUNT_IF(is_education_eligible),"
+                "COUNT_IF(mother_age_status='imputed'),"
+                "COUNT_IF(mother_education IS NOT NULL AND NOT is_education_eligible) "
+                f"FROM {args.schema}.{models[0]} GROUP BY data_year ORDER BY data_year"
+            )
+            manifest["state"] = "candidate_validated_not_published"
+            print(
+                json.dumps({"state": manifest["state"], "counts": manifest["counts"]}), flush=True
+            )
+            return
         if args.mart_set == "dq":
             manifest["metric_catalog"] = query(
                 "SELECT DISTINCT metric_id,metric_family,source_layer,subject_table,"

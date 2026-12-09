@@ -18,7 +18,9 @@
     {% if not execute %}{{ return(relation) }}{% endif %}
     {% do mart_validate() %}
     {% if var('mart_mode') == 'fixture' %}
-        {% if var('mart_set', 'core') == 'dq' and name == 'fact_birth_outcome' %}
+        {% if var('mart_set', 'core') == 'statistical' and name == 'fact_birth_outcome' %}
+            ({{ stat_fixture() }})
+        {% elif var('mart_set', 'core') == 'dq' and name == 'fact_birth_outcome' %}
             ({{ dq_foundation_fixture() }})
         {% else %}({{ mart_fixture(name) }}){% endif %}
     {% else %}
@@ -91,7 +93,7 @@
         {% set sql %}
             SELECT COUNT(*) FROM {{ mart_input('fact_birth_outcome') }}
             WHERE data_year = {{ year }}
-            HAVING COUNT(*) <> {{ (10 if var('mart_set', 'core') == 'maternal' else 7) if var('mart_mode') == 'fixture' else expected[year] }}
+            HAVING COUNT(*) <> {{ (10 if var('mart_set', 'core') in ['maternal', 'statistical'] else 7) if var('mart_mode') == 'fixture' else expected[year] }}
                 OR COUNT_IF(publication_id IS DISTINCT FROM '{{ var("foundation_publication_id") }}') <> 0
         {% endset %}
         {% do gold_assert_empty(sql, 'Foundation count/publication mismatch') %}
