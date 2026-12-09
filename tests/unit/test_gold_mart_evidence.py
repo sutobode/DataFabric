@@ -7,6 +7,14 @@ from transform.jobs.gold_marts import REQUIRED, required_fields, validate_eviden
 
 
 class MartEvidenceTest(unittest.TestCase):
+    def test_dq_profile_requires_observed_status_and_flag_fields(self) -> None:
+        required = required_fields("dq")["fact_birth_outcome"]
+        validate_fields(required, required, "fact_birth_outcome")
+        for missing in ("quality_flags", "gestational_age_status", "source_system"):
+            actual = {name: typ for name, typ in required.items() if name != missing}
+            with self.subTest(missing=missing), self.assertRaises(ValueError):
+                validate_fields(actual, required, "fact_birth_outcome")
+
     def test_maternal_profile_requires_real_age_fields(self) -> None:
         core = required_fields("core")["fact_birth_outcome"]
         maternal = required_fields("maternal")["fact_birth_outcome"]

@@ -1,0 +1,53 @@
+version: 2
+sources:
+  - name: silver_dq_observations
+    description: Read-only curated upstream DQ observations; never used as proof of current Gold validation.
+    database: lakehouse
+    schema: silver
+    tables:
+      - name: dq_metrics
+models:
+  - name: mart_data_quality
+    description: Separate upstream run/file history and recomputed Foundation completeness; no public serving.
+    data_tests:
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, metric_id, data_year, source_layer, scope_kind, scope_id, run_id, stage, rule_id]
+      - dq_invariants
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: metric_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: metric_family, data_type: varchar, data_tests: [not_null]}
+      - {name: metric_id, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: source_layer, data_type: varchar, data_tests: [not_null]}
+      - {name: source_system, data_type: varchar, data_tests: [not_null]}
+      - {name: source_relation, data_type: varchar, data_tests: [not_null]}
+      - {name: source_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_publication_id, data_type: varchar}
+      - {name: foundation_contract_version, data_type: varchar}
+      - {name: upstream_contract_version, data_type: varchar}
+      - {name: scope_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: scope_id, data_type: varchar, data_tests: [not_null]}
+      - {name: cohort_id, data_type: varchar}
+      - {name: subject_table, data_type: varchar, data_tests: [not_null]}
+      - {name: variable, data_type: varchar, data_tests: [not_null]}
+      - {name: category, data_type: varchar, data_tests: [not_null]}
+      - {name: stage, data_type: varchar, data_tests: [not_null]}
+      - {name: run_id, data_type: varchar, data_tests: [not_null]}
+      - {name: measured_at, data_type: 'timestamp(6) with time zone', data_tests: [not_null]}
+      - {name: time_basis, data_type: varchar, data_tests: [not_null]}
+      - {name: numerator, data_type: bigint, data_tests: [not_null]}
+      - {name: denominator, data_type: bigint}
+      - {name: metric_value, data_type: double}
+      - {name: unit, data_type: varchar, data_tests: [not_null]}
+      - {name: denominator_basis, data_type: varchar, data_tests: [not_null]}
+      - {name: status, data_type: varchar, data_tests: [not_null]}
+      - {name: rule_id, data_type: varchar}
+      - {name: upstream_threshold, data_type: double}
+      - {name: cohort_approval_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_policy_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_threshold, data_type: integer}
+      - {name: is_suppressed, data_type: boolean}
+      - {name: is_safe_for_public_serving, data_type: boolean, data_tests: [not_null]}
+      - {name: input_kind, data_type: varchar, data_tests: [not_null]}

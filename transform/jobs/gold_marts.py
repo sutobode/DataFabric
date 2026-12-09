@@ -11,6 +11,7 @@ import shutil
 import subprocess
 import time
 import urllib.request
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -48,6 +49,29 @@ REQUIRED = {
         "is_education_eligible": "boolean",
     },
 }
+DQ_REQUIRED = {
+    **{
+        name: "varchar"
+        for name in (
+            "run_id",
+            "stage",
+            "table_name",
+            "source_system",
+            "source_file_kind",
+            "variable",
+            "metric",
+            "status",
+            "rule_id",
+            "silver_contract_version",
+        )
+    },
+    "measured_at": "timestamp(6) with time zone",
+    "data_year": "integer",
+    "numerator": "bigint",
+    "denominator": "bigint",
+    "metric_value": "double",
+    "threshold": "double",
+}
 
 
 def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
@@ -55,6 +79,20 @@ def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
     if mart_set == "maternal":
         fields["fact_birth_outcome"].update(
             {"mother_age_years": "integer", "mother_age_status": "varchar"}
+        )
+    elif mart_set == "dq":
+        fields["fact_birth_outcome"].update(
+            {
+                "gestational_age_weeks": "integer",
+                "birth_weight_g": "integer",
+                "gestational_age_status": "varchar",
+                "birth_weight_status": "varchar",
+                "infant_sex_status": "varchar",
+                "plurality_status": "varchar",
+                "mother_age_status": "varchar",
+                "quality_flags": "array(varchar)",
+                "source_system": "varchar",
+            }
         )
     elif mart_set != "core":
         raise ValueError("Unsupported mart set")
@@ -98,12 +136,16 @@ def main() -> None:
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--foundation-evidence", type=Path)
     parser.add_argument("--code-commit", required=True)
-    parser.add_argument("--mart-set", choices=("core", "maternal"), default="core")
+    parser.add_argument("--mart-set", choices=("core", "maternal", "dq"), default="core")
+    parser.add_argument("--silver-dq-snapshot", type=int)
     args = parser.parse_args()
     validate_schema(args.schema)
-    models = ("mart_maternal_risk",) if args.mart_set == "maternal" else MODELS
-    schema_file = "maternal_schema.yml" if args.mart_set == "maternal" else "schema.yml"
-    acceptance = "maternal_acceptance" if args.mart_set == "maternal" else "mart_acceptance"
+    profiles = {
+        "core": (MODELS, "schema.yml", "mart_acceptance"),
+        "maternal": (("mart_maternal_risk",), "maternal_schema.yml", "maternal_acceptance"),
+        "dq": (("mart_data_quality",), "dq_schema.yml", "dq_acceptance"),
+    }
+    models, schema_file, acceptance = profiles[args.mart_set]
     required_inputs = required_fields(args.mart_set)
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_commit):
         raise ValueError("Full Git commit required; actual working code is also captured")
@@ -113,12 +155,22 @@ def main() -> None:
         {},
     )
     proof_sha256 = None
+    proof = {}
     if args.mode == "foundation":
         if args.foundation_evidence is None:
             raise ValueError("Foundation acceptance evidence is mandatory")
         raw = args.foundation_evidence.read_bytes()
         proof_sha256 = hashlib.sha256(raw).hexdigest()
-        source_schema, publication, snapshots = validate_evidence(json.loads(raw))
+        proof = json.loads(raw)
+        source_schema, publication, snapshots = validate_evidence(proof)
+        if args.mart_set == "dq" and (
+            args.silver_dq_snapshot is None
+            or args.silver_dq_snapshot <= 0
+            or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", proof.get("gold_contract_version", ""))
+        ):
+            raise ValueError(
+                "DQ requires an explicit reviewed Silver DQ snapshot and Foundation version"
+            )
     if source_schema == args.schema:
         raise ValueError("Source and target must differ")
     conn = connect(
@@ -158,6 +210,26 @@ def main() -> None:
                 "columns": cols,
                 "schema_sha256": hashlib.sha256(json.dumps(cols).encode()).hexdigest(),
             }
+        if args.mart_set == "dq":
+            refs = query("SELECT snapshot_id FROM silver.\"dq_metrics$refs\" WHERE name='main'")
+            if refs != [[args.silver_dq_snapshot]]:
+                raise RuntimeError(
+                    "Silver DQ snapshot differs from the explicitly reviewed snapshot"
+                )
+            columns = query(
+                "SELECT column_name,data_type FROM information_schema.columns "
+                "WHERE table_schema='silver' AND table_name='dq_metrics' ORDER BY ordinal_position"
+            )
+            validate_fields(dict(columns), DQ_REQUIRED, "silver.dq_metrics")
+            result["silver.dq_metrics"] = {
+                "snapshot_id": args.silver_dq_snapshot,
+                "columns": columns,
+                "schema_sha256": hashlib.sha256(json.dumps(columns).encode()).hexdigest(),
+                "raw_rows": query(
+                    "SELECT COUNT(*) FROM silver.dq_metrics "
+                    f"FOR VERSION AS OF {args.silver_dq_snapshot}"
+                )[0][0],
+            }
         return result
 
     inputs = capture_inputs() if args.mode == "foundation" else {}
@@ -174,6 +246,29 @@ def main() -> None:
         "mart_years": YEARS,
         "mart_set": args.mart_set,
     }
+    if args.mart_set == "dq":
+        flags = {"age_imputed", "flag_demo", "sex_imputed"}
+        if args.mode == "foundation":
+            flags = set()
+            for year in YEARS:
+                rows = query(
+                    f"SELECT DISTINCT flag FROM {source_schema}.fact_birth_outcome "
+                    f"FOR VERSION AS OF {snapshots['fact_birth_outcome']} "
+                    "CROSS JOIN UNNEST(quality_flags) AS t(flag) "
+                    f"WHERE data_year={year} AND publication_id='{publication}' "
+                    "AND flag IS NOT NULL"
+                )
+                flags.update(row[0] for row in rows)
+        if any(not re.fullmatch(r"[a-z][a-z0-9_]*", flag) for flag in flags):
+            raise ValueError("Unsupported quality-flag label")
+        variables.update(
+            {
+                "silver_dq_snapshot": args.silver_dq_snapshot or 0,
+                "dq_flags": sorted(flags),
+                "dq_measured_at": datetime.now(UTC).isoformat(),
+                "dq_foundation_contract_version": proof.get("gold_contract_version", "fixture"),
+            }
+        )
     project = Path(os.environ.get("DBT_PROJECT_DIR", "/opt/datafabric/transform/dbt"))
     files = [
         *project.joinpath("models/gold/marts").rglob("*.*"),
@@ -275,7 +370,17 @@ def main() -> None:
     try:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         run(["parse"])
-        run(["run-operation", "mart_preflight"])
+        if args.mart_set == "dq" and args.mode == "fixture":
+            for fault, message in (
+                ("duplicate_observation", "DQ upstream grain failed"),
+                ("bad_denominator", "DQ upstream consistency failed"),
+            ):
+                run(
+                    ["run-operation", "dq_preflight"],
+                    overrides={"dq_fixture_fault": fault},
+                    expected_error=message,
+                )
+        run(["run-operation", "dq_preflight" if args.mart_set == "dq" else "mart_preflight"])
         run(["build", "--select", *models, "--threads", "1"])
         schemas = yaml.safe_load((project / "models/gold/marts" / schema_file).read_text())[
             "models"
@@ -291,10 +396,13 @@ def main() -> None:
                 raise RuntimeError(f"Physical mart schema mismatch: {model['name']}")
         run(["run-operation", acceptance])
         if args.mode == "fixture":
-            for override in (
+            negative_overrides = [
                 {"foundation_publication_id": "gold_test_wrong"},
                 {"foundation_snapshots": {"fact_birth_outcome": 1}},
-            ):
+            ]
+            if args.mart_set == "dq":
+                negative_overrides.append({"silver_dq_snapshot": 1})
+            for override in negative_overrides:
                 run(
                     ["run-operation", acceptance],
                     overrides=override,
@@ -315,6 +423,22 @@ def main() -> None:
         manifest["counts"] = {
             name: query(f"SELECT COUNT(*) FROM {args.schema}.{name}")[0][0] for name in models
         }
+        if args.mart_set == "dq":
+            manifest["metric_catalog"] = query(
+                "SELECT DISTINCT metric_id,metric_family,source_layer,subject_table,"
+                "variable,category,unit,denominator_basis "
+                f"FROM {args.schema}.{models[0]} ORDER BY metric_id"
+            )
+            manifest["counts_by_layer_year"] = query(
+                "SELECT source_layer,data_year,COUNT(*),COUNT(DISTINCT run_id) "
+                f"FROM {args.schema}.{models[0]} "
+                "GROUP BY 1,2 ORDER BY 1,2"
+            )
+            manifest["state"] = "candidate_validated_not_published"
+            print(
+                json.dumps({"state": manifest["state"], "counts": manifest["counts"]}), flush=True
+            )
+            return
         manifest["kpi_columns"] = [
             "data_year",
             "cohort_id",

@@ -18,7 +18,9 @@
     {% if not execute %}{{ return(relation) }}{% endif %}
     {% do mart_validate() %}
     {% if var('mart_mode') == 'fixture' %}
-        ({{ mart_fixture(name) }})
+        {% if var('mart_set', 'core') == 'dq' and name == 'fact_birth_outcome' %}
+            ({{ dq_foundation_fixture() }})
+        {% else %}({{ mart_fixture(name) }}){% endif %}
     {% else %}
         {% set snapshot = var('foundation_snapshots', {}).get(name, '') | string %}
         {% if not modules.re.fullmatch('[0-9]+', snapshot) %}
@@ -105,6 +107,9 @@
 
 {% materialization gold_mart_candidate, adapter='trino' %}
     {% do mart_validate() %}
+    {% if model.name == 'mart_data_quality' and not modules.re.fullmatch('[0-9T:.+Z-]+', var('dq_measured_at', '')) %}
+        {{ exceptions.raise_compiler_error('Explicit DQ measurement timestamp required') }}
+    {% endif %}
     {% if this.schema != var('mart_schema') or flags.FULL_REFRESH %}
         {{ exceptions.raise_compiler_error('Only isolated create-only marts are allowed') }}
     {% endif %}
