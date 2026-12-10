@@ -1,0 +1,69 @@
+{
+ "record_type": "business_approval",
+ "record_version": "1.0.0",
+ "role": "M4",
+ "approver": "Nguyễn Nam Hoàng — Member 4 (Business Analytics & EDA)",
+ "authority": "Nhóm 5 ủy quyền M4 chốt các điểm OPEN M4 (2026-12-10)",
+ "approved_at": "2026-12-10",
+ "status": "APPROVED",
+ "release_id": "gold_release_2021_2024_r1",
+ "scope": [
+  {
+   "product_id": "core.mart_ptb_lbw_rate",
+   "publication_id": "gold_test_marts_2021_2024_01",
+   "snapshot_id": "9065534424054956328",
+   "contracts": {
+    "kpi_contract_version": "exploratory_0.1.0"
+   }
+  },
+  {
+   "product_id": "core.mart_birth_trend",
+   "publication_id": "gold_test_marts_2021_2024_01",
+   "snapshot_id": "1577082761990391575",
+   "contracts": {
+    "kpi_contract_version": "exploratory_0.1.0"
+   }
+  },
+  {
+   "product_id": "maternal.mart_maternal_risk",
+   "publication_id": "gold_test_maternal_2021_2024_01",
+   "snapshot_id": "3066056493354283186",
+   "contracts": {
+    "kpi_contract_version": "exploratory_0.1.0",
+    "factor_contract_version": "maternal_descriptive_0.1.0"
+   }
+  },
+  {
+   "product_id": "dq.mart_data_quality",
+   "publication_id": "gold_test_dq_2021_2024_01",
+   "snapshot_id": "8869597602217907275",
+   "contracts": {
+    "metric_contract_version": "dq_exploratory_0.1.0"
+   }
+  }
+ ],
+ "approves": [
+  "Cohort, KPI, estimand, mẫu số, roll-up, nhóm tuổi/học vấn, nhãn nhóm thiếu, làm tròn, tiêu chí đáng chú ý, dung sai đối chiếu: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11",
+  "Diễn giải mô tả (không nhân quả) trong insights_gold.csv cho sử dụng nội bộ"
+ ],
+ "does_not_approve": [
+  "Public serving hoặc activation (cần M3 governance + M6 serving/suppression)",
+  "Hiện thực suppression trên dashboard (M6)",
+  "Dùng cho kiểm định, mô hình, dự báo (M5)",
+  "Foundation fact và stat_birth_analysis",
+  "Cohort lãnh thổ",
+  "Yếu tố mẹ ngoài tuổi/học vấn (D-11)"
+ ],
+ "conditions": [
+  "Chỉ áp dụng cho đúng snapshot và contract trong scope; khác đi thì chạy lại notebook và phê duyệt lại",
+  "Mọi kiểm tra trong test_results_gold.csv phải PASS"
+ ],
+ "evidence": {
+  "notebook": "notebooks/analytics/m4_gold_eda.ipynb",
+  "engine_version": "gold-1.0.0",
+  "checks": {
+   "PASS": 84
+  },
+  "decisions": "docs/analytics/m4-decisions.md"
+ }
+}

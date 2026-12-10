@@ -1,0 +1,165 @@
+{
+ "source_publications": [
+  {
+   "mart": "mart_ptb_lbw_rate",
+   "publication_id": "gold_test_marts_2021_2024_01",
+   "snapshot_id": "9065534424054956328"
+  },
+  {
+   "mart": "mart_birth_trend",
+   "publication_id": "gold_test_marts_2021_2024_01",
+   "snapshot_id": "1577082761990391575"
+  },
+  {
+   "mart": "mart_maternal_risk",
+   "publication_id": "gold_test_maternal_2021_2024_01",
+   "snapshot_id": "3066056493354283186"
+  },
+  {
+   "mart": "mart_data_quality",
+   "publication_id": "gold_test_dq_2021_2024_01",
+   "snapshot_id": "8869597602217907275"
+  }
+ ],
+ "status": "internal only: is_safe_for_public_serving = FALSE; M4 business decisions APPROVED (M4, 2026-12-10); M6 serving/suppression và M3 publication vẫn OPEN",
+ "default_cohort": "us_all_exploratory_v1",
+ "comparison_cohort": "us_singleton_exploratory_v1",
+ "cohort_labels": {
+  "us_all_exploratory_v1": "US (in_us_total), mọi plurality",
+  "us_resident_exploratory_v1": "US, chỉ cư dân Mỹ",
+  "us_singleton_exploratory_v1": "US, chỉ sinh đơn"
+ },
+ "kpis": {
+  "ptb": {
+   "label_vi": "Sinh non (<37 tuần, OE)",
+   "numerator": "n_preterm",
+   "denominator": "n_known_ga",
+   "missing": "n_missing_ga",
+   "unit": "%",
+   "decimals": 2
+  },
+  "lbw": {
+   "label_vi": "Nhẹ cân (<2500 g)",
+   "numerator": "n_lbw",
+   "denominator": "n_known_bw",
+   "missing": "n_missing_bw",
+   "unit": "%",
+   "decimals": 2
+  }
+ },
+ "precision": {
+  "rate_pct": 2,
+  "ci": 2,
+  "rr": 2,
+  "rd_pp": 1,
+  "counts": 0
+ },
+ "always_show_with_rate": [
+  "numerator",
+  "denominator",
+  "n_missing_outcome"
+ ],
+ "age_groups": {
+  "order": [
+   "<20",
+   "20-24",
+   "25-29",
+   "30-34",
+   "35-39",
+   "40+"
+  ],
+  "reference": "25-29",
+  "notes": "mã 12 = ≤12 thuộc <20; mã 50 = ≥50 thuộc 40+"
+ },
+ "education": {
+  "codes": {
+   "1": {
+    "en": "8th grade or less",
+    "vi": "Lớp 8 trở xuống"
+   },
+   "2": {
+    "en": "9th-12th grade, no diploma",
+    "vi": "Lớp 9–12, chưa tốt nghiệp"
+   },
+   "3": {
+    "en": "High school graduate / GED",
+    "vi": "Tốt nghiệp THPT / GED"
+   },
+   "4": {
+    "en": "Some college, no degree",
+    "vi": "Học CĐ/ĐH, chưa có bằng"
+   },
+   "5": {
+    "en": "Associate degree",
+    "vi": "Bằng cao đẳng (associate)"
+   },
+   "6": {
+    "en": "Bachelor's degree",
+    "vi": "Cử nhân"
+   },
+   "7": {
+    "en": "Master's degree",
+    "vi": "Thạc sĩ"
+   },
+   "8": {
+    "en": "Doctorate / professional degree",
+    "vi": "Tiến sĩ / bằng chuyên môn"
+   }
+  },
+  "groups": {
+   "1": "Dưới THPT",
+   "2": "Dưới THPT",
+   "3": "THPT / GED",
+   "4": "CĐ/ĐH chưa bằng / Associate",
+   "5": "CĐ/ĐH chưa bằng / Associate",
+   "6": "Cử nhân trở lên",
+   "7": "Cử nhân trở lên",
+   "8": "Cử nhân trở lên"
+  },
+  "group_order": [
+   "Dưới THPT",
+   "THPT / GED",
+   "CĐ/ĐH chưa bằng / Associate",
+   "Cử nhân trở lên"
+  ],
+  "reference": "Cử nhân trở lên"
+ },
+ "missing_groups": {
+  "block_title": "Thiếu thông tin",
+  "labels": {
+   "unknown": "Không rõ (unknown)",
+   "not_reported": "Không báo cáo (not_reported)",
+   "not_applicable": "Không áp dụng",
+   "invalid": "Không hợp lệ",
+   "not_in_layout": "Không có trong layout"
+  },
+  "rule": "không xếp hạng, không so RR với mức học vấn, không gộp vào nhóm nào"
+ },
+ "non_additive": [
+  "không cộng giữa các cohort",
+  "không cộng total với strata",
+  "không cộng factor tuổi với factor học vấn",
+  "không AVG(rate): roll-up = SUM tử số / SUM mẫu số",
+  "DQ: không cộng giữa run, flag, variable"
+ ],
+ "structural_zero": "hiện \"0 ca\" và rate trống; không phải suppression",
+ "suppression_proposal": {
+  "threshold": 10,
+  "primary": "births/PTB/non-PTB/LBW/non-LBW trong 1..threshold-1",
+  "complementary": "trong mỗi tập ô cộng ra total, nếu chỉ 1 ô bị che thì che thêm ô nhỏ nhất",
+  "public_grains": [
+   "năm",
+   "tháng",
+   "nhóm tuổi 6 mức",
+   "học vấn 4 nhóm / 8 mã"
+  ],
+  "internal_only": [
+   "từng mã tuổi"
+  ]
+ },
+ "footnotes": [
+  "Số liệu mô tả, chưa hiệu chỉnh; không diễn giải nhân quả.",
+  "Nguồn: CDC/NCHS Natality qua Gold candidate (chưa publish).",
+  "PTB theo tuổi thai ước tính sản khoa (OE); mẫu số = ca biết tuổi thai / cân nặng."
+ ]
+}
