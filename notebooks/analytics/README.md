@@ -11,6 +11,7 @@ export GOLD_INPUT=/đường/dẫn/tới/thư-mục-export # chứa manifest.jso
 jupyter lab notebooks/analytics/m4_gold_eda.ipynb   # Run All, < 1 phút, CPU
 ```
 - Notebook import `transform/analytics/m4_gold.py` và chạy `tests/unit/test_m4_gold.py` trước khi phân tích.
+- Notebook được commit **kèm output** để xem kết quả trực tiếp trên GitHub: metadata `keep_output: true` báo nbstripout giữ output của riêng notebook này. Output chỉ gồm số liệu tổng hợp, không có ô < 10 ca. Chạy lại trên release khác thì commit lại cùng output mới.
 - Kết quả ghi vào `backups/m4-analytics/outputs/` (Git-ignore): `uc*.csv`, `test_results_gold.csv`, `m4_decisions.md`, `m4_business_approval.json`, `figures/`. **Không commit** các file này. Các tài liệu cần chia sẻ đã có trong `docs/analytics/`.
 
 ## Tham số và phiên bản
