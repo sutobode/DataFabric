@@ -33,6 +33,7 @@ Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do c�
 | [`runbook/data-access.md`](runbook/data-access.md) | **Dùng dữ liệu Bronze**: Trino CLI, DBeaver, Python, Spark Connect, file gốc, quy ước khi truy vấn, ví dụ PTB/LBW đã chạy thử |
 | [`../transform/README.md`](../transform/README.md) | Viết ELT Silver/Gold bằng dbt (có sẵn) hoặc PySpark |
 | [`definitions.md`](definitions.md) | Định nghĩa PTB, LBW, SGA, tử vong sơ sinh |
+| [`analytics/`](analytics/) | **Phân tích M4 trên Gold**: báo cáo, KPI catalog, quyết định D-01..D-11, bản ghi phê duyệt nghiệp vụ, đặc tả hiển thị cho M6 |
 | [`bronze-catalog.md`](bronze-catalog.md) | **Danh mục Bronze sinh tự động**: 18 bảng, số dòng, partition, kỳ nạp, mô tả từng cột (xem được trên GitHub, không cần bật stack) |
 | [`sources/`](sources/) | Từng nguồn: từ điển cột, bảng mã, số dòng đối chiếu, bẫy, **gợi ý ánh xạ Silver** |
 
