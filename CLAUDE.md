@@ -74,6 +74,7 @@ Chi tiết tích hợp, cấu hình và rủi ro: `docs/implementation-analysis.
 | orchestration | airflow (`standalone`, 1 container) | 2g |
 | streaming | kafka (heap 512m) · kafka-ui · signal-replayer | 0,75g · 0,375g · 0,25g |
 | **Tổng trần** | | **≈ 10 GB** — chạy được với Docker Desktop mặc định (~15 GB), không cần `.wslconfig` |
+| bi (Sau MVP, profile `bi`, không bật mặc định) | superset (gunicorn 1 worker, không Redis) · superset-init (một lần) | 1g · 0,25g — dashboard M6, `docs/viz/m6-report.md` |
 
 Nguyên tắc: **ít RAM nhất có thể** (mục đích giáo dục). Khi nạp NCHS mà thiếu RAM: `docker compose stop kafka-ui signal-replayer`. Muốn tăng tốc thì nâng `mem_limit`/driver memory của Spark trước.
 

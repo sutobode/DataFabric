@@ -1,0 +1,57 @@
+# BI layer (post-MVP, ADR 0008): Apache Superset reading Gold/serving tables through Trino.
+# Not part of the default `docker compose up -d`: start it with
+#   docker compose --profile bi up -d superset superset-init
+services:
+  superset:
+    profiles: [bi]
+    build:
+      context: ../images/superset
+      args:
+        SUPERSET_IMAGE: apache/superset:${SUPERSET_VERSION:?}-py311
+    image: datafabric/superset:${SUPERSET_VERSION:?}
+    restart: unless-stopped
+    networks: [lakehouse-net]
+    mem_limit: 1g
+    entrypoint: ["/bin/bash", "/app/datafabric/bootstrap.sh"]
+    environment:
+      SUPERSET_SECRET_KEY: ${SUPERSET_SECRET_KEY:?}
+      SUPERSET_DB_PASSWORD: ${SUPERSET_DB_PASSWORD:?}
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?}
+      SUPERSET_CONFIG_PATH: /app/datafabric/superset_config.py
+      SERVER_WORKER_AMOUNT: "1"
+      SERVER_THREADS_AMOUNT: "8"
+      GUNICORN_TIMEOUT: "120"
+    volumes:
+      - ../config/superset:/app/datafabric:ro
+    ports:
+      - "127.0.0.1:${SUPERSET_HOST_PORT:-8090}:8088"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8088/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 60s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      trino:
+        condition: service_healthy
+
+  # One-shot: Trino connection, datasets, charts and dashboards from code (idempotent).
+  superset-init:
+    profiles: [bi]
+    image: datafabric/superset:${SUPERSET_VERSION:?}
+    restart: "no"
+    networks: [lakehouse-net]
+    mem_limit: 256m
+    entrypoint: ["/app/.venv/bin/python", "/app/datafabric/provision.py"]
+    environment:
+      SUPERSET_URL: http://superset:8088
+      SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?}
+      TRINO_URI: trino://superset@trino:8080/${POLARIS_CATALOG:-lakehouse}
+      VIZ_SCHEMA: gold_viz_2021_2024_r1
+    volumes:
+      - ../config/superset:/app/datafabric:ro
+    depends_on:
+      superset:
+        condition: service_healthy
