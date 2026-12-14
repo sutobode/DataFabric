@@ -34,6 +34,7 @@ Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do c�
 | [`../transform/README.md`](../transform/README.md) | Viết ELT Silver/Gold bằng dbt (có sẵn) hoặc PySpark |
 | [`definitions.md`](definitions.md) | Định nghĩa PTB, LBW, SGA, tử vong sơ sinh |
 | [`analytics/`](analytics/) | **Phân tích M4 trên Gold**: báo cáo, KPI catalog, quyết định D-01..D-11, bản ghi phê duyệt nghiệp vụ, đặc tả hiển thị cho M6 |
+| [`../notebooks/ml/README.md`](../notebooks/ml/README.md) | **Model, 14/12/2026**: tuổi mẹ và học vấn với sinh non / nhẹ cân trên export `stat_birth_analysis` 2021–2024; OR, ROC-AUC, calibration; candidate vẫn unpublished |
 | [`viz/`](viz/) | **Dashboard M6 (Superset)**: tầng serving `viz_*`, 4 dashboard theo persona, kiểm chứng hiển thị, cách chạy lại |
 | [`bronze-catalog.md`](bronze-catalog.md) | **Danh mục Bronze sinh tự động**: 18 bảng, số dòng, partition, kỳ nạp, mô tả từng cột (xem được trên GitHub, không cần bật stack) |
 | [`sources/`](sources/) | Từng nguồn: từ điển cột, bảng mã, số dòng đối chiếu, bẫy, **gợi ý ánh xạ Silver** |
