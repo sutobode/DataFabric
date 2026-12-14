@@ -2,7 +2,7 @@
 
 > **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`. Mục lục tài liệu: `docs/README.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
-> Cập nhật lần cuối: 14/12/2026.
+> Cập nhật lần cuối: 15/12/2026.
 
 ## 1. Mục tiêu và phạm vi (chủ dự án chốt)
 - **Chỉ làm:** dựng lakehouse MVP (Docker Compose, 100% OSS, RAM tối thiểu) + **nạp các nguồn lõi vào Bronze**, mỗi nguồn có tài liệu `docs/sources/<source>.md` đầy đủ cho nhóm Silver.
@@ -59,6 +59,8 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 15/12/2026 | M3 Phase 3H: candidate `gold_test_crosstab_2021_2024_01` thêm 4 cross-tab record-level age6 x smoking/diabetes/prior PTB và infant sex x plurality; partial 18.264 rows snapshot 2969293511706460305, mart 1.372 rows snapshot 3880686487869438654. Exact 64-bucket reconciliation, 96/96 validation tests, KPI mismatch 0, overwrite refusal và 8 release heads giữ nguyên. Chưa publish; 409 rows cần primary suppression, handoff `docs/gold/phase3h-cross-tab-handoff.md`. |
+| 14/12/2026 | M3 Phase 3G BMI/weight gain: dừng trước build. Bronze có source recodes `BMI_R`/`WTGAIN_REC` 2016-2025 nhưng Silver snapshot/contract, reference labels và Foundation chưa expose; raw BMI 565-569 mức, weight gain 99 mức, `not_reported` còn raw values. Cần M4 duyệt recode/semantics và M2 tạo Silver candidate mới; handoff `docs/gold/phase3g-bmi-weight-gain-handoff.md`. Không DDL/snapshot. |
 | 14/12/2026 | M3 Phase 3F: candidate `gold_test_infant_2021_2024_01.mart_infant_factor_outcome` thêm breakdown infant sex/plurality; 96 rows, snapshot 3583986306410369391. 39/39 dbt tests, exact source acceptance, KPI reconciliation 0 mismatch, overwrite refusal và 8 release heads giữ nguyên. Chưa publish; handoff `docs/gold/phase3f-infant-handoff.md`. |
 | 14/12/2026 | M3 Phase 3E: candidate `gold_test_phase3e_2021_2024_02` thêm 20 maternal factors đơn biến cho M4/M6; partial 32.576 rows snapshot 1578346349723808674, mart 2.341 rows snapshot 4572185368583926010. 66/66 dbt tests, 64-bucket source acceptance, KPI reconciliation 0 mismatch, overwrite refusal và 8 release heads giữ nguyên. Chưa publish/prediction-ready; docs `phase3e-*`. |
 | 13/12/2026 | M6 storytelling: `docs/viz/m6-storytelling.md` (bối cảnh, cung kịch, checklist 7 bước B12, kịch bản 7 phút, Q&A) dựa trên bài giảng `data_pdf/` (chưa Git-ignore, không commit). Dashboard: tiêu đề nêu kết luận, RR dạng điểm trên thang log, retry khi Superset trả 429. |
