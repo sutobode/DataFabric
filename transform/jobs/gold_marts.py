@@ -140,6 +140,15 @@ def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
         )
     elif mart_set == "statistical":
         fields["fact_birth_outcome"] = dict(SOURCE_FIELDS)
+    elif mart_set == "infant":
+        fields["fact_birth_outcome"].update(
+            {
+                "infant_sex": "varchar",
+                "infant_sex_status": "varchar",
+                "plurality": "integer",
+                "plurality_status": "varchar",
+            }
+        )
     elif mart_set not in ("core", "extended"):
         raise ValueError("Unsupported mart set")
     return fields
@@ -162,6 +171,13 @@ def validate_extended_inputs(
         raise ValueError(
             "Extended factors require Foundation mode, the reviewed maternal snapshot, "
             "and the immutable release manifest"
+        )
+
+
+def validate_infant_inputs(mart_set: str, mode: str, release_manifest: Path | None) -> None:
+    if mart_set == "infant" and (mode != "foundation" or release_manifest is None):
+        raise ValueError(
+            "Infant factors require Foundation mode and the immutable release manifest"
         )
 
 
@@ -209,7 +225,7 @@ def main() -> None:
     parser.add_argument("--code-commit", required=True)
     parser.add_argument(
         "--mart-set",
-        choices=("core", "maternal", "dq", "statistical", "extended"),
+        choices=("core", "maternal", "dq", "statistical", "extended", "infant"),
         default="core",
     )
     parser.add_argument("--silver-dq-snapshot", type=int)
@@ -229,6 +245,7 @@ def main() -> None:
             "extended_schema.yml",
             "extended_acceptance",
         ),
+        "infant": (("mart_infant_factor_outcome",), "infant_schema.yml", "infant_acceptance"),
     }
     models, schema_file, acceptance = profiles[args.mart_set]
     required_inputs = required_fields(args.mart_set)
@@ -261,6 +278,7 @@ def main() -> None:
     validate_extended_inputs(
         args.mart_set, args.mode, args.silver_maternal_snapshot, args.release_manifest
     )
+    validate_infant_inputs(args.mart_set, args.mode, args.release_manifest)
     conn = connect(
         host=os.environ.get("TRINO_HOST", "trino"),
         port=8080,
@@ -272,7 +290,7 @@ def main() -> None:
         return conn.cursor().execute(sql).fetchall()
 
     def capture_release_heads() -> dict[str, int]:
-        if args.mart_set != "extended":
+        if args.mart_set not in ("extended", "infant"):
             return {}
         release = json.loads(args.release_manifest.read_text(encoding="utf-8"))
         if (
@@ -744,6 +762,36 @@ def main() -> None:
                 f"FROM {args.schema}.{models[-1]} WHERE cohort_id='us_all_exploratory_v1' "
                 "GROUP BY 1,2 ORDER BY 1,2"
             )
+            manifest["state"] = "candidate_validated_not_published"
+            print(
+                json.dumps({"state": manifest["state"], "counts": manifest["counts"]}),
+                flush=True,
+            )
+            return
+        if args.mart_set == "infant":
+            manifest["coverage_by_year_factor"] = query(
+                "SELECT data_year,factor_name,SUM(n_births),SUM(n_factor_eligible),"
+                "SUM(n_factor_ineligible),SUM(n_factor_imputed) "
+                f"FROM {args.schema}.{models[-1]} WHERE cohort_id='us_all_exploratory_v1' "
+                "GROUP BY 1,2 ORDER BY 1,2"
+            )
+            mismatches = query(
+                "WITH infant AS (SELECT data_year,cohort_id,factor_name,SUM(n_births) n_births,"
+                "SUM(n_preterm) n_preterm,SUM(n_known_ga) n_known_ga,SUM(n_lbw) n_lbw,"
+                "SUM(n_known_bw) n_known_bw "
+                f"FROM {args.schema}.{models[-1]} GROUP BY 1,2,3), baseline AS ("
+                "SELECT data_year,cohort_id,n_births,n_preterm,n_known_ga,n_lbw,n_known_bw "
+                "FROM gold_test_marts_2021_2024_01.mart_ptb_lbw_rate "
+                "FOR VERSION AS OF 9065534424054956328 WHERE stratum_type='all') "
+                "SELECT COUNT(*) FROM infant i JOIN baseline b USING(data_year,cohort_id) WHERE "
+                "i.n_births IS DISTINCT FROM b.n_births "
+                "OR i.n_preterm IS DISTINCT FROM b.n_preterm "
+                "OR i.n_known_ga IS DISTINCT FROM b.n_known_ga OR i.n_lbw IS DISTINCT FROM b.n_lbw "
+                "OR i.n_known_bw IS DISTINCT FROM b.n_known_bw"
+            )[0][0]
+            if mismatches:
+                raise RuntimeError(f"Infant KPI reconciliation mismatches: {mismatches}")
+            manifest["kpi_reconciliation_mismatches"] = mismatches
             manifest["state"] = "candidate_validated_not_published"
             print(
                 json.dumps({"state": manifest["state"], "counts": manifest["counts"]}),
