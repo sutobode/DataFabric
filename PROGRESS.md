@@ -2,7 +2,7 @@
 
 > **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`. Mục lục tài liệu: `docs/README.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
-> Cập nhật lần cuối: 04/12/2026 ~03:30 UTC.
+> Cập nhật lần cuối: 14/12/2026 tối (UTC+7).
 
 ## 1. Mục tiêu và phạm vi (chủ dự án chốt)
 - **Chỉ làm:** dựng lakehouse MVP (Docker Compose, 100% OSS, RAM tối thiểu) + **nạp các nguồn lõi vào Bronze**, mỗi nguồn có tài liệu `docs/sources/<source>.md` đầy đủ cho nhóm Silver.
@@ -39,6 +39,7 @@
 - `silver`, `gold` đang trống. Bảng thử của e2e và dbt đã được xoá sau khi chạy.
 
 ## 4. Việc tiếp theo
+- **14/12/2026 — Model:** liên hệ hồi cứu tuổi mẹ và học vấn với sinh non và nhẹ cân đã fit trên bốn Parquet `stat_birth_analysis` 2021–2024. Số đo và quy ước: `notebooks/ml/README.md`. CSV tổng hợp: `notebooks/ml/results/`. Candidate Iceberg vẫn unpublished, `prediction_ready=FALSE`, `split_policy_status=OPEN_M5`, `is_safe_for_public_serving=false`. Chưa commit. Bronze, Silver, Gold, KPI M4 và dashboard M6 không đổi.
 - Bàn giao: chủ dự án gửi repo + snapshot cho thành viên (`docs/handoff.md` mục 0). Nhóm làm theo cách A (mỗi người một bản). **Không phân công**: các thành viên tự tổ chức theo `docs/team-guide.md`.
 - Giai đoạn sau (nhóm khác): Silver/Gold/Model/Visualization. Superset (ADR 0008) do người làm Visualization tự dựng khi cần; các hạng mục Sau MVP khác (`CLAUDE.md` mục 2.2) chỉ làm khi được yêu cầu.
 
@@ -59,6 +60,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 14/12/2026 | Model: `logit_age_education_v1` trên export `stat_birth_analysis` 2021–2024 (contract `birth_analysis_0.1.0`, 14.681.046 dòng, SHA-256 khớp). Cohort `in_us_total`, tuổi và học vấn eligible; fit 2021–2022, chấm 2023 và 2024 không refit. Sinh non năm xây 7.210.365 ca / 749.244 (10,39%), OR tuổi đã điều chỉnh 1,029 (1,028–1,029), ROC-AUC 0,559 trên cả ba khoảng. Nhẹ cân 7.209.422 / 614.460 (8,52%), OR tuổi 1,016 (1,015–1,016), AUC 0,558. Bỏ 210 ca tuổi source-imputed trong năm xây không đổi OR tuổi ở ba chữ số thập phân. Code `notebooks/ml/`, unit `tests/unit/test_ml_member5.py` 20/20, bảng ở `notebooks/ml/results/` (ô đếm dưới 10 để trống). Candidate vẫn `prediction_ready=FALSE`, serving FALSE. Chưa commit. Bronze/Silver/Gold không đổi. |
 | 13/12/2026 | M6 storytelling: `docs/viz/m6-storytelling.md` (bối cảnh, cung kịch, checklist 7 bước B12, kịch bản 7 phút, Q&A) dựa trên bài giảng `data_pdf/` (chưa Git-ignore, không commit). Dashboard: tiêu đề nêu kết luận, RR dạng điểm trên thang log, retry khi Superset trả 429. |
 | 13/12/2026 | M6 (Kiên): serving `transform/viz/m6_serving.py` (7 bảng `viz_*`, D-04/D-06..D-09, checks S-01..S-08 PASS trên gói export thật, khớp M4) → `transform/viz/load_trino.py` → Iceberg `lakehouse.gold_viz_2021_2024_r1` → **Superset 6.1.0** (`infra/compose/bi.yml`, profile `bi`, cổng 127.0.0.1:8090, mem 1g) + `infra/config/superset/provision.py` (4 dashboard, 22 chart, insight đọc từ Trino; chạy lại idempotent). Trên máy này stack chỉ bật trino + phụ thuộc (không Airflow, Bronze trống); gói export ở `data/gold-agg/` (chỉ aggregates). Đã chụp kiểm tra 4 dashboard. Unit 13 (M6) + 10 (M4) đạt. Tài liệu `docs/viz/m6-report.md`. Chưa commit. |
 | 10/12/2026 | M4: KPI/EDA trên 4 mart của `gold_release_2021_2024_r1` — 84/84 kiểm tra PASS (contract, phạm vi release, đối chiếu CDC/NCHS ±0,02 điểm % và control count). Chốt D-01..D-11 và bản ghi phê duyệt nghiệp vụ M4 (`docs/analytics/`); module `transform/analytics/m4_gold.py` + 10 unit tests; notebook `notebooks/analytics/`. Public serving, suppression (M6) và approval M2/M3/M5 vẫn OPEN. |

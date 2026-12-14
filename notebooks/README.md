@@ -2,7 +2,7 @@
 
 | Thư mục | Ai dùng |
 |---|---|
-| `ml/` | Nhóm Model: notebook, script, `requirements.txt` (pin version), `README.md` ghi tham số, chỉ số, phiên bản dữ liệu |
+| `ml/` | Model: liên hệ tuổi mẹ và học vấn với sinh non / nhẹ cân, fit 14/12/2026 trên export `stat_birth_analysis` 2021–2024. Quy ước và số đo: `ml/README.md`. CSV: `ml/results/`. Chưa ghi `gold.ml_predictions_*` |
 | `viz/` | Nhóm Visualization: khám phá trước khi đưa lên Superset |
 | `analytics/` | Member 4 (Business Analytics & EDA): KPI, EDA trên Gold; xem `analytics/README.md` |
 
