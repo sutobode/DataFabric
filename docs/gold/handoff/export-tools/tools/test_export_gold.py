@@ -104,6 +104,19 @@ class ExportGoldTests(unittest.TestCase):
             sum(row_count for _, row_count in export_gold.STATISTICS_SPEC.year_counts),
             14_681_046,
         )
+        self.assertEqual(
+            [spec.snapshot_id for spec in export_gold.EXTENSION_SPECS],
+            [
+                4572185368583926010,
+                3583986306410369391,
+                3880686487869438654,
+                3458737697412989114,
+            ],
+        )
+        self.assertEqual(
+            sum(spec.expected_rows for spec in export_gold.EXTENSION_SPECS),
+            3_965,
+        )
 
     def test_schema_validation_rejects_missing_or_unexpected_columns(self) -> None:
         spec = export_gold.AGGREGATE_SPECS[0]
