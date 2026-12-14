@@ -2,7 +2,7 @@
 
 > **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`. Mục lục tài liệu: `docs/README.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
-> Cập nhật lần cuối: 04/12/2026 ~03:30 UTC.
+> Cập nhật lần cuối: 14/12/2026.
 
 ## 1. Mục tiêu và phạm vi (chủ dự án chốt)
 - **Chỉ làm:** dựng lakehouse MVP (Docker Compose, 100% OSS, RAM tối thiểu) + **nạp các nguồn lõi vào Bronze**, mỗi nguồn có tài liệu `docs/sources/<source>.md` đầy đủ cho nhóm Silver.
@@ -59,6 +59,7 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 14/12/2026 | M3 Phase 3E: candidate `gold_test_phase3e_2021_2024_02` thêm 20 maternal factors đơn biến cho M4/M6; partial 32.576 rows snapshot 1578346349723808674, mart 2.341 rows snapshot 4572185368583926010. 66/66 dbt tests, 64-bucket source acceptance, KPI reconciliation 0 mismatch, overwrite refusal và 8 release heads giữ nguyên. Chưa publish/prediction-ready; docs `phase3e-*`. |
 | 13/12/2026 | M6 storytelling: `docs/viz/m6-storytelling.md` (bối cảnh, cung kịch, checklist 7 bước B12, kịch bản 7 phút, Q&A) dựa trên bài giảng `data_pdf/` (chưa Git-ignore, không commit). Dashboard: tiêu đề nêu kết luận, RR dạng điểm trên thang log, retry khi Superset trả 429. |
 | 13/12/2026 | M6 (Kiên): serving `transform/viz/m6_serving.py` (7 bảng `viz_*`, D-04/D-06..D-09, checks S-01..S-08 PASS trên gói export thật, khớp M4) → `transform/viz/load_trino.py` → Iceberg `lakehouse.gold_viz_2021_2024_r1` → **Superset 6.1.0** (`infra/compose/bi.yml`, profile `bi`, cổng 127.0.0.1:8090, mem 1g) + `infra/config/superset/provision.py` (4 dashboard, 22 chart, insight đọc từ Trino; chạy lại idempotent). Trên máy này stack chỉ bật trino + phụ thuộc (không Airflow, Bronze trống); gói export ở `data/gold-agg/` (chỉ aggregates). Đã chụp kiểm tra 4 dashboard. Unit 13 (M6) + 10 (M4) đạt. Tài liệu `docs/viz/m6-report.md`. Chưa commit. |
 | 10/12/2026 | M4: KPI/EDA trên 4 mart của `gold_release_2021_2024_r1` — 84/84 kiểm tra PASS (contract, phạm vi release, đối chiếu CDC/NCHS ±0,02 điểm % và control count). Chốt D-01..D-11 và bản ghi phê duyệt nghiệp vụ M4 (`docs/analytics/`); module `transform/analytics/m4_gold.py` + 10 unit tests; notebook `notebooks/analytics/`. Public serving, suppression (M6) và approval M2/M3/M5 vẫn OPEN. |
