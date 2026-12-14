@@ -1,0 +1,11 @@
+kpi_id,kpi,source_mart,numerator,denominator,missing,unit,rollup_rule,grain,use_case,display_precision
+G-K01,Số ca sinh sống,mart_ptb_lbw_rate (stratum all),n_births,—,—,ca,SUM qua năm; không cộng cohort,năm × cohort,UC1,0 chữ số
+G-K02,Tỷ lệ sinh non (PTB),mart_ptb_lbw_rate,n_preterm,n_known_ga,n_missing_ga,%,SUM(n_preterm)/SUM(n_known_ga),năm × cohort × học vấn,"UC1, UC2",2 chữ số
+G-K03,Tỷ lệ nhẹ cân (LBW),mart_ptb_lbw_rate,n_lbw,n_known_bw,n_missing_bw,%,SUM(n_lbw)/SUM(n_known_bw),năm × cohort × học vấn,"UC1, UC2",2 chữ số
+G-K04,PTB/LBW theo tháng sinh,mart_birth_trend,n_preterm / n_lbw,n_known_ga / n_known_bw,n_missing_*,%,Σ 12 tháng = năm,năm × tháng × cohort,UC1,2 chữ số
+G-K05,PTB/LBW theo tuổi mẹ (mã tuổi nguồn và nhóm tuổi đề xuất D-06),mart_maternal_risk (mother_age_years),n_preterm / n_lbw,n_known_ga / n_known_bw,n_missing_*,%,"SUM theo nhóm tuổi; 12=≤12, 50=≥50",năm × cohort × tuổi,UC2,2 chữ số
+G-K06,PTB/LBW theo học vấn mẹ (mã nguồn và nhóm 4 mức D-07),mart_maternal_risk / mart_ptb_lbw_rate (education),n_preterm / n_lbw,n_known_ga / n_known_bw,n_missing_*,%,SUM theo nhóm; nhóm ineligible để riêng,năm × cohort × học vấn,UC2,2 chữ số
+G-K07,"RR, RD so với nhóm tham chiếu",tính từ G-K05/G-K06,—,—,—,lần / điểm %,"tính lại từ count, không từ rate",năm × nhóm,UC2,"RR 2, RD 1 chữ số"
+G-K08,% thiếu outcome (GA/BW),mart_data_quality / mart KPI,n_missing_ga / n_missing_bw,n_births,—,%,SUM qua năm cùng scope,năm × cohort,UC3,3 chữ số
+G-K09,% học vấn không dùng được (ineligible),mart_ptb_lbw_rate,n_education_ineligible,n_births,—,%,SUM qua năm,năm × cohort,UC3,2 chữ số
+G-K10,% bản ghi có quality flag (theo flag),mart_data_quality,numerator,denominator,—,%,không cộng giữa các flag (multi-label),năm × scope × flag,UC3,3 chữ số

@@ -1,0 +1,5 @@
+use_case,persona,business_question,decision_supported,kpis,acceptance_criteria,section
+UC1,Program Manager,"PTB/LBW đang ở mức nào và có thay đổi theo năm, theo tháng không?",Có cần tăng ưu tiên chương trình; so sánh kỳ báo cáo đúng cách,G-K01..G-K04,"Khớp ref__kpi_reference ±0,02 điểm %; Σ tháng = năm; xu hướng xếp loại theo D-09","§5, §6"
+UC2,Public Health Analyst,"Nhóm tuổi mẹ / học vấn nào có PTB/LBW cao hơn, cao hơn bao nhiêu, gánh nặng ở đâu?",Chọn nhóm ưu tiên giám sát và tiếp cận,G-K05..G-K07,Nhóm tham chiếu chọn trước; RR/RD có CI; nhất quán qua 4 năm,"§7, §8"
+UC3,Data Quality Analyst,"Dữ liệu thiếu/imputed ở đâu, có làm lệch so sánh không?",Biến nào dùng được; cần cảnh báo gì khi hiển thị,G-K08..G-K10,Mart DQ khớp mart KPI; nhóm thiếu được tách riêng và so với nhóm có dữ liệu,§9
+UC4,Program Manager / M6,"Số liệu nào được phép hiển thị, ở mức chi tiết nào?",Quy tắc hiển thị và suppression cho dashboard,—,Không còn ô < 10 ở các grain public đề xuất; structural zero không bị che,"§10, §11"
