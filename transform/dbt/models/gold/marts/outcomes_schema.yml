@@ -1,0 +1,40 @@
+version: 2
+models:
+  - name: mart_birth_weight_outcome
+    description: Unpublished annual/monthly LBW, VLBW and ELBW statistics by existing exploratory cohorts.
+    data_tests:
+      - gold_unique_key:
+          arguments:
+            columns: [publication_id, data_year, cohort_id, period_type, period_key]
+      - extended_outcome_invariants
+    columns:
+      - {name: publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_publication_id, data_type: varchar, data_tests: [not_null]}
+      - {name: foundation_fact_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_month_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_education_snapshot_id, data_type: bigint, data_tests: [not_null]}
+      - {name: foundation_input_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: kpi_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: outcome_contract_version, data_type: varchar, data_tests: [not_null]}
+      - {name: analysis_kind, data_type: varchar, data_tests: [not_null]}
+      - {name: data_year, data_type: integer, data_tests: [not_null]}
+      - {name: cohort_id, data_type: varchar, data_tests: [not_null]}
+      - {name: period_type, data_type: varchar, data_tests: [not_null]}
+      - {name: period_key, data_type: varchar, data_tests: [not_null]}
+      - {name: birth_month_key, data_type: integer}
+      - {name: birth_month, data_type: integer}
+      - {name: n_births, data_type: bigint, data_tests: [not_null]}
+      - {name: n_lbw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_vlbw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_elbw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_known_bw, data_type: bigint, data_tests: [not_null]}
+      - {name: n_missing_bw, data_type: bigint, data_tests: [not_null]}
+      - {name: lbw_pct, data_type: double}
+      - {name: vlbw_pct, data_type: double}
+      - {name: elbw_pct, data_type: double}
+      - {name: is_structural_zero, data_type: boolean, data_tests: [not_null]}
+      - {name: cohort_approval_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_policy_status, data_type: varchar, data_tests: [not_null]}
+      - {name: suppression_threshold, data_type: integer}
+      - {name: is_suppressed, data_type: boolean}
+      - {name: is_safe_for_public_serving, data_type: boolean, data_tests: [not_null]}

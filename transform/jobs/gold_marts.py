@@ -161,6 +161,14 @@ def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
                 "plurality_status": "varchar",
             }
         )
+    elif mart_set == "outcomes":
+        fields["fact_birth_outcome"].update(
+            {
+                "birth_weight_g": "integer",
+                "is_vlbw": "boolean",
+                "is_elbw": "boolean",
+            }
+        )
     elif mart_set not in ("core", "extended"):
         raise ValueError("Unsupported mart set")
     return fields
@@ -187,9 +195,9 @@ def validate_extended_inputs(
 
 
 def validate_infant_inputs(mart_set: str, mode: str, release_manifest: Path | None) -> None:
-    if mart_set == "infant" and (mode != "foundation" or release_manifest is None):
+    if mart_set in ("infant", "outcomes") and (mode != "foundation" or release_manifest is None):
         raise ValueError(
-            "Infant factors require Foundation mode and the immutable release manifest"
+            "Infant/outcome factors require Foundation mode and the immutable release manifest"
         )
 
 
@@ -237,7 +245,16 @@ def main() -> None:
     parser.add_argument("--code-commit", required=True)
     parser.add_argument(
         "--mart-set",
-        choices=("core", "maternal", "dq", "statistical", "extended", "infant", "cross_tab"),
+        choices=(
+            "core",
+            "maternal",
+            "dq",
+            "statistical",
+            "extended",
+            "infant",
+            "cross_tab",
+            "outcomes",
+        ),
         default="core",
     )
     parser.add_argument("--silver-dq-snapshot", type=int)
@@ -262,6 +279,11 @@ def main() -> None:
             ("int_cross_tab_partial", "mart_factor_cross_tab"),
             "cross_tab_schema.yml",
             "cross_tab_acceptance",
+        ),
+        "outcomes": (
+            ("mart_birth_weight_outcome",),
+            "outcomes_schema.yml",
+            "extended_outcome_acceptance",
         ),
     }
     models, schema_file, acceptance = profiles[args.mart_set]
@@ -307,7 +329,7 @@ def main() -> None:
         return conn.cursor().execute(sql).fetchall()
 
     def capture_release_heads() -> dict[str, int]:
-        if args.mart_set not in ("extended", "infant", "cross_tab"):
+        if args.mart_set not in ("extended", "infant", "cross_tab", "outcomes"):
             return {}
         release = json.loads(args.release_manifest.read_text(encoding="utf-8"))
         if (
@@ -341,7 +363,8 @@ def main() -> None:
             "Build requires a fresh namespace; read-only validation requires an existing one"
         )
     if validation_only and (
-        args.mart_set not in ("statistical", "extended", "cross_tab") or args.mode != "foundation"
+        args.mart_set not in ("statistical", "extended", "cross_tab", "outcomes")
+        or args.mode != "foundation"
     ):
         raise ValueError("Read-only retry is limited to completed real products")
 
@@ -680,6 +703,7 @@ def main() -> None:
             "statistical": "stat_preflight",
             "extended": "extended_preflight",
             "cross_tab": "cross_tab_preflight",
+            "outcomes": "extended_outcome_preflight",
         }.get(args.mart_set, "mart_preflight")
         if not finalize_accepted:
             run(["run-operation", preflight])
@@ -728,7 +752,7 @@ def main() -> None:
             )
             if query(snapshot_sql) != before:
                 raise RuntimeError("Mart changed during overwrite refusal")
-        elif args.mart_set == "cross_tab":
+        elif args.mart_set in ("cross_tab", "outcomes"):
             before = {
                 model: query(
                     f"SELECT snapshot_id FROM {args.schema}.\"{model}$refs\" WHERE name='main'"
@@ -747,7 +771,7 @@ def main() -> None:
                 for model in models
             }
             if after != before:
-                raise RuntimeError("Cross-tab product changed during overwrite refusal")
+                raise RuntimeError("Mart product changed during overwrite refusal")
         elif query(candidate_snapshot_sql) != candidate_snapshot_before:
             raise RuntimeError("Product changed during read-only validation")
         manifest["candidate_snapshot_after"] = query(candidate_snapshot_sql)
@@ -865,6 +889,43 @@ def main() -> None:
             )[0][0]
             if mismatches:
                 raise RuntimeError(f"Cross-tab KPI reconciliation mismatches: {mismatches}")
+            manifest["kpi_reconciliation_mismatches"] = mismatches
+            manifest["state"] = "candidate_validated_not_published"
+            print(
+                json.dumps({"state": manifest["state"], "counts": manifest["counts"]}),
+                flush=True,
+            )
+            return
+        if args.mart_set == "outcomes":
+            manifest["coverage_by_year_cohort"] = query(
+                "SELECT data_year,cohort_id,n_births,n_lbw,n_vlbw,n_elbw,n_known_bw,"
+                "n_missing_bw,lbw_pct,vlbw_pct,elbw_pct "
+                f"FROM {args.schema}.{models[-1]} WHERE period_type='annual' "
+                "ORDER BY 1,2"
+            )
+            mismatches = query(
+                "WITH candidate AS (SELECT data_year,cohort_id,period_type,period_key,"
+                "n_births,n_lbw,n_known_bw,n_missing_bw "
+                f"FROM {args.schema}.{models[-1]}), annual AS ("
+                "SELECT data_year,cohort_id,'annual' period_type,'ANNUAL' period_key,"
+                "n_births,n_lbw,n_known_bw,n_missing_bw "
+                "FROM gold_test_marts_2021_2024_01.mart_ptb_lbw_rate "
+                "FOR VERSION AS OF 9065534424054956328 WHERE stratum_type='all'), monthly AS ("
+                "SELECT data_year,cohort_id,'monthly' period_type,CAST(birth_month_key AS VARCHAR) "
+                "period_key,n_births,n_lbw,n_known_bw,n_missing_bw "
+                "FROM gold_test_marts_2021_2024_01.mart_birth_trend "
+                "FOR VERSION AS OF 1577082761990391575), baseline AS ("
+                "SELECT * FROM annual UNION ALL SELECT * FROM monthly) "
+                "SELECT COUNT(*) FROM candidate c FULL OUTER JOIN baseline b "
+                "USING(data_year,cohort_id,period_type,period_key) WHERE "
+                "c.n_births IS NULL OR b.n_births IS NULL "
+                "OR c.n_births IS DISTINCT FROM b.n_births "
+                "OR c.n_lbw IS DISTINCT FROM b.n_lbw "
+                "OR c.n_known_bw IS DISTINCT FROM b.n_known_bw "
+                "OR c.n_missing_bw IS DISTINCT FROM b.n_missing_bw"
+            )[0][0]
+            if mismatches:
+                raise RuntimeError(f"Extended outcome KPI reconciliation mismatches: {mismatches}")
             manifest["kpi_reconciliation_mismatches"] = mismatches
             manifest["state"] = "candidate_validated_not_published"
             print(
