@@ -53,7 +53,7 @@
   SELECT ... FROM {{ ref('birth_event') }} WHERE data_year IN ({{ var('data_years') | join(', ') }})
   ```
 - Join `birth_event` × `maternal_factor` trong **một năm** chạy được (khoảng 25 giây cho truy vấn tổng hợp ở mục 5). Chưa thử join nhiều năm cùng lúc.
-- **Cách nhanh, không cần dựng lại:** nạp gói Silver có sẵn (`datafabric-silver-<utc>.tar`, khoảng 2,3 GB, phát cùng snapshot Bronze qua kênh nội bộ). Mất khoảng 2–3 phút, kết quả giống hệt bảng gốc (đã đối chiếu kiểu cột, số dòng, tổng kiểm từng năm). Hướng dẫn chi tiết nằm trong `README.md` của gói.
+- **Cách nhanh, không cần dựng lại:** nạp gói Silver có sẵn (`datafabric-silver-<utc>.tar`, khoảng 2,3 GB, phát cùng snapshot Bronze qua kênh nội bộ). Bản hiện hành là `datafabric-silver-20261215T094743Z.tar` (contract 0.3.0, 11 bảng gồm cả bảng đa nguồn); đã nạp gói 07/12 thì chạy lại với `--replace`. Mất khoảng 2–3 phút, kết quả giống hệt bảng gốc (đã đối chiếu kiểu cột, số dòng, tổng kiểm từng năm). Hướng dẫn chi tiết nằm trong `README.md` của gói.
   ```bash
   docker compose run --rm --no-deps -v "<thư mục chứa gói>:/package" --entrypoint python airflow \
     -m transform.jobs.silver_package import /package/<tên gói>.tar      # thêm --replace để ghi đè
