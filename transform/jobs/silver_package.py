@@ -5,6 +5,9 @@ few minutes instead of rebuilding them with dbt (~8-10 min per NCHS year). Only 
 the Silver interface are packed (docs/silver/gold-handoff.md section 1): internal staging
 tables, simulated sources and Iceberg snapshot history are left out.
 
+Since contract 0.3.0 the package also carries the multi-source tables (WHO / UNICEF / World
+Bank indicators, NCHS Linked infant deaths, PhysioNet TPEHG records and samples).
+
 Format: one plain .tar of Parquet files (zstd) + manifest.json, and a .sha256 next to it.
 Parquet is already compressed (the record_key / source_row_hash columns are random hex at
 their entropy limit), so compressing the tar again would gain almost nothing.
@@ -40,7 +43,7 @@ if TYPE_CHECKING:
     from botocore.client import BaseClient
     from pyspark.sql import SparkSession
 
-# Silver interface tables (gold-handoff.md 1) -> partitioned by data_year?
+# Silver interface tables (gold-handoff.md 1, 8) -> partitioned by data_year?
 TABLES: dict[str, bool] = {
     "birth_event": True,
     "maternal_factor": True,
@@ -48,6 +51,12 @@ TABLES: dict[str, bool] = {
     "dq_metrics": False,
     "ref__nchs_code": False,
     "ref__kpi_reference": False,
+    # multi-source entities (contract 0.3.0 sections 5.6-5.8)
+    "country_indicator": False,
+    "ref__country": False,
+    "infant_outcome": False,
+    "signal_record": False,
+    "signal_sample": False,
 }
 STAGING_PREFIX = "silver_package"
 FORMAT_VERSION = 1
