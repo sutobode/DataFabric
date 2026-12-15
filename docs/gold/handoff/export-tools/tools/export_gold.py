@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import sys
 import uuid
 from dataclasses import dataclass
@@ -18,6 +19,8 @@ from typing import Any, Sequence
 
 
 OUTPUT_ROOT = Path(r"C:\DataFabricPackages\gold-handoff")
+EXTENSION_OUTPUT_ROOT = Path(r"C:\DataFabricPackages\gold-extension-handoff")
+EXTENSION_README_SOURCE = Path(__file__).resolve().parent.parent / "extension-README.md"
 BATCH_SIZE = 5_000
 TRINO_CATALOG = "lakehouse"
 MANIFEST_VERSION = 1
@@ -226,6 +229,155 @@ STAT_COLUMNS = (
     "is_lbw_observed",
 )
 
+MART_LINEAGE_COLUMNS = (
+    "publication_id",
+    "foundation_publication_id",
+    "foundation_fact_snapshot_id",
+    "foundation_month_snapshot_id",
+    "foundation_education_snapshot_id",
+    "foundation_input_kind",
+    "kpi_contract_version",
+)
+
+FACTOR_MEASURE_COLUMNS = (
+    "n_births",
+    "n_preterm",
+    "n_known_ga",
+    "n_missing_ga",
+    "n_lbw",
+    "n_known_bw",
+    "n_missing_bw",
+    "n_factor_eligible",
+    "n_factor_ineligible",
+    "n_factor_imputed",
+    "n_factor_unknown",
+    "n_factor_not_reported",
+    "n_factor_not_applicable",
+    "n_retained_ineligible_value",
+    "ptb_pct",
+    "lbw_pct",
+    "is_structural_zero",
+    "cohort_approval_status",
+    "suppression_policy_status",
+    "suppression_threshold",
+    "is_suppressed",
+    "is_safe_for_public_serving",
+)
+
+EXTENDED_FACTOR_COLUMNS = (
+    *MART_LINEAGE_COLUMNS,
+    "silver_maternal_snapshot_id",
+    "factor_contract_version",
+    "analysis_kind",
+    "data_year",
+    "cohort_id",
+    "factor_name",
+    "factor_type",
+    "source_variable",
+    "stratum_key",
+    "factor_value",
+    "factor_status",
+    "is_factor_eligible",
+    *FACTOR_MEASURE_COLUMNS,
+)
+
+INFANT_FACTOR_COLUMNS = (
+    *MART_LINEAGE_COLUMNS,
+    "factor_contract_version",
+    "analysis_kind",
+    "data_year",
+    "cohort_id",
+    "factor_name",
+    "factor_type",
+    "source_variable",
+    "stratum_key",
+    "factor_value",
+    "factor_status",
+    "is_factor_eligible",
+    *FACTOR_MEASURE_COLUMNS,
+)
+
+CROSS_TAB_COLUMNS = (
+    *MART_LINEAGE_COLUMNS,
+    "silver_maternal_snapshot_id",
+    "pair_contract_version",
+    "analysis_kind",
+    "data_year",
+    "cohort_id",
+    "pair_name",
+    "left_factor_name",
+    "left_factor_type",
+    "left_source_variable",
+    "left_value",
+    "left_status",
+    "is_left_eligible",
+    "right_factor_name",
+    "right_factor_type",
+    "right_source_variable",
+    "right_value",
+    "right_status",
+    "is_right_eligible",
+    "stratum_key",
+    "n_births",
+    "n_preterm",
+    "n_known_ga",
+    "n_missing_ga",
+    "n_lbw",
+    "n_known_bw",
+    "n_missing_bw",
+    "n_pair_eligible",
+    "n_pair_ineligible",
+    "n_left_eligible",
+    "n_left_ineligible",
+    "n_left_imputed",
+    "n_left_unknown",
+    "n_left_not_reported",
+    "n_left_not_applicable",
+    "n_left_retained_ineligible_value",
+    "n_right_eligible",
+    "n_right_ineligible",
+    "n_right_imputed",
+    "n_right_unknown",
+    "n_right_not_reported",
+    "n_right_not_applicable",
+    "n_right_retained_ineligible_value",
+    "ptb_pct",
+    "lbw_pct",
+    "is_structural_zero",
+    "cohort_approval_status",
+    "suppression_policy_status",
+    "suppression_threshold",
+    "is_suppressed",
+    "is_safe_for_public_serving",
+)
+
+BIRTH_WEIGHT_OUTCOME_COLUMNS = (
+    *MART_LINEAGE_COLUMNS,
+    "outcome_contract_version",
+    "analysis_kind",
+    "data_year",
+    "cohort_id",
+    "period_type",
+    "period_key",
+    "birth_month_key",
+    "birth_month",
+    "n_births",
+    "n_lbw",
+    "n_vlbw",
+    "n_elbw",
+    "n_known_bw",
+    "n_missing_bw",
+    "lbw_pct",
+    "vlbw_pct",
+    "elbw_pct",
+    "is_structural_zero",
+    "cohort_approval_status",
+    "suppression_policy_status",
+    "suppression_threshold",
+    "is_suppressed",
+    "is_safe_for_public_serving",
+)
+
 AGGREGATE_SPECS = (
     TableSpec(
         key="mart_ptb_lbw_rate",
@@ -283,6 +435,96 @@ STATISTICS_SPEC = TableSpec(
 )
 
 ALL_SPECS = (*AGGREGATE_SPECS, STATISTICS_SPEC)
+
+EXTENSION_SPECS = (
+    TableSpec(
+        key="mart_extended_factor_outcome",
+        table="gold_test_phase3e_2021_2024_02.mart_extended_factor_outcome",
+        snapshot_id=4572185368583926010,
+        expected_rows=2_341,
+        columns=EXTENDED_FACTOR_COLUMNS,
+        output_directory="aggregates",
+        output_name="mart_extended_factor_outcome.csv",
+    ),
+    TableSpec(
+        key="mart_infant_factor_outcome",
+        table="gold_test_infant_2021_2024_01.mart_infant_factor_outcome",
+        snapshot_id=3583986306410369391,
+        expected_rows=96,
+        columns=INFANT_FACTOR_COLUMNS,
+        output_directory="aggregates",
+        output_name="mart_infant_factor_outcome.csv",
+    ),
+    TableSpec(
+        key="mart_factor_cross_tab",
+        table="gold_test_crosstab_2021_2024_01.mart_factor_cross_tab",
+        snapshot_id=3880686487869438654,
+        expected_rows=1_372,
+        columns=CROSS_TAB_COLUMNS,
+        output_directory="aggregates",
+        output_name="mart_factor_cross_tab.csv",
+    ),
+    TableSpec(
+        key="mart_birth_weight_outcome",
+        table="gold_test_outcomes_2021_2024_01.mart_birth_weight_outcome",
+        snapshot_id=3458737697412989114,
+        expected_rows=156,
+        columns=BIRTH_WEIGHT_OUTCOME_COLUMNS,
+        output_directory="aggregates",
+        output_name="mart_birth_weight_outcome.csv",
+    ),
+)
+
+EXTENSION_EVIDENCE = (
+    {
+        "phase": "3E",
+        "source": Path(
+            r"C:\Users\Asus\AppData\Local\Temp\opencode"
+            r"\gold_phase3e_2021_2024_final_03\inputs.json"
+        ),
+        "output": "phase3e-acceptance.json",
+        "schema": "gold_test_phase3e_2021_2024_02",
+        "model": "mart_extended_factor_outcome",
+        "snapshot_id": 4572185368583926010,
+        "row_count": 2_341,
+    },
+    {
+        "phase": "3F",
+        "source": Path(
+            r"C:\Users\Asus\AppData\Local\Temp\opencode"
+            r"\gold_infant_2021_2024_01\inputs.json"
+        ),
+        "output": "phase3f-acceptance.json",
+        "schema": "gold_test_infant_2021_2024_01",
+        "model": "mart_infant_factor_outcome",
+        "snapshot_id": 3583986306410369391,
+        "row_count": 96,
+    },
+    {
+        "phase": "3H",
+        "source": Path(
+            r"C:\Users\Asus\AppData\Local\Temp\opencode"
+            r"\gold_phase3h_2021_2024_validation_01\inputs.json"
+        ),
+        "output": "phase3h-acceptance.json",
+        "schema": "gold_test_crosstab_2021_2024_01",
+        "model": "mart_factor_cross_tab",
+        "snapshot_id": 3880686487869438654,
+        "row_count": 1_372,
+    },
+    {
+        "phase": "3I",
+        "source": Path(
+            r"C:\Users\Asus\AppData\Local\Temp\opencode"
+            r"\gold_phase3i_2021_2024_validation_03\inputs.json"
+        ),
+        "output": "phase3i-acceptance.json",
+        "schema": "gold_test_outcomes_2021_2024_01",
+        "model": "mart_birth_weight_outcome",
+        "snapshot_id": 3458737697412989114,
+        "row_count": 156,
+    },
+)
 
 
 class ExportError(Exception):
@@ -418,6 +660,8 @@ def output_specs(scope: str) -> tuple[TableSpec, ...]:
         return AGGREGATE_SPECS
     if scope == "statistics":
         return (STATISTICS_SPEC,)
+    if scope == "extensions":
+        return EXTENSION_SPECS
     return ALL_SPECS
 
 
@@ -679,6 +923,24 @@ def write_manifest(path: Path, manifest: dict[str, Any]) -> None:
             json.dump(manifest, file_handle, ensure_ascii=False, indent=2)
             file_handle.write("\n")
         os.replace(temp_path, path)
+    finally:
+        if temp_path.exists():
+            temp_path.unlink()
+
+
+def copy_file_exclusive(source: Path, target: Path) -> None:
+    if not source.is_file():
+        raise ExportError(f"Required source artifact is unavailable: {source.name}.")
+    if target.exists():
+        raise ExportError(f"Refusing to overwrite existing handoff file: {target.name}.")
+    target.parent.mkdir(parents=True, exist_ok=True)
+    temp_path = target.with_name(f".{target.name}.tmp.{uuid.uuid4().hex}")
+    try:
+        with source.open("rb") as source_handle, temp_path.open("xb") as target_handle:
+            shutil.copyfileobj(source_handle, target_handle, length=1024 * 1024)
+        os.rename(temp_path, target)
+    except FileExistsError:
+        raise ExportError(f"Handoff file appeared during copy: {target.name}.") from None
     finally:
         if temp_path.exists():
             temp_path.unlink()
@@ -1018,7 +1280,102 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="export all four aggregate CSVs and four statistical Parquet files",
     )
+    mode.add_argument(
+        "--extensions-only",
+        action="store_true",
+        help="export the four Gold extension aggregate CSV snapshots to the extension package",
+    )
+    mode.add_argument(
+        "--finalize-extensions",
+        action="store_true",
+        help="archive acceptance evidence and install the consolidated extension README",
+    )
     return parser
+
+
+def finalize_extensions() -> int:
+    manifest_path = EXTENSION_OUTPUT_ROOT / "manifest.json"
+    try:
+        manifest = load_manifest(manifest_path)
+        if manifest.get("status") != "complete" or manifest.get("scope") != "extensions":
+            raise ExportError("A complete extension export manifest is required before finalization.")
+        if sum(
+            entry.get("row_count", 0)
+            for entry in manifest["files"].values()
+            if isinstance(entry, dict)
+        ) != 3_965:
+            raise ExportError("Extension manifest total row count is not 3965.")
+        for spec in EXTENSION_SPECS:
+            filename = spec.output_name
+            relative_path = relative_output_path(spec, filename)
+            entry = manifest["files"].get(relative_path)
+            if not isinstance(entry, dict):
+                raise ExportError(f"Missing extension export manifest entry: {relative_path}.")
+            schema = expected_columns_by_spec(manifest["source_validation"], spec)
+            validate_existing_export(
+                EXTENSION_OUTPUT_ROOT / relative_path,
+                entry,
+                spec,
+                spec.expected_rows,
+                spec.format,
+                schema,
+            )
+
+        readme_target = EXTENSION_OUTPUT_ROOT / "README.md"
+        evidence_directory = EXTENSION_OUTPUT_ROOT / "evidence"
+        evidence_manifest_path = evidence_directory / "manifest.json"
+        if readme_target.exists() or evidence_directory.exists():
+            raise ExportError("README or evidence archive already exists; refusing to overwrite.")
+
+        validated_evidence = []
+        for spec in EXTENSION_EVIDENCE:
+            source = spec["source"]
+            try:
+                evidence = json.loads(source.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                raise ExportError(f"Acceptance evidence is unreadable for Phase {spec['phase']}.") from None
+            snapshots = evidence.get("candidate_snapshots_after", {}).get(spec["model"])
+            if (
+                evidence.get("state") != "candidate_validated_not_published"
+                or evidence.get("variables", {}).get("mart_schema") != spec["schema"]
+                or evidence.get("counts", {}).get(spec["model"]) != spec["row_count"]
+                or snapshots != [[spec["snapshot_id"]]]
+            ):
+                raise ExportError(f"Acceptance evidence contract mismatch for Phase {spec['phase']}.")
+            validated_evidence.append(spec)
+
+        copy_file_exclusive(EXTENSION_README_SOURCE, readme_target)
+        archived = []
+        for spec in validated_evidence:
+            target = evidence_directory / spec["output"]
+            copy_file_exclusive(spec["source"], target)
+            archived.append(
+                {
+                    "phase": spec["phase"],
+                    "file": f"evidence/{spec['output']}",
+                    "source_file": str(spec["source"]),
+                    "candidate_schema": spec["schema"],
+                    "model": spec["model"],
+                    "snapshot_id": spec["snapshot_id"],
+                    "row_count": spec["row_count"],
+                    "size_bytes": target.stat().st_size,
+                    "sha256": sha256_file(target),
+                }
+            )
+        write_manifest(
+            evidence_manifest_path,
+            {
+                "manifest_version": 1,
+                "status": "complete",
+                "archived_at": utc_now(),
+                "artifacts": archived,
+            },
+        )
+        print(f"Extension handoff finalized: {EXTENSION_OUTPUT_ROOT}")
+        return 0
+    except ExportError as exc:
+        print(f"Extension finalization blocked: {exc}", file=sys.stderr)
+        return 1
 
 
 def run_preflight(
@@ -1049,12 +1406,18 @@ def run_preflight(
 
 
 def run_export(args: argparse.Namespace) -> int:
+    global OUTPUT_ROOT
+    if args.finalize_extensions:
+        return finalize_extensions()
     if args.dry_run:
         scope = "all"
     elif args.aggregates_only:
         scope = "aggregates"
     elif args.statistics_only:
         scope = "statistics"
+    elif args.extensions_only:
+        scope = "extensions"
+        OUTPUT_ROOT = EXTENSION_OUTPUT_ROOT
     else:
         scope = "all"
     specs = output_specs(scope)
@@ -1086,7 +1449,8 @@ def run_export(args: argparse.Namespace) -> int:
 
     OUTPUT_ROOT.mkdir(parents=True, exist_ok=True)
     (OUTPUT_ROOT / "aggregates").mkdir(parents=True, exist_ok=True)
-    (OUTPUT_ROOT / "statistics").mkdir(parents=True, exist_ok=True)
+    if scope != "extensions":
+        (OUTPUT_ROOT / "statistics").mkdir(parents=True, exist_ok=True)
     manifest_path = OUTPUT_ROOT / "manifest.json"
     try:
         manifest = load_manifest(manifest_path)
@@ -1105,6 +1469,7 @@ def run_export(args: argparse.Namespace) -> int:
             "completed_at": None,
             "candidate_status": "validated_candidate_not_published",
             "public_serving_approved": False,
+            "package_kind": "gold_extensions" if scope == "extensions" else "gold_handoff",
             "source_validation": manifest.get("source_validation", {}),
             "files": manifest.get("files", {}),
         }

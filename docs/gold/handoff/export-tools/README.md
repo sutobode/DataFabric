@@ -38,9 +38,13 @@ $venv = "C:\DataFabricPackages\gold-handoff-venv"
 & "$venv\Scripts\python.exe" .\tools\export_gold.py --aggregates-only
 & "$venv\Scripts\python.exe" .\tools\export_gold.py --statistics-only
 & "$venv\Scripts\python.exe" .\tools\export_gold.py --all
+& "$venv\Scripts\python.exe" .\tools\export_gold.py --extensions-only
+& "$venv\Scripts\python.exe" .\tools\export_gold.py --finalize-extensions
 ```
 
 `--dry-run` kiểm tra kết nối, exact snapshots, schema/cột và counts (bao gồm counts theo năm của statistical product), nhưng không ghi dữ liệu hoặc manifest. Mỗi chế độ export chỉ kiểm tra snapshot/counts của các bảng thuộc chế độ đó; `--all` kiểm tra cả năm tables. Count kiểm chứng statistical product là truy vấn aggregate theo năm, không tải records về máy.
+
+`--extensions-only` chỉ xuất bốn aggregate marts Phase 3E/3F/3H/3I vào `C:\DataFabricPackages\gold-extension-handoff`; không đọc lại datasets cũ hoặc statistical microdata. `--finalize-extensions` kiểm integrity package rồi lưu bốn acceptance artifacts và README hợp nhất theo cơ chế no-overwrite.
 
 ## Kết quả
 
