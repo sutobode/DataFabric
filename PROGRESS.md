@@ -25,7 +25,7 @@
 | M8 bàn giao dùng ngay (ADR 0009): `gen_env.py`, DAG unpaused khi tạo, `bronze_bootstrap`, dbt-trino, `transform/` mount sẵn, Polaris drop-with-purge | ✅ Kiểm bằng clone sạch + volume trống. Unit 61, e2e 38 pass |
 
 ## 3. Trạng thái stack hiện tại
-- Mọi service `healthy`. `signal-replayer` đã phát xong và đang chờ. Phát lại bằng `docker compose restart signal-replayer`: tạo session mới, Silver khử trùng theo session.
+- Service state hiện tại giữ như trước Phase 6A: `seaweedfs`, `postgres`, `polaris`, `spark`, `trino` chạy healthy. Kafka đã được khởi tạo đúng Compose để backup đầy đủ nhưng đang dừng; Airflow/UI/replayer không bật.
 - **Mọi DAG đang bật** (kể cả `unicef_bronze`, bật 04/12):
   - `bronze_bootstrap`: `@once`. Trên máy này đã chạy và báo "none", vì Bronze đã đủ.
   - `nchs_natality_bronze`, `nchs_linked_bronze`: chạy thủ công hoặc do bootstrap trigger.
@@ -36,9 +36,11 @@
   - `iceberg_maintenance`: Chủ nhật, chỉ báo cáo.
 - Variable `iceberg_maintenance_apply_deletes=true` (chủ dự án duyệt 04/12, đặt bằng `airflow-init`). Chỉ xoá snapshot/orphan > 60 ngày, giữ 5. Lần chạy 04/12 không xoá gì vì chưa có gì cũ.
 - Snapshot chia sẻ: `backups/datafabric-snapshot-20261204T033805Z.tar` (3,6 GB, chứa `.env`, không commit). Xem `docs/runbook/snapshot.md`.
-- `silver`, `gold` đang trống. Bảng thử của e2e và dbt đã được xoá sau khi chạy.
+- Original `silver` giữ nguyên; namespace cô lập `silver_030` có 11 bảng contract 0.3.0. `gold` publication vẫn trống; các candidate/frozen release giữ nguyên.
 
 ## 4. Việc tiếp theo
+- **Phase 6B Gold/Silver 0.3.0 compatibility: COMPLETED_NO_WRITE.** Gold runner/dbt đã parameter hóa namespace đóng (`silver` mặc định, hoặc `silver_030`), ghim đúng package/snapshots Phase 6A, kiểm schema/contract và từ chối mixed lineage. dbt parse + compile Foundation legacy/0.3.0 và direct DQ/extended đạt; focused unit 30/30, phần còn lại unit suite 139/139 khi loại test ML có lỗi import môi trường, Ruff đạt; không DDL/DML/publication. Phase 6C mới được phép build create-only trong namespace `gold_test_*` mới và phải chạy full acceptance. Xem `docs/gold/phase6b-silver-030-compatibility.md`.
+- **Phase 6A Silver 0.3.0 import: COMPLETED_ISOLATED.** Kafka chưa từng khởi tạo trong project hiện tại đã được init đúng Compose; cold backup `datafabric-snapshot-20261215T121718Z.tar` kiểm SHA-256 đạt (chưa restore-test). Import create-only đủ 11 bảng vào `silver_030`; schema/count/contract/PTB/recode đạt, original Silver, frozen r1, validated extensions và pinned history giữ nguyên. Xem `docs/silver/phase6a-import-evidence.md`.
 - **14/12/2026 — Model:** liên hệ hồi cứu tuổi mẹ và học vấn với sinh non và nhẹ cân đã fit trên bốn Parquet `stat_birth_analysis` 2021–2024. Số đo và quy ước: `notebooks/ml/README.md`. CSV tổng hợp: `notebooks/ml/results/`. Candidate Iceberg vẫn unpublished, `prediction_ready=FALSE`, `split_policy_status=OPEN_M5`, `is_safe_for_public_serving=false`. Chưa commit. Bronze, Silver, Gold, KPI M4 và dashboard M6 không đổi.
 - Bàn giao: chủ dự án gửi repo + snapshot cho thành viên (`docs/handoff.md` mục 0). Nhóm làm theo cách A (mỗi người một bản). **Không phân công**: các thành viên tự tổ chức theo `docs/team-guide.md`.
 - Giai đoạn sau (nhóm khác): Silver/Gold/Model/Visualization. Superset (ADR 0008) do người làm Visualization tự dựng khi cần; các hạng mục Sau MVP khác (`CLAUDE.md` mục 2.2) chỉ làm khi được yêu cầu.
@@ -60,6 +62,8 @@
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
 |---|---|
+| 15/12/2026 | Phase 6B hoàn tất không ghi dữ liệu: Gold Foundation/DQ/extended/cross-tab hỗ trợ selector đóng `silver`/`silver_030`, ghim artifact 0.3.0 và ghi fully qualified lineage; mixed namespace/version bị từ chối, evidence/release legacy vẫn tương thích. dbt parse/compile legacy và 0.3.0 đạt, focused unit 30/30, unit còn lại 139/139 khi loại test ML lỗi import môi trường, Ruff đạt; chưa materialize candidate hoặc publish. Tài liệu `docs/gold/phase6b-silver-030-compatibility.md`. |
+| 15/12/2026 | Phase 6A Silver 0.3.0 hoàn tất cô lập: root cause backup là Kafka chưa từng khởi tạo trong project hiện tại, không sai mount; init broker/topic bằng Compose, cold backup 4,74 GB + SHA-256 đạt (chưa restore-test). Import create-only 11 bảng vào `silver_030`; schema/count/contract/PTB/BMI-weight-gain đạt. Original Silver, 8 frozen r1 + 6 validated extension heads và 4 pinned history giữ nguyên/đọc được; 5 service ban đầu chạy lại, Kafka dừng. Evidence `docs/silver/phase6a-import-evidence.md`. |
 | 15/12/2026 | M2 dọn Silver (chủ dự án đồng ý): expire toàn bộ snapshot cũ của 19 bảng `silver.*` (giữ snapshot hiện hành; dữ liệu và `dq_metrics` đối chiếu không đổi), file Iceberg 23,82 → 4,22 GB; `weed shell volume.vacuum` đưa volume SeaweedFS 16,7 → 7,3 GB. Gói Silver mới `datafabric-silver-20261215T094743Z.tar` (2,32 GB, 11 bảng, import thử khớp kiểu cột + tổng kiểm), gói 07/12 đã xoá. |
 | 15/12/2026 | M2 Silver 0.3.0 (nhánh `silver/multisource-and-fixes`): sửa lỗi `not_reported` còn giá trị ở các biến có cờ `F_*` (M3 phát hiện) + test `assert_missing_value_is_null`; thêm `bmi_recode6`, `weight_gain_recode5` (BMI_R, WTGAIN_REC cho Phase 3G); dựng lại 2021–2024 (134/134 test mỗi năm, PTB/LBW không đổi), `silver_sim` 34/34. Thêm Silver đa nguồn `country_indicator`, `ref__country` (WHO/UNICEF/WB), `infant_outcome` (NCHS Linked), `signal_record`, `signal_sample` (TPEHG): 54/54 test, DAG `silver_multisource` (tạm dừng), `docs/silver/multisource.md`. Snapshot Silver đổi: Gold cần review lại gate snapshot. Trino 1 GB hết heap khi chạy nhiều năm liền nhau: khởi động lại Trino giữa các năm. |
 | 15/12/2026 | Export Gold extensions M4/M6 hoàn tất tại `C:\DataFabricPackages\gold-extension-handoff\`: 4 snapshot-pinned CSV Phase 3E/3F/3H/3I, tổng 3.965 rows / 1.951.819 bytes; manifest ghi schema/count/size/SHA-256, README hợp nhất 22 factors + 4 cross-tabs + VLBW/ELBW. Bốn acceptance artifacts được lưu bền vững trong `evidence/` với checksum riêng. Không export partial/microdata, không sửa handoff manifest cũ hay frozen release. |

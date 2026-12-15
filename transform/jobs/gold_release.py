@@ -106,6 +106,17 @@ def canonical_hash(value: object) -> str:
     ).hexdigest()
 
 
+def external_lineage(info: dict[str, Any]) -> dict[str, Any]:
+    lineage = {
+        "snapshot_id": info["snapshot_id"],
+        "schema_sha256": info["schema_sha256"],
+    }
+    for key in ("catalog", "namespace", "relation", "contract_versions"):
+        if key in info:
+            lineage[key] = info[key]
+    return lineage
+
+
 def new_json(path: Path, value: object) -> None:
     with path.open("x", encoding="utf-8", newline="\n") as stream:
         json.dump(value, stream, ensure_ascii=False, indent=2)
@@ -286,7 +297,7 @@ def validate_retained_evidence(manifest: dict[str, Any], bundle: Path) -> dict[s
         if p["group"] == "dq" and p.get("lineage_rule") != DQ_LINEAGE:
             raise ReleaseError("Do not invent Silver run-to-Foundation lineage")
         expected_external = {
-            name: {"snapshot_id": info["snapshot_id"], "schema_sha256": info["schema_sha256"]}
+            name: external_lineage(info)
             for name, info in primary["inputs"].items()
             if p["group"] == "foundation" or name == "silver.dq_metrics"
         }
@@ -766,10 +777,7 @@ def prepare(repo: Path, evidence_root: Path, output_root: Path, release_id: str)
                         "snapshots": primary["variables"]["foundation_snapshots"],
                     }
                 product["external_inputs"] = {
-                    name: {
-                        "snapshot_id": info["snapshot_id"],
-                        "schema_sha256": info["schema_sha256"],
-                    }
+                    name: external_lineage(info)
                     for name, info in primary["inputs"].items()
                     if group_name == "foundation" or name == "silver.dq_metrics"
                 }

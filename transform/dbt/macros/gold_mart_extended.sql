@@ -65,6 +65,19 @@
     {% do gold_low_memory() %}
     {% set expected = {2021: 3693386, 2022: 3699040, 2023: 3627522, 2024: 3661098} %}
     {% for year in var('mart_years') %}
+    {% if var('gold_silver_namespace', 'silver') == 'silver_030' %}
+        {% set sql %}
+            SELECT m.record_key FROM {{ extended_maternal_input() }} AS m
+            WHERE m.data_year = {{ year }} AND (
+                m.silver_contract_version IS DISTINCT FROM '0.3.0'
+                {% for factor in extended_factor_definitions() %}
+                OR (m.{{ factor.status }} IN ('valid', 'imputed') AND m.{{ factor.value }} IS NULL)
+                OR (m.{{ factor.status }} NOT IN ('valid', 'imputed') AND m.{{ factor.value }} IS NOT NULL)
+                {% endfor %}
+            ) LIMIT 1
+        {% endset %}
+        {% do gold_assert_empty(sql, 'Silver 0.3.0 corrected missing-value semantics failed') %}
+    {% endif %}
     {% for bucket in '0123456789ABCDEF' %}
         {% set sql %}
             SELECT COUNT(*) AS joined_rows, COUNT(m.record_key) AS maternal_rows

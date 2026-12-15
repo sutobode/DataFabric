@@ -11,6 +11,9 @@
     {% if var('mart_years', []) != [2021, 2022, 2023, 2024] %}
         {{ exceptions.raise_compiler_error('Phase 3A requires exactly 2021-2024') }}
     {% endif %}
+    {% if var('gold_silver_namespace', 'silver') not in ['silver', 'silver_030'] %}
+        {{ exceptions.raise_compiler_error('gold_silver_namespace must be silver or silver_030') }}
+    {% endif %}
 {% endmacro %}
 
 {% macro mart_input(name) %}

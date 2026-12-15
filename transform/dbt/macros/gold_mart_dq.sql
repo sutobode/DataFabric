@@ -65,7 +65,7 @@
     CASE WHEN {{ alias }}.metric = 'row_count' THEN 'silver.row_count.birth_event'
         ELSE 'silver.status_pct.' || {{ alias }}.variable || '.' || REPLACE({{ alias }}.metric, '_rate', '') END AS metric_id,
     {{ alias }}.data_year, 'silver' AS source_layer, {{ alias }}.source_system,
-    '{{ "fixture://silver/dq_metrics" if var("mart_mode", "fixture") == "fixture" else "lakehouse.silver.dq_metrics" }}' AS source_relation,
+    '{{ "fixture://silver/dq_metrics" if var("mart_mode", "fixture") == "fixture" else "lakehouse." ~ var("gold_silver_namespace", "silver") ~ ".dq_metrics" }}' AS source_relation,
     CAST({{ var('silver_dq_snapshot', 0) }} AS BIGINT) AS source_snapshot_id,
     CAST(NULL AS VARCHAR) AS foundation_publication_id, CAST(NULL AS VARCHAR) AS foundation_contract_version,
     {{ alias }}.silver_contract_version AS upstream_contract_version,
@@ -104,7 +104,11 @@
             AND d.source_file_kind = t.source_file_kind
         WHERE d.run_id IS NULL OR d.measured_at IS NULL OR d.numerator IS NULL OR d.numerator < 0
             OR d.source_file_kind NOT IN ('us', 'territories') OR d.rule_id IS NOT NULL
-            OR d.silver_contract_version NOT IN ('0.1.3', '0.1.4') OR d.silver_contract_version IS NULL
+            OR d.silver_contract_version NOT IN
+                {% if var('gold_silver_namespace', 'silver') == 'silver_030' %}
+                    ('0.1.3', '0.1.4', '0.3.0')
+                {% else %}('0.1.3', '0.1.4'){% endif %}
+            OR d.silver_contract_version IS NULL
             OR d.status IS NULL OR d.status NOT IN ('pass', 'warn', 'fail', 'info')
             OR (d.metric = 'row_count' AND (d.denominator IS NOT NULL OR d.metric_value IS DISTINCT FROM CAST(d.numerator AS DOUBLE)))
             OR (d.metric <> 'row_count' AND (d.denominator IS NULL OR d.denominator < 0

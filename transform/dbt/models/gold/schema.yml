@@ -4,7 +4,7 @@ sources:
   - name: gold_silver
     description: Imported canonical Silver; SELECT only, snapshot pinned by gold_input.
     database: lakehouse
-    schema: silver
+    schema: "{{ var('gold_silver_namespace', 'silver') }}"
     tables:
       - name: birth_event
       - name: maternal_factor

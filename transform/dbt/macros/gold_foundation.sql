@@ -17,6 +17,9 @@
     {% if var('gold_input_mode', '') not in ['fixture', 'silver'] %}
         {{ exceptions.raise_compiler_error('gold_input_mode must be fixture or silver') }}
     {% endif %}
+    {% if var('gold_silver_namespace', 'silver') not in ['silver', 'silver_030'] %}
+        {{ exceptions.raise_compiler_error('gold_silver_namespace must be silver or silver_030') }}
+    {% endif %}
     {% if var('gold_input_mode') == 'silver' and var('gold_fixture_fault', '') != '' %}
         {{ exceptions.raise_compiler_error('Fault injection is fixture-only') }}
     {% endif %}
@@ -171,6 +174,9 @@
             OR m.mother_education_status NOT IN ('valid', 'imputed', 'unknown', 'not_reported',
                 'not_applicable', 'invalid', 'not_in_layout')
             OR (m.mother_education_status IN ('valid', 'imputed') AND m.mother_education IS NULL)
+            {% if var('gold_silver_namespace', 'silver') == 'silver_030' %}
+            OR (m.mother_education_status NOT IN ('valid', 'imputed') AND m.mother_education IS NOT NULL)
+            {% endif %}
             OR STRPOS(m.mother_education, ':') > 0 OR STRPOS(m.mother_education, '~') > 0
         ) LIMIT 1
     {% endset %}
@@ -203,17 +209,26 @@
 {% endmacro %}
 
 {% macro gold_compatible_version(column) %}
-    {# Reviewed local package/snapshot exception, not a general semver range.
-       Evidence: docs/gold/silver-compatibility.md. All other gates still run. #}
-    {% set reviewed = {
+    {# Artifact-bound exceptions, not a semver allowlist. Full schema/key/status gates also run. #}
+    {% set legacy = {
         'birth_event': 8288343443242429313,
         'maternal_factor': 4595227908151560540,
         'ref__nchs_code': 6200340540887172668
     } %}
-    {% set legacy_proven = var('gold_package_sha256', '') ==
+    {% set reviewed_030 = {
+        'birth_event': 9115536262653787839,
+        'maternal_factor': 4795441758377343740,
+        'ref__nchs_code': 4587950446424666102
+    } %}
+    {% set legacy_proven = var('gold_silver_namespace', 'silver') == 'silver'
+        and var('gold_package_sha256', '') ==
         '8bbd2e76c3ced67d2d32c5330b4eec83ffa2fb047a064334b59162db456e60cc'
-        and var('gold_snapshots', {}) == reviewed %}
-    {{ column }} IN ('0.2.1'{% if legacy_proven %}, '0.1.4'{% endif %})
+        and var('gold_snapshots', {}) == legacy %}
+    {% set v030_proven = var('gold_silver_namespace', 'silver') == 'silver_030'
+        and var('gold_package_sha256', '') ==
+        '994c4d95def5a02ab62a30d6c688e537b058685ba0bd7546e2601a7eb1931850'
+        and var('gold_snapshots', {}) == reviewed_030 %}
+    {{ column }} = '{{ '0.3.0' if v030_proven else ('0.1.4' if legacy_proven else '0.2.1') }}'
 {% endmacro %}
 
 {% materialization gold_candidate, adapter='trino' %}

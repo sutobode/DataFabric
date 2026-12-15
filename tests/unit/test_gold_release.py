@@ -16,6 +16,7 @@ from transform.jobs.gold_release import (
     canonical_hash,
     copy_once,
     digest,
+    external_lineage,
     implementation_identity,
     normalize_schema,
     require_acceptance,
@@ -99,6 +100,20 @@ class FakeCatalog(ReadOnlyTrino):
 
 
 class ReleaseTest(unittest.TestCase):
+    def test_external_lineage_preserves_new_fields_without_changing_legacy_shape(self) -> None:
+        legacy = {"snapshot_id": 1, "schema_sha256": "abc"}
+        self.assertEqual(external_lineage(legacy), legacy)
+        current = {
+            **legacy,
+            "catalog": "lakehouse",
+            "namespace": "silver_030",
+            "relation": 'lakehouse."silver_030"."birth_event"',
+            "contract_versions": ["0.3.0"],
+            "columns": [["record_key", "varchar"]],
+        }
+        self.assertEqual(external_lineage(current)["namespace"], "silver_030")
+        self.assertNotIn("columns", external_lineage(current))
+
     def test_open_approvals_are_not_activation(self) -> None:
         manifest = sample_manifest()
         validate_manifest_shape(manifest)

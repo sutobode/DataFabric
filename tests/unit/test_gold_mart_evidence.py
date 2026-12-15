@@ -3,7 +3,14 @@
 import copy
 import unittest
 
-from transform.jobs.gold_marts import REQUIRED, required_fields, validate_evidence, validate_fields
+from transform.jobs.gold_marts import (
+    REQUIRED,
+    evidence_mapping_matches,
+    required_fields,
+    validate_evidence,
+    validate_fields,
+    validate_foundation_silver_lineage,
+)
 
 
 class MartEvidenceTest(unittest.TestCase):
@@ -69,6 +76,46 @@ class MartEvidenceTest(unittest.TestCase):
                 proof["candidate_snapshots_after"]["fact_birth_outcome"] = [[None]]
             with self.subTest(kind=kind), self.assertRaises(ValueError):
                 validate_evidence(proof)
+
+    def test_foundation_silver_namespace_and_versions_cannot_mix(self) -> None:
+        proof = copy.deepcopy(self.proof)
+        proof.update(
+            {
+                "silver_interface_contract_version": "0.3.0",
+                "silver_row_versions": {
+                    "birth_event": [["0.3.0"]],
+                    "maternal_factor": [["0.3.0"]],
+                },
+                "inputs": {
+                    name: {
+                        "namespace": "silver_030",
+                        "relation": f'lakehouse."silver_030"."{name}"',
+                    }
+                    for name in ("birth_event", "maternal_factor", "ref__nchs_code")
+                },
+            }
+        )
+        proof["variables"]["gold_silver_namespace"] = "silver_030"
+        validate_foundation_silver_lineage(proof, "silver_030")
+        with self.assertRaises(ValueError, msg="selected namespace mismatch must fail"):
+            validate_foundation_silver_lineage(proof, "silver")
+        proof["silver_row_versions"]["maternal_factor"] = [["0.1.4"]]
+        with self.assertRaises(ValueError, msg="mixed row contracts must fail"):
+            validate_foundation_silver_lineage(proof, "silver_030")
+
+    def test_old_input_shape_is_compatible_but_explicit_lineage_is_enforced(self) -> None:
+        old = {"silver.dq_metrics": {"snapshot_id": 1, "schema_sha256": "x"}}
+        new = {
+            "silver.dq_metrics": {
+                "snapshot_id": 1,
+                "schema_sha256": "x",
+                "namespace": "silver_030",
+            }
+        }
+        self.assertTrue(evidence_mapping_matches(old, new))
+        explicit = copy.deepcopy(new)
+        explicit["silver.dq_metrics"]["namespace"] = "silver"
+        self.assertFalse(evidence_mapping_matches(explicit, new))
 
 
 if __name__ == "__main__":

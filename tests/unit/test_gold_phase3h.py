@@ -6,6 +6,7 @@ import pytest
 
 from transform.jobs.gold_marts import (
     EXTENDED_MATERNAL_SNAPSHOT,
+    SILVER_MATERNAL_SNAPSHOTS,
     required_fields,
     validate_extended_inputs,
 )
@@ -28,6 +29,13 @@ def test_cross_tab_profile_requires_both_record_level_axes() -> None:
 def test_cross_tab_profile_requires_reviewed_immutable_inputs() -> None:
     manifest = Path("manifest.json")
     validate_extended_inputs("cross_tab", "foundation", EXTENDED_MATERNAL_SNAPSHOT, manifest)
+    validate_extended_inputs(
+        "cross_tab",
+        "foundation",
+        SILVER_MATERNAL_SNAPSHOTS["silver_030"],
+        manifest,
+        "silver_030",
+    )
     for mode, snapshot, release in (
         ("fixture", EXTENDED_MATERNAL_SNAPSHOT, manifest),
         ("foundation", 1, manifest),
@@ -35,6 +43,10 @@ def test_cross_tab_profile_requires_reviewed_immutable_inputs() -> None:
     ):
         with pytest.raises(ValueError, match="reviewed maternal snapshot"):
             validate_extended_inputs("cross_tab", mode, snapshot, release)
+    with pytest.raises(ValueError, match="reviewed maternal snapshot"):
+        validate_extended_inputs(
+            "cross_tab", "foundation", EXTENDED_MATERNAL_SNAPSHOT, manifest, "silver_030"
+        )
 
 
 def test_cross_tab_contract_uses_record_level_inputs_not_marginal_marts() -> None:

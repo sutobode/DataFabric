@@ -26,6 +26,80 @@ from typing import Any
 TABLES = ("birth_event", "maternal_factor", "ref__nchs_code")
 MODELS = ("dim_birth_month", "dim_mother_education", "fact_birth_outcome")
 REVIEWED_PACKAGE_SHA256 = "8bbd2e76c3ced67d2d32c5330b4eec83ffa2fb047a064334b59162db456e60cc"
+LEGACY_SNAPSHOTS = {
+    "birth_event": 8288343443242429313,
+    "maternal_factor": 4595227908151560540,
+    "ref__nchs_code": 6200340540887172668,
+}
+SILVER_030_PACKAGE_SHA256 = "994c4d95def5a02ab62a30d6c688e537b058685ba0bd7546e2601a7eb1931850"
+SILVER_030_SNAPSHOTS = {
+    "birth_event": 9115536262653787839,
+    "maternal_factor": 4795441758377343740,
+    "ref__nchs_code": 4587950446424666102,
+}
+SILVER_NAMESPACES = {"silver", "silver_030"}
+SILVER_REQUIRED = {
+    "birth_event": {
+        "record_key": "varchar",
+        "data_year": "integer",
+        "birth_year": "integer",
+        "birth_month": "integer",
+        "geo_scope": "varchar",
+        "territory_code": "varchar",
+        "residence_status": "varchar",
+        "in_us_total": "boolean",
+        "in_cohort_occurrence": "boolean",
+        "in_cohort_resident": "boolean",
+        "gestational_age_weeks": "integer",
+        "gestational_age_status": "varchar",
+        "ga_method": "varchar",
+        "is_preterm": "boolean",
+        "birth_weight_g": "integer",
+        "birth_weight_status": "varchar",
+        "bw_method": "varchar",
+        "is_lbw": "boolean",
+        "is_vlbw": "boolean",
+        "is_elbw": "boolean",
+        "infant_sex": "varchar",
+        "infant_sex_status": "varchar",
+        "plurality": "integer",
+        "plurality_status": "varchar",
+        "is_singleton": "boolean",
+        "quality_flags": "array(varchar)",
+        "source_system": "varchar",
+        "source_file_kind": "varchar",
+        "_source_version": "varchar",
+        "_batch_id": "varchar",
+        "source_row_hash": "varchar",
+        "_source_file": "varchar",
+        "_source_line": "bigint",
+        "silver_contract_version": "varchar",
+        "_silver_loaded_at": "timestamp(6) with time zone",
+    },
+    "maternal_factor": {
+        "record_key": "varchar",
+        "data_year": "integer",
+        "mother_age_years": "integer",
+        "mother_age_status": "varchar",
+        "mother_education": "varchar",
+        "mother_education_status": "varchar",
+        "source_system": "varchar",
+        "source_file_kind": "varchar",
+        "_source_version": "varchar",
+        "_batch_id": "varchar",
+        "source_row_hash": "varchar",
+        "silver_contract_version": "varchar",
+        "_silver_loaded_at": "timestamp(6) with time zone",
+    },
+    "ref__nchs_code": {
+        "variable": "varchar",
+        "code": "varchar",
+        "label_en": "varchar",
+        "label_vi": "varchar",
+        "valid_from_year": "integer",
+        "valid_to_year": "integer",
+    },
+}
 FAULTS = {
     "noncanonical_key": "Non-canonical record_key; binary join is unsafe",
     "missing_maternal": "Exact key/multiplicity failure",
@@ -39,6 +113,80 @@ FAULTS = {
 def validate_schema(schema: str) -> None:
     if not re.fullmatch(r"gold_test_[a-z0-9_]+", schema):
         raise ValueError("Only a fresh gold_test_* schema is allowed")
+
+
+def validate_silver_namespace(namespace: str) -> None:
+    if namespace not in SILVER_NAMESPACES:
+        raise ValueError("Silver namespace must be explicitly silver or silver_030")
+
+
+def silver_relation(namespace: str, table: str) -> str:
+    validate_silver_namespace(namespace)
+    if table not in TABLES and table != "dq_metrics":
+        raise ValueError("Unsupported Silver relation")
+    return f'lakehouse."{namespace}"."{table}"'
+
+
+def validate_silver_columns(table: str, columns: list[list[str]] | list[tuple[str, str]]) -> None:
+    actual = dict(columns)
+    required = {name: typ for name, typ in SILVER_REQUIRED[table].items() if typ is not None}
+    invalid = [name for name, typ in required.items() if actual.get(name) != typ]
+    if invalid:
+        raise ValueError(f"Missing/incompatible Silver fields in {table}: {invalid}")
+
+
+def evidence_silver_namespace(proof: dict[str, Any]) -> str:
+    namespace = proof.get("variables", {}).get("gold_silver_namespace", "silver")
+    validate_silver_namespace(namespace)
+    return namespace
+
+
+def inputs_match(previous: dict[str, Any], current: dict[str, Any], namespace: str) -> bool:
+    if set(previous) != set(current):
+        return False
+    for name in current:
+        old, new = previous[name], current[name]
+        if any(old.get(key) != new.get(key) for key in ("snapshot_id", "schema_sha256", "columns")):
+            return False
+        if old.get("namespace", "silver") != namespace:
+            return False
+        for key in ("catalog", "relation", "contract_versions"):
+            if key in old and old[key] != new.get(key):
+                return False
+    return True
+
+
+def validate_silver_profile(
+    namespace: str,
+    package_sha256: str,
+    snapshots: dict[str, int],
+    row_versions: dict[str, list[str]],
+) -> str:
+    validate_silver_namespace(namespace)
+    if set(snapshots) != set(TABLES) or set(row_versions) != set(TABLES[:2]):
+        raise ValueError("All reviewed Silver inputs and row versions are required")
+    versions = {tuple(values) for values in row_versions.values()}
+    if len(versions) != 1 or any(len(values) != 1 for values in versions):
+        raise ValueError("Birth and maternal inputs must use one matching contract version")
+    version = next(iter(versions))[0]
+    if namespace == "silver_030":
+        if (
+            package_sha256 != SILVER_030_PACKAGE_SHA256
+            or snapshots != SILVER_030_SNAPSHOTS
+            or version != "0.3.0"
+        ):
+            raise ValueError("silver_030 does not match the reviewed Phase 6A artifact")
+        return "0.3.0"
+    if package_sha256 == REVIEWED_PACKAGE_SHA256 or snapshots == LEGACY_SNAPSHOTS:
+        if (
+            package_sha256 != REVIEWED_PACKAGE_SHA256
+            or snapshots != LEGACY_SNAPSHOTS
+            or version != "0.1.4"
+        ):
+            raise ValueError("Legacy Silver package/snapshot/version evidence is incomplete")
+    elif version != "0.2.1":
+        raise ValueError("Unreviewed Silver inputs require the current 0.2.1 row contract")
+    return "0.2.1"
 
 
 def validate_years(years: list[int]) -> None:
@@ -70,11 +218,13 @@ def main() -> None:
     parser.add_argument("--schema", required=True)
     parser.add_argument("--evidence-dir", type=Path, required=True)
     parser.add_argument("--package-sha256", default="")
+    parser.add_argument("--silver-namespace", default="silver")
     parser.add_argument("--code-commit", required=True)
     parser.add_argument("--years", nargs="+", type=int, default=[2021])
     parser.add_argument("--validate-built-manifest", type=Path)
     args = parser.parse_args()
     validate_schema(args.schema)
+    validate_silver_namespace(args.silver_namespace)
     validate_years(args.years)
     year_sql = ", ".join(map(str, args.years))
     if not re.fullmatch(r"[0-9a-f]{40}", args.code_commit):
@@ -89,7 +239,7 @@ def main() -> None:
         port=int(os.environ.get("TRINO_PORT", "8080")),
         user="gold_foundation",
         catalog="lakehouse",
-        schema="silver",
+        schema=args.silver_namespace,
     )
 
     def query(sql: str) -> list[Any]:
@@ -109,6 +259,7 @@ def main() -> None:
         "gold_candidate_schema": args.schema,
         "gold_publication_id": args.schema,
         "gold_input_mode": args.mode,
+        "gold_silver_namespace": args.silver_namespace,
         "gold_package_sha256": args.package_sha256,
         "gold_loaded_at": datetime.now(UTC).isoformat(),
         "data_years": args.years,
@@ -117,25 +268,50 @@ def main() -> None:
     def capture_inputs() -> dict[str, Any]:
         inputs = {}
         for table in TABLES:
+            relation = silver_relation(args.silver_namespace, table)
             snapshots = query(
-                f"SELECT snapshot_id FROM silver.\"{table}$refs\" WHERE name = 'main'"
+                f'SELECT snapshot_id FROM "{args.silver_namespace}"."{table}$refs" '
+                "WHERE name = 'main'"
             )
             if len(snapshots) != 1:
                 raise RuntimeError(f"Missing current snapshot: {table}")
             columns = query(
                 "SELECT column_name, data_type FROM information_schema.columns "
-                f"WHERE table_schema = 'silver' AND table_name = '{table}' "
+                f"WHERE table_schema = '{args.silver_namespace}' AND table_name = '{table}' "
                 "ORDER BY ordinal_position"
             )
+            validate_silver_columns(table, columns)
+            contract_versions = []
+            if table in TABLES[:2]:
+                contract_versions = [
+                    row[0]
+                    for row in query(
+                        f"SELECT DISTINCT silver_contract_version FROM {relation} "
+                        f"FOR VERSION AS OF {snapshots[0][0]} WHERE data_year IN ({year_sql}) "
+                        "ORDER BY silver_contract_version"
+                    )
+                ]
             inputs[table] = {
                 "snapshot_id": snapshots[0][0],
                 "schema_sha256": hashlib.sha256(json.dumps(columns).encode()).hexdigest(),
                 "columns": columns,
+                "catalog": "lakehouse",
+                "namespace": args.silver_namespace,
+                "relation": relation,
+                "contract_versions": contract_versions,
             }
         return inputs
 
     inputs = capture_inputs() if args.mode == "silver" else {}
     variables["gold_snapshots"] = {name: info["snapshot_id"] for name, info in inputs.items()}
+    silver_interface_contract = "0.2.1"
+    if args.mode == "silver":
+        silver_interface_contract = validate_silver_profile(
+            args.silver_namespace,
+            args.package_sha256,
+            variables["gold_snapshots"],
+            {name: inputs[name]["contract_versions"] for name in TABLES[:2]},
+        )
     candidate_snapshots_before = None
 
     def capture_candidate_snapshots() -> dict[str, Any]:
@@ -148,9 +324,11 @@ def main() -> None:
 
     if validation_only:
         previous = json.loads(args.validate_built_manifest.read_text(encoding="utf-8"))
+        previous_namespace = evidence_silver_namespace(previous)
         if (
             args.mode != "silver"
-            or previous["inputs"] != inputs
+            or previous_namespace != args.silver_namespace
+            or not inputs_match(previous["inputs"], inputs, args.silver_namespace)
             or previous["package_sha256"] != args.package_sha256
             or previous["variables"]["gold_candidate_schema"] != args.schema
             or previous["variables"]["gold_publication_id"] != args.schema
@@ -183,12 +361,9 @@ def main() -> None:
         "package_sha256": args.package_sha256 or None,
         "code_commit": args.code_commit,
         "gold_contract_version": "0.1.0",
-        "silver_interface_contract_version": "0.2.1",
+        "silver_interface_contract_version": silver_interface_contract,
         "silver_row_versions": {
-            table: query(
-                f"SELECT DISTINCT silver_contract_version FROM silver.{table} "
-                f"FOR VERSION AS OF {inputs[table]['snapshot_id']} WHERE data_year IN ({year_sql})"
-            )
+            table: [[version] for version in inputs[table]["contract_versions"]]
             for table in TABLES[:2]
         }
         if args.mode == "silver"
@@ -358,6 +533,7 @@ def main() -> None:
                 run_dbt(["run-operation", "gold_preflight"], fault=fault, expected_error=reason)
             reviewed = {
                 "gold_fixture_version": "0.1.4",
+                "gold_silver_namespace": "silver",
                 "gold_package_sha256": REVIEWED_PACKAGE_SHA256,
                 "gold_snapshots": {
                     "birth_event": 8288343443242429313,
@@ -377,6 +553,23 @@ def main() -> None:
                     expected_error="Silver lineage/status/year invariant failed",
                 )
             run_dbt(["run-operation", "gold_preflight"], overrides=reviewed)
+            reviewed_030 = {
+                "gold_fixture_version": "0.3.0",
+                "gold_silver_namespace": "silver_030",
+                "gold_package_sha256": SILVER_030_PACKAGE_SHA256,
+                "gold_snapshots": SILVER_030_SNAPSHOTS,
+            }
+            run_dbt(["run-operation", "gold_preflight"], overrides=reviewed_030)
+            for override in (
+                {**reviewed_030, "gold_silver_namespace": "silver"},
+                {**reviewed_030, "gold_package_sha256": REVIEWED_PACKAGE_SHA256},
+                {**reviewed_030, "gold_snapshots": {**SILVER_030_SNAPSHOTS, "birth_event": 1}},
+            ):
+                run_dbt(
+                    ["run-operation", "gold_preflight"],
+                    overrides=override,
+                    expected_error="Silver lineage/status/year invariant failed",
+                )
             interrupted_schema = args.schema + "_interrupted"
             if query(
                 "SELECT schema_name FROM information_schema.schemata "

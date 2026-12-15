@@ -3,7 +3,7 @@ sources:
   - name: silver_dq_observations
     description: Read-only curated upstream DQ observations; never used as proof of current Gold validation.
     database: lakehouse
-    schema: silver
+    schema: "{{ var('gold_silver_namespace', 'silver') }}"
     tables:
       - name: dq_metrics
 models:

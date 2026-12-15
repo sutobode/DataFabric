@@ -206,7 +206,8 @@ def import_package(tar_path: Path, namespace: str, replace: bool) -> None:
         for table, info in manifest["tables"].items():
             fq = f"{settings.catalog}.{namespace}.{table}"
             columns = [f["name"] for f in json.loads(info["schema"])["fields"]]
-            spark.sql(f"DROP TABLE IF EXISTS {fq} PURGE")
+            if replace:
+                spark.sql(f"DROP TABLE IF EXISTS {fq} PURGE")
             # One write per NCHS year (CLAUDE.md: NCHS one year at a time): each write holds a
             # single partition, so Spark needs no shuffle. Loading all years in one CTAS got the
             # Spark process killed in its 3 GB container (2026-12-07).

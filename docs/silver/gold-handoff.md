@@ -148,7 +148,7 @@ DAG `silver_birth_event` đang tạo ở trạng thái **tạm dừng** cho đ�
 ## 8. Thay đổi ở 0.3.0 (15/12/2026): Gold cần biết
 
 1. **Sửa lỗi `not_reported` còn giá trị** (Member 3 phát hiện ở `docs/gold/silver-compatibility.md`). Từ 0.3.0, khi `*_status = 'not_reported'` thì cột giá trị là NULL, cho mọi biến có cờ `F_*` của `maternal_factor` và `delivery_method` của `birth_event`. Theo `silver-compatibility.md`, Gold Foundation xác định nhóm eligible bằng `_status`, nên các mart dựa trên `_status` không đổi. Mart nào đếm hoặc nhóm theo cột giá trị mà không lọc `_status` thì cần kiểm lại (mình chưa rà từng mart của Phase 3E–3I). Test `assert_missing_value_is_null` chặn lỗi này tái diễn.
-2. **Snapshot Silver mới:** 2021–2024 đã dựng lại, nên ID snapshot ghim trong `silver-compatibility.md` không còn là snapshot hiện hành (vẫn đọc được bằng time travel trong 60 ngày). Dòng mới mang `silver_contract_version = '0.3.0'`. Gold cần review lại gate version/snapshot trước khi dựng candidate mới.
+2. **Snapshot Silver mới:** 2021–2024 đã dựng lại, nên ID snapshot ghim trong `silver-compatibility.md` không còn là snapshot hiện hành (vẫn đọc được bằng time travel trong 60 ngày). Dòng mới mang `silver_contract_version = '0.3.0'`. Gold đã hoàn tất review/gate Phase 6B cho namespace cô lập `silver_030`; xem `docs/gold/phase6b-silver-030-compatibility.md`. Chưa dựng hoặc publish candidate mới.
 3. **Cột mới cho Phase 3G:** `bmi_recode6` (BMI_R) và `weight_gain_recode5` (WTGAIN_REC), kèm `_status` và nhãn trong `ref__nchs_code` (đối chiếu UG2021). `BMI`/`BMI_R` dùng cờ `F_M_HT` đúng như User Guide ghi.
 4. **Bảng đa nguồn mới** (`docs/silver/multisource.md`, contract 5.6–5.8):
 

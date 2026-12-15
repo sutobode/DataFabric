@@ -16,7 +16,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from transform.jobs.gold_foundation import validate_schema
+from transform.jobs.gold_foundation import (
+    evidence_silver_namespace,
+    validate_schema,
+    validate_silver_namespace,
+)
 from transform.jobs.stat_contract import SOURCE_FIELDS
 
 # All SQL identifiers below are fixed or validated isolated schema names.
@@ -24,6 +28,14 @@ from transform.jobs.stat_contract import SOURCE_FIELDS
 MODELS = ("mart_ptb_lbw_rate", "mart_birth_trend")
 YEARS = [2021, 2022, 2023, 2024]
 EXTENDED_MATERNAL_SNAPSHOT = 4595227908151560540
+SILVER_MATERNAL_SNAPSHOTS = {
+    "silver": EXTENDED_MATERNAL_SNAPSHOT,
+    "silver_030": 4795441758377343740,
+}
+SILVER_DQ_SNAPSHOTS = {
+    "silver": 7233051387058410841,
+    "silver_030": 5515455704722143908,
+}
 EXTENDED_FACTOR_FIELDS = {
     name: typ
     for name, typ in (
@@ -181,17 +193,67 @@ def validate_fields(actual: dict[str, str], required: dict[str, str], table: str
 
 
 def validate_extended_inputs(
-    mart_set: str, mode: str, maternal_snapshot: int | None, release_manifest: Path | None
+    mart_set: str,
+    mode: str,
+    maternal_snapshot: int | None,
+    release_manifest: Path | None,
+    silver_namespace: str = "silver",
 ) -> None:
+    validate_silver_namespace(silver_namespace)
     if mart_set in ("extended", "cross_tab") and (
         mode != "foundation"
-        or maternal_snapshot != EXTENDED_MATERNAL_SNAPSHOT
+        or maternal_snapshot != SILVER_MATERNAL_SNAPSHOTS[silver_namespace]
         or release_manifest is None
     ):
         raise ValueError(
             "Extended/cross-tab factors require Foundation mode, the reviewed maternal snapshot, "
             "and the immutable release manifest"
         )
+
+
+def validate_foundation_silver_lineage(proof: dict[str, Any], selected_namespace: str) -> None:
+    validate_silver_namespace(selected_namespace)
+    namespace = evidence_silver_namespace(proof)
+    if namespace != selected_namespace:
+        raise ValueError("Foundation and direct Silver namespaces must match")
+    inputs = proof.get("inputs", {})
+    for name in ("birth_event", "maternal_factor", "ref__nchs_code"):
+        info = inputs.get(name)
+        if not info or info.get("namespace", "silver") != namespace:
+            raise ValueError("Foundation evidence mixes or omits its selected Silver inputs")
+        expected_relation = f'lakehouse."{namespace}"."{name}"'
+        if "relation" in info and info["relation"] != expected_relation:
+            raise ValueError("Foundation evidence contains an inconsistent Silver relation")
+    row_versions = proof.get("silver_row_versions", {})
+    observed = {
+        tuple(row[0] for row in row_versions.get(name, []))
+        for name in ("birth_event", "maternal_factor")
+    }
+    if len(observed) != 1 or any(len(versions) != 1 for versions in observed):
+        raise ValueError("Foundation evidence mixes Silver contract versions")
+    version = next(iter(observed))[0]
+    interface = proof.get("silver_interface_contract_version")
+    if (namespace, interface, version) not in {
+        ("silver", "0.2.1", "0.1.4"),
+        ("silver", "0.2.1", "0.2.1"),
+        ("silver_030", "0.3.0", "0.3.0"),
+    }:
+        raise ValueError("Foundation Silver namespace/interface/row contract is incompatible")
+
+
+def evidence_mapping_matches(previous: dict[str, Any], current: dict[str, Any]) -> bool:
+    if set(previous) != set(current):
+        return False
+    return all(
+        all(current[name].get(key) == value for key, value in old.items())
+        for name, old in previous.items()
+    )
+
+
+def variables_with_legacy_namespace(variables: dict[str, Any]) -> dict[str, Any]:
+    normalized = dict(variables)
+    normalized.setdefault("gold_silver_namespace", "silver")
+    return normalized
 
 
 def validate_infant_inputs(mart_set: str, mode: str, release_manifest: Path | None) -> None:
@@ -259,11 +321,13 @@ def main() -> None:
     )
     parser.add_argument("--silver-dq-snapshot", type=int)
     parser.add_argument("--silver-maternal-snapshot", type=int)
+    parser.add_argument("--silver-namespace", default="silver")
     parser.add_argument("--release-manifest", type=Path)
     parser.add_argument("--validate-built-manifest", type=Path)
     parser.add_argument("--finalize-accepted-manifest", type=Path)
     args = parser.parse_args()
     validate_schema(args.schema)
+    validate_silver_namespace(args.silver_namespace)
     profiles = {
         "core": (MODELS, "schema.yml", "mart_acceptance"),
         "maternal": (("mart_maternal_risk",), "maternal_schema.yml", "maternal_acceptance"),
@@ -304,9 +368,11 @@ def main() -> None:
         proof_sha256 = hashlib.sha256(raw).hexdigest()
         proof = json.loads(raw)
         source_schema, publication, snapshots = validate_evidence(proof)
+        validate_foundation_silver_lineage(proof, args.silver_namespace)
         if args.mart_set == "dq" and (
             args.silver_dq_snapshot is None
             or args.silver_dq_snapshot <= 0
+            or args.silver_dq_snapshot != SILVER_DQ_SNAPSHOTS[args.silver_namespace]
             or not re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", proof.get("gold_contract_version", ""))
         ):
             raise ValueError(
@@ -315,7 +381,11 @@ def main() -> None:
     if source_schema == args.schema:
         raise ValueError("Source and target must differ")
     validate_extended_inputs(
-        args.mart_set, args.mode, args.silver_maternal_snapshot, args.release_manifest
+        args.mart_set,
+        args.mode,
+        args.silver_maternal_snapshot,
+        args.release_manifest,
+        args.silver_namespace,
     )
     validate_infant_inputs(args.mart_set, args.mode, args.release_manifest)
     conn = connect(
@@ -389,40 +459,61 @@ def main() -> None:
                 "schema_sha256": hashlib.sha256(json.dumps(cols).encode()).hexdigest(),
             }
         if args.mart_set in ("extended", "cross_tab"):
+            relation = f'lakehouse."{args.silver_namespace}"."maternal_factor"'
             refs = query(
-                "SELECT snapshot_id FROM silver.\"maternal_factor$refs\" WHERE name='main'"
+                f'SELECT snapshot_id FROM "{args.silver_namespace}".'
+                "\"maternal_factor$refs\" WHERE name='main'"
             )
             if refs != [[args.silver_maternal_snapshot]]:
                 raise RuntimeError("Silver maternal snapshot differs from the reviewed input")
             columns = query(
                 "SELECT column_name,data_type FROM information_schema.columns "
-                "WHERE table_schema='silver' AND table_name='maternal_factor' "
+                f"WHERE table_schema='{args.silver_namespace}' AND table_name='maternal_factor' "
                 "ORDER BY ordinal_position"
             )
-            validate_fields(dict(columns), EXTENDED_FACTOR_FIELDS, "silver.maternal_factor")
+            validate_fields(dict(columns), EXTENDED_FACTOR_FIELDS, relation)
             result["silver.maternal_factor"] = {
                 "snapshot_id": args.silver_maternal_snapshot,
                 "columns": columns,
                 "schema_sha256": hashlib.sha256(json.dumps(columns).encode()).hexdigest(),
+                "catalog": "lakehouse",
+                "namespace": args.silver_namespace,
+                "relation": relation,
+                "contract_versions": query(
+                    f"SELECT DISTINCT silver_contract_version FROM {relation} "
+                    f"FOR VERSION AS OF {args.silver_maternal_snapshot} "
+                    "ORDER BY silver_contract_version"
+                ),
             }
         if args.mart_set == "dq":
-            refs = query("SELECT snapshot_id FROM silver.\"dq_metrics$refs\" WHERE name='main'")
+            relation = f'lakehouse."{args.silver_namespace}"."dq_metrics"'
+            refs = query(
+                f'SELECT snapshot_id FROM "{args.silver_namespace}".'
+                "\"dq_metrics$refs\" WHERE name='main'"
+            )
             if refs != [[args.silver_dq_snapshot]]:
                 raise RuntimeError(
                     "Silver DQ snapshot differs from the explicitly reviewed snapshot"
                 )
             columns = query(
                 "SELECT column_name,data_type FROM information_schema.columns "
-                "WHERE table_schema='silver' AND table_name='dq_metrics' ORDER BY ordinal_position"
+                f"WHERE table_schema='{args.silver_namespace}' AND table_name='dq_metrics' "
+                "ORDER BY ordinal_position"
             )
-            validate_fields(dict(columns), DQ_REQUIRED, "silver.dq_metrics")
+            validate_fields(dict(columns), DQ_REQUIRED, relation)
             result["silver.dq_metrics"] = {
                 "snapshot_id": args.silver_dq_snapshot,
                 "columns": columns,
                 "schema_sha256": hashlib.sha256(json.dumps(columns).encode()).hexdigest(),
+                "catalog": "lakehouse",
+                "namespace": args.silver_namespace,
+                "relation": relation,
+                "contract_versions": query(
+                    f"SELECT DISTINCT silver_contract_version FROM {relation} "
+                    f"FOR VERSION AS OF {args.silver_dq_snapshot} ORDER BY silver_contract_version"
+                ),
                 "raw_rows": query(
-                    "SELECT COUNT(*) FROM silver.dq_metrics "
-                    f"FOR VERSION AS OF {args.silver_dq_snapshot}"
+                    f"SELECT COUNT(*) FROM {relation} FOR VERSION AS OF {args.silver_dq_snapshot}"
                 )[0][0],
             }
         return result
@@ -441,6 +532,7 @@ def main() -> None:
         "foundation_snapshots": snapshots,
         "mart_years": YEARS,
         "mart_set": args.mart_set,
+        "gold_silver_namespace": args.silver_namespace,
     }
     if args.mart_set in ("extended", "cross_tab"):
         variables["extended_maternal_snapshot"] = args.silver_maternal_snapshot
@@ -452,7 +544,10 @@ def main() -> None:
     )
     if validation_only:
         previous = json.loads(args.validate_built_manifest.read_text(encoding="utf-8"))
-        if previous["variables"] != variables or previous["inputs"] != inputs:
+        previous_variables = variables_with_legacy_namespace(previous["variables"])
+        if previous_variables != variables or not evidence_mapping_matches(
+            previous["inputs"], inputs
+        ):
             raise ValueError(
                 "Read-only retry must preserve the exact original variables and source snapshots"
             )
@@ -528,8 +623,8 @@ def main() -> None:
         accepted = json.loads(accepted_raw)
         expected_steps = ["01_parse", "02_run-operation", "03_test", "04_run-operation"]
         if (
-            accepted.get("variables") != variables
-            or accepted.get("inputs") != inputs
+            variables_with_legacy_namespace(accepted.get("variables", {})) != variables
+            or not evidence_mapping_matches(accepted.get("inputs", {}), inputs)
             or [step.get("name") for step in accepted.get("steps", [])] != expected_steps
             or any(step.get("returncode") != 0 for step in accepted["steps"])
             or accepted.get("candidate_snapshot_after") != candidate_snapshot_before
