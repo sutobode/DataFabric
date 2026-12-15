@@ -84,7 +84,8 @@ SELECT
     END AS marital_status_status,
 
     {%- for name, col, valid, unknown, flag in code_items %}
-        {{ nchs_code('stg.raw_' ~ col, valid) }} AS {{ name }},
+        {{ nchs_code('stg.raw_' ~ col, valid, flag=('stg.raw_' ~ flag) if flag else none) }}
+            AS {{ name }},
     {{ nchs_code_status(
         'stg.raw_' ~ col, valid, unknown=unknown,
         flag=('stg.raw_' ~ flag) if flag else none
@@ -97,27 +98,47 @@ SELECT
     {{ nchs_int('stg.raw_tbo_rec', 1, 8, ['9']) }} AS total_birth_order,
 
     {%- for name, col, lo, hi, unknown, flag in int_items %}
-        {{ nchs_int('stg.raw_' ~ col, lo, hi, unknown) }} AS {{ name }},
+        {{ nchs_int('stg.raw_' ~ col, lo, hi, unknown, flag='stg.raw_' ~ flag) }} AS {{ name }},
         {{ nchs_int_status('stg.raw_' ~ col, lo, hi, unknown, flag='stg.raw_' ~ flag) }}
             AS {{ name }}_status,
     {%- endfor %}
 
-    -- BMI (one decimal, 99.9 = unknown)
+    -- BMI (one decimal, 99.9 = unknown). UG2021 position 287: "Use reporting flag in field 282"
+    -- (F_M_HT), applied to BMI and BMI_R alike (contract 0.3.0).
     CASE
+        WHEN trim(stg.raw_f_m_ht) = '0' THEN NULL
         WHEN trim(stg.raw_bmi) = '99.9' THEN NULL
         WHEN try_cast(trim(stg.raw_bmi) AS DOUBLE) BETWEEN 13.0 AND 69.9
             THEN try_cast(trim(stg.raw_bmi) AS DOUBLE)
     END AS bmi,
     CASE
         WHEN stg.raw_bmi IS NULL THEN 'not_in_layout'
+        WHEN trim(stg.raw_f_m_ht) = '0' THEN 'not_reported'
         WHEN trim(stg.raw_bmi) IN ('', '99.9') THEN 'unknown'
         WHEN NOT coalesce(try_cast(trim(stg.raw_bmi) AS DOUBLE) BETWEEN 13.0 AND 69.9, FALSE)
             THEN 'invalid'
         ELSE 'valid'
     END AS bmi_status,
+    -- NCHS source recodes (UG2021): BMI_R 1-6 (9 unknown), WTGAIN_REC 1-5 (9 unknown)
+    CASE
+        WHEN trim(stg.raw_f_m_ht) = '0' THEN NULL
+        WHEN trim(stg.raw_bmi_r) IN ('1', '2', '3', '4', '5', '6') THEN trim(stg.raw_bmi_r)
+    END AS bmi_recode6,
+    CASE
+        WHEN stg.raw_bmi_r IS NULL THEN 'not_in_layout'
+        WHEN trim(stg.raw_f_m_ht) = '0' THEN 'not_reported'
+        WHEN trim(stg.raw_bmi_r) IN ('', '9') THEN 'unknown'
+        WHEN trim(stg.raw_bmi_r) NOT IN ('1', '2', '3', '4', '5', '6') THEN 'invalid'
+        ELSE 'valid'
+    END AS bmi_recode6_status,
+    {{ nchs_code('stg.raw_wtgain_rec', ['1', '2', '3', '4', '5'], flag='stg.raw_f_wtgain') }}
+        AS weight_gain_recode5,
+    {{ nchs_code_status(
+        'stg.raw_wtgain_rec', ['1', '2', '3', '4', '5'], unknown=['9'], flag='stg.raw_f_wtgain'
+    ) }} AS weight_gain_recode5_status,
 
     {%- for name, col, flag in yn_items %}
-        {{ nchs_yn('stg.raw_' ~ col) }} AS {{ name }},
+        {{ nchs_yn('stg.raw_' ~ col, flag='stg.raw_' ~ flag) }} AS {{ name }},
         {{ nchs_yn_status('stg.raw_' ~ col, flag='stg.raw_' ~ flag) }} AS {{ name }}_status,
     {%- endfor %}
 

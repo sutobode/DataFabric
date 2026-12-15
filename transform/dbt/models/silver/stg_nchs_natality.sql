@@ -126,8 +126,11 @@ decoded AS (
             AS plurality_status,
         -- SETORDER_R 9: singleton or unknown
         {{ nchs_int('k.setorder_r', 1, 5, ['9']) }} AS birth_order_in_set,
-        CASE trim(k.dmeth_rec) WHEN '1' THEN 'vaginal' WHEN '2' THEN 'cesarean' END
-            AS delivery_method,
+        CASE
+            WHEN trim(k.f_dmeth_rec) = '0' THEN NULL  -- not_reported (contract 7.3)
+            WHEN trim(k.dmeth_rec) = '1' THEN 'vaginal'
+            WHEN trim(k.dmeth_rec) = '2' THEN 'cesarean'
+        END AS delivery_method,
         {{ nchs_yn('k.ilive') }} AS infant_living_at_report,
 
         -- NCHS imputation flags (quality_flags)

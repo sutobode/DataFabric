@@ -85,6 +85,8 @@ Mọi mã đã đối chiếu với NCHS User Guide 2021 (`verified_against = 'U
 | `maternal_factor` | `mother_race_hispanic` | `mracehisp` | Nhóm chủng tộc/Hispanic dùng phổ biến nhất trong báo cáo CDC |
 | `maternal_factor` | `mother_education` | `meduc` | |
 | `maternal_factor` | `payment_source` | `pay_rec` | |
+| `maternal_factor` | `bmi_recode6` (0.3.0) | `bmi_r` | 1 thiếu cân … 6 béo phì độ III |
+| `maternal_factor` | `weight_gain_recode5` (0.3.0) | `wtgain_rec` | Tăng cân tuyệt đối, không phải phân loại theo khuyến nghị |
 | cột BOOLEAN (`RF_*`, `wic`…) | — | `_yn_item` | Silver đã đổi sang TRUE/FALSE; nhãn trạng thái nằm ở `*_status` |
 
 Các cột đã là nhãn sẵn, không cần nối: `gestational_age_category`, `birth_weight_category`, `delivery_method`, `marital_status`, `geo_scope`.
@@ -136,14 +138,28 @@ DAG `silver_birth_event` đang tạo ở trạng thái **tạm dừng** cho đ�
 
 | Giới hạn | Ảnh hưởng tới Gold |
 |---|---|
-| Contract còn là bản nháp (0.2.1) | Tên cột có thể đổi đến khi lên 1.0.0; mọi thay đổi `major` cần ADR và báo trước |
+| Contract còn là bản nháp (0.3.0) | Tên cột có thể đổi đến khi lên 1.0.0; mọi thay đổi `major` cần ADR và báo trước |
 | `record_key` dùng phương án B (hash nội dung, chờ R1 của Member 1) | Ổn định với cùng `_source_version`; nếu NCHS phát hành lại một năm thì khoá năm đó đổi. Không dùng `record_key` làm khoá lâu dài ngoài lakehouse |
 | G08 (cặp tuổi thai–cân nặng bất hợp lý) chưa cài, chờ D5 | `quality_flags` chưa có `ga_bw_implausible` |
 | Gate fail chỉ báo lỗi, không chặn ghi | Gold chỉ nên chạy theo Asset (Asset không được phát khi gate fail) |
 | 2025 chưa dựng | Không đưa 2025 vào Gold cho đến khi Member 5 dùng làm locked test |
 | NCHS không có địa lý ở file US | Không có dimension bang/hạt cho US |
 
-## 8. Việc Member 3 cần làm trên PR #1
+## 8. Thay đổi ở 0.3.0 (15/12/2026): Gold cần biết
+
+1. **Sửa lỗi `not_reported` còn giá trị** (Member 3 phát hiện ở `docs/gold/silver-compatibility.md`). Từ 0.3.0, khi `*_status = 'not_reported'` thì cột giá trị là NULL, cho mọi biến có cờ `F_*` của `maternal_factor` và `delivery_method` của `birth_event`. Theo `silver-compatibility.md`, Gold Foundation xác định nhóm eligible bằng `_status`, nên các mart dựa trên `_status` không đổi. Mart nào đếm hoặc nhóm theo cột giá trị mà không lọc `_status` thì cần kiểm lại (mình chưa rà từng mart của Phase 3E–3I). Test `assert_missing_value_is_null` chặn lỗi này tái diễn.
+2. **Snapshot Silver mới:** 2021–2024 đã dựng lại, nên ID snapshot ghim trong `silver-compatibility.md` không còn là snapshot hiện hành (vẫn đọc được bằng time travel trong 60 ngày). Dòng mới mang `silver_contract_version = '0.3.0'`. Gold cần review lại gate version/snapshot trước khi dựng candidate mới.
+3. **Cột mới cho Phase 3G:** `bmi_recode6` (BMI_R) và `weight_gain_recode5` (WTGAIN_REC), kèm `_status` và nhãn trong `ref__nchs_code` (đối chiếu UG2021). `BMI`/`BMI_R` dùng cờ `F_M_HT` đúng như User Guide ghi.
+4. **Bảng đa nguồn mới** (`docs/silver/multisource.md`, contract 5.6–5.8):
+
+| Bảng | Grain | Dùng cho |
+|---|---|---|
+| `silver.country_indicator` | nguồn × chỉ số × khu vực × `data_year` (WHO, UNICEF, World Bank) | mart so sánh quốc tế, Việt Nam; lọc `area_type = 'country'` và `is_primary_source` |
+| `silver.ref__country` | ISO3 | dimension nước: vùng WHO, vùng và nhóm thu nhập World Bank |
+| `silver.infant_outcome` | ca tử vong trẻ < 1 tuổi (NCHS Linked, period 2023–2024) | tỷ suất tử vong theo PTB/LBW: tử số `sum(sample_weight)`, mẫu số từ `birth_event` |
+| `silver.signal_record`, `silver.signal_sample` | bản ghi TPEHG; bản ghi × giây × tín hiệu | Member 5 (mô hình tín hiệu); không dùng cho tỷ lệ quần thể |
+
+## 9. Việc Member 3 cần làm trên PR #1
 
 - [ ] Review và approve PR #1 (team-guide yêu cầu ít nhất 1 người review).
 - [ ] Xác nhận contract mục 4–5 (grain, khoá, cột) và mục 10 (giao diện).

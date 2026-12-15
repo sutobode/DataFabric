@@ -1,0 +1,400 @@
+version: 2
+# Silver entities from the other Bronze sources (contract 0.3.0 sections 5.6-5.8):
+# WHO GHO, UNICEF, World Bank WDI, NCHS Linked, PhysioNet TPEHG (+ streaming).
+# Small tables, rebuilt in full: dbt build -s silver_multisource --threads 1
+
+models:
+  - name: country_indicator
+    description: >
+      Country / region / world indicators from WHO GHO, UNICEF and World Bank WDI, latest
+      _source_version of each Bronze table (docs/silver/multisource.md). One row =
+      source x source indicator x area x year. Model-based estimates: never add or average
+      two sources of the same indicator; use is_primary_source.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source_system, source_indicator_code, source_area_type, area_code, data_year]
+      - unique_combination:
+          arguments:
+            columns: [indicator_code, area_type, area_code, data_year]
+          config:
+            where: "is_primary_source"
+    columns:
+      - name: indicator_key
+        description: SHA-256 of source, source indicator, source area type, area code, year.
+        data_tests: [not_null, unique]
+      - name: source_system
+        description: who_gho, unicef or worldbank_wdi.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [who_gho, unicef, worldbank_wdi]
+      - name: source_indicator_code
+        description: Indicator code of the source (PRETERMBIRTH_RATE, NT_BW_LBW, SH.DYN.NMRT...).
+        data_tests: [not_null]
+      - name: indicator_code
+        description: >
+          Harmonised code: ptb_rate_pct, ptb_births, lbw_prevalence_pct (WHO, UNICEF);
+          WDI code in lower case with '_' (sh_dyn_nmrt).
+        data_tests: [not_null]
+      - name: indicator_name
+        description: Readable name (WDI name carries the unit).
+      - name: area_type
+        description: country, region, income_group or world.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [country, region, income_group, world]
+      - name: source_area_type
+        description: Area type as the source writes it (SpatialDimType, REPORTING_LVL, Aggregates/Country).
+      - name: area_code
+        description: ISO3 for countries; source group code otherwise (M49, WB_LI, UNSDG_*...).
+        data_tests: [not_null]
+      - name: country_iso3
+        description: ISO3 when area_type = country, else NULL. Join key across sources.
+      - name: area_name
+        description: Area name from the source.
+      - name: data_year
+        description: Reference year.
+        data_tests: [not_null]
+      - name: indicator_value
+        description: Numeric value (DOUBLE); NULL when value_status is not valid.
+      - name: value_status
+        description: valid, unknown (source left it empty) or invalid (not a number, percent outside 0-100).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [valid, unknown, invalid]
+      - name: value_low
+        description: Lower bound of the uncertainty interval (WHO, UNICEF countries).
+      - name: value_high
+        description: Upper bound of the uncertainty interval.
+      - name: unit
+        description: percent, births, or NULL for WDI (unit in indicator_name).
+      - name: estimate_type
+        description: modelled (WHO, UNICEF joint estimates) or source_series (WDI as published).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [modelled, source_series]
+      - name: is_primary_source
+        description: >
+          FALSE for WHO LBW_PREVALENCE, which duplicates UNICEF NT_BW_LBW (same UNICEF-WHO joint
+          estimates); every other row TRUE.
+        data_tests: [not_null]
+      - name: notes
+        description: Source footnotes / comments.
+      - name: _source_version
+        description: Bronze version (latest).
+        data_tests: [not_null]
+      - name: _source_file
+        description: Raw file of the row.
+      - name: _batch_id
+        description: Bronze batch, joins bronze._ingestion_log.
+        data_tests: [not_null]
+      - name: silver_contract_version
+        description: Contract version at build.
+      - name: _silver_loaded_at
+        description: Build time.
+
+  - name: ref__country
+    description: >
+      ISO3 countries and WDI aggregates with WHO region and World Bank region / income group
+      (latest Bronze lists, full outer join of worldbank__countries and who_gho__countries).
+    columns:
+      - name: iso3
+        description: ISO3 code (or WDI aggregate code).
+        data_tests: [not_null, unique]
+      - name: iso2
+        description: ISO2 code (World Bank).
+      - name: country_name
+        description: Name (WHO title, else World Bank name).
+      - name: who_region_code
+        description: WHO region (AFR, AMR, SEAR, EUR, EMR, WPR).
+      - name: who_region
+        description: WHO region name.
+      - name: wb_region
+        description: World Bank region (trimmed); NULL for aggregates.
+      - name: wb_income_group
+        description: LIC, LMC, UMC, HIC; NULL for aggregates / not classified.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [LIC, LMC, UMC, HIC]
+      - name: is_aggregate
+        description: TRUE for WDI aggregates (region__value = 'Aggregates').
+        data_tests: [not_null]
+      - name: in_worldbank
+        description: Present in worldbank__countries.
+      - name: in_who
+        description: Present in who_gho__countries.
+      - name: silver_contract_version
+        description: Contract version at build.
+
+  - name: infant_outcome
+    description: >
+      One row per linked infant death record of NCHS Linked Birth/Infant Death (numerator
+      files: period 2023 and 2024, US + PR/GU). Never UNION with birth_event. Infant
+      mortality per 1,000 = 1000 * sum(sample_weight) / births of silver.birth_event in the
+      same year and cohort (docs/silver/multisource.md).
+    columns:
+      - name: record_key
+        description: SHA-256 of source, file kind, year, version, row hash and duplicate ordinal.
+        data_tests: [not_null, unique]
+      - name: data_year
+        description: Period year of the numerator file (year of death).
+        data_tests: [not_null]
+      - name: source_file_kind
+        description: us or territories.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [us, territories]
+      - name: geo_scope
+        description: US or TERRITORY.
+      - name: territory_code
+        description: OSTATE for the territory file (PR, GU), else NULL.
+      - name: residence_status
+        description: RESTATUS 1-4.
+      - name: birth_year
+        description: DOB_YY of the linked birth certificate.
+      - name: birth_month
+        description: DOB_MM.
+      - name: gestational_age_weeks
+        description: OEGest_Comb 17-47, 99 unknown.
+      - name: gestational_age_status
+        description: Missing state.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [not_in_layout, not_reported, not_applicable, unknown, invalid, imputed, valid]
+      - name: ga_method
+        description: obstetric_estimate or unknown.
+      - name: is_preterm
+        description: gestational_age_weeks < 37; NULL when unknown.
+      - name: gestational_age_category
+        description: Same categories as birth_event.
+      - name: birth_weight_g
+        description: BRTHWGT 227-8165 g (9999 unknown). NCHS may impute it (BWTIMP).
+      - name: birth_weight_status
+        description: imputed when BWTIMP = 1.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [not_in_layout, not_reported, not_applicable, unknown, invalid, imputed, valid]
+      - name: bw_method
+        description: measured when the weight is valid and not imputed, else unknown.
+      - name: is_lbw
+        description: birth_weight_g < 2500 (imputed weights included; filter on status to drop them).
+      - name: is_vlbw
+        description: < 1500 g.
+      - name: is_elbw
+        description: < 1000 g.
+      - name: infant_sex
+        description: M / F.
+      - name: plurality
+        description: DPLURAL.
+      - name: death_year
+        description: DOD_YY.
+        data_tests: [not_null]
+      - name: death_month
+        description: DOD_MM.
+      - name: age_at_death_days
+        description: AGEDX 0-364.
+        data_tests: [not_null]
+      - name: age_at_death_status
+        description: Missing state of age_at_death_days.
+      - name: age_at_death_group
+        description: early_neonatal (< 7 d), late_neonatal (7-27 d), postneonatal (28-364 d).
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [early_neonatal, late_neonatal, postneonatal]
+      - name: is_neonatal_death
+        description: age_at_death_days < 28.
+      - name: underlying_cause_icd10
+        description: UCOD (ICD-10).
+      - name: cause_recode_130
+        description: UCODR130, 130 infant cause recode.
+      - name: sample_weight
+        description: RECWT, period weight (>= 1.0). Use for period rates only, never for cohort.
+        data_tests: [not_null]
+      - name: cohort_seqnum
+        description: CO_SEQNUM, cohort link key inside NCHS Linked only.
+      - name: cohort_death_year
+        description: CO_YOD.
+      - name: in_us_total
+        description: geo_scope = US.
+      - name: in_cohort_resident
+        description: residence_status <> 4.
+      - name: quality_flags
+        description: bw_imputed, exact_duplicate_row.
+      - name: source_system
+        description: nchs_linked.
+      - name: _source_version
+        description: Bronze version (file name).
+      - name: _source_file
+        description: Raw zip.
+      - name: _batch_id
+        description: Bronze batch.
+      - name: source_row_hash
+        description: SHA-256 of all source columns.
+      - name: silver_contract_version
+        description: Contract version at build.
+      - name: _silver_loaded_at
+        description: Build time.
+
+  - name: signal_record
+    description: >
+      One row per PhysioNet TPEHG recording (300): PTB label (gestation at birth < 37), time
+      of recording, header clinical fields ('None' -> NULL / unknown), stream coverage.
+      Selected research sample (38/300 preterm): not a population rate.
+    columns:
+      - name: record_id
+        description: TPEHG record name (tpehg1007).
+        data_tests: [not_null, unique]
+      - name: source_system
+        description: physionet_tpehg.
+      - name: country_iso3
+        description: SVN (Ljubljana, 1997-2005).
+      - name: gestational_age_at_birth_weeks
+        description: Gestation (header, weeks + days/7 rounded to 1 decimal).
+        data_tests: [not_null]
+      - name: is_preterm
+        description: gestation < 37 (37.0 is term).
+        data_tests: [not_null]
+      - name: ga_method
+        description: unknown (source does not state the method).
+      - name: gestational_age_at_recording_weeks
+        description: Rectime.
+      - name: recording_group
+        description: early (< 26 weeks) or late.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [early, late]
+      - name: mother_age_years
+        description: Age.
+      - name: mother_age_years_status
+        description: valid / unknown / invalid.
+      - name: parity
+        description: Parity.
+      - name: parity_status
+        description: Missing state.
+      - name: prior_abortions
+        description: Abortions.
+      - name: prior_abortions_status
+        description: Missing state.
+      - name: mother_weight_kg
+        description: Weight at recording (kg).
+      - name: mother_weight_kg_status
+        description: Missing state.
+      - name: hypertension
+        description: yes/no.
+      - name: hypertension_status
+        description: Missing state.
+      - name: diabetes
+        description: yes/no.
+      - name: diabetes_status
+        description: Missing state.
+      - name: bleeding_first_trimester
+        description: yes/no.
+      - name: bleeding_first_trimester_status
+        description: Missing state.
+      - name: bleeding_second_trimester
+        description: yes/no.
+      - name: bleeding_second_trimester_status
+        description: Missing state.
+      - name: smoker
+        description: yes/no.
+      - name: smoker_status
+        description: Missing state.
+      - name: placental_position
+        description: front / end.
+      - name: cervical_funneling
+        description: Funneling positive -> TRUE.
+      - name: n_signals
+        description: "12 signals."
+      - name: sampling_frequency_hz
+        description: 20 Hz.
+      - name: n_samples
+        description: Samples per signal.
+      - name: duration_seconds
+        description: n_samples / sampling frequency.
+      - name: dat_file
+        description: s3://raw-files/... WFDB .dat.
+      - name: dat_sha256
+        description: Checksum of the .dat file.
+      - name: streamed_seconds
+        description: Distinct seconds present in silver.signal_sample.
+      - name: is_stream_complete
+        description: streamed_seconds = ceil(duration).
+      - name: _source_version
+        description: Bronze version.
+      - name: _source_file
+        description: Raw zip.
+      - name: _batch_id
+        description: Bronze batch.
+      - name: silver_contract_version
+        description: Contract version at build.
+      - name: _silver_loaded_at
+        description: Build time.
+
+  - name: signal_sample
+    description: >
+      Streamed EHG samples, de-duplicated across replay sessions: one row = record x second x
+      signal (20 ADC samples + mV). First delivery of (record, second) wins.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [record_id, second_index, signal_name]
+    columns:
+      - name: record_id
+        description: TPEHG record (Kafka key).
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('signal_record')
+                field: record_id
+      - name: second_index
+        description: Second within the recording (0..n-1).
+        data_tests: [not_null]
+      - name: signal_name
+        description: 1, 2, 3 (raw S1-S3) or <k>_DOCFILT-4-<band> (filtered).
+        data_tests: [not_null]
+      - name: start_sample
+        description: First sample index of the second.
+      - name: sampling_frequency_hz
+        description: "20 Hz."
+      - name: adc_values
+        description: Raw ADC integers (format 16).
+      - name: values_mv
+        description: (adc - adc_zero) / adc_gain, mV.
+      - name: n_samples
+        description: Samples in this second (last second can be < 20).
+      - name: is_filtered
+        description: DOCFILT channel.
+      - name: in_filter_transient
+        description: Filtered channel within the first/last 180 s (to drop, PhysioNet note).
+      - name: replay_session
+        description: Session kept.
+      - name: n_deliveries
+        description: Times (record, second) was received across sessions (duplicates removed).
+      - name: kafka_timestamp
+        description: Producer time of the kept message (replay time, not measurement time).
+      - name: _batch_id
+        description: Bronze streaming batch.
+      - name: source_system
+        description: physionet_tpehg_stream.
+      - name: silver_contract_version
+        description: Contract version at build.
+      - name: _silver_loaded_at
+        description: Build time.

@@ -2,10 +2,11 @@
 
 | Mục | Giá trị |
 |---|---|
-| Phiên bản contract | **0.2.1, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
+| Phiên bản contract | **0.3.0, bản nháp (DRAFT)**: chưa có hiệu lực cho đến khi các bên ở mục 0 xác nhận |
 | Chủ sở hữu | Member 2 (Data Quality & Canonical Transformation) |
 | Bên bàn giao đầu vào | Member 1 (Bronze) |
 | Bên tiếp nhận đầu ra | Member 3 (Gold), Member 4 (KPI/EDA), Member 5 (Modelling); Member 6 đọc `silver.dq_metrics` |
+| Nguồn | NCHS Natality (mục 1–8); từ 0.3.0 thêm WHO GHO, UNICEF, World Bank WDI, NCHS Linked, PhysioNet TPEHG (mục 5.6–5.8) |
 | Phạm vi dữ liệu | CDC NCHS Natality, **lát cắt 2021 trước**, mở rộng 2022–2024; 2025 xử lý bằng quy tắc đã khoá (mục 1.3) |
 | Liên quan | `docs/definitions.md`, `docs/sources/nchs_natality.md`, `docs/handoff.md` mục 4, `docs/team-guide.md` A3–A5, B1 |
 
@@ -39,11 +40,16 @@
 | `silver.quarantine__birth_event` | Bản ghi/giá trị vi phạm quy tắc và hành động đã áp dụng | 2021 |
 | `silver.dq_metrics` | Chỉ số chất lượng theo nguồn × năm × biến, trước và sau làm sạch | 2021 |
 | `silver.ref__kpi_reference` | Số đối chiếu PTB/LBW theo năm cho gate G10 (seed) | 2021 |
+| `silver.country_indicator` | Chỉ số quốc gia/vùng/thế giới của WHO, UNICEF, World Bank, dạng dài (mục 5.6) | 0.3.0 |
+| `silver.ref__country` | Danh mục nước ISO3, vùng WHO, vùng và nhóm thu nhập World Bank (mục 5.6) | 0.3.0 |
+| `silver.infant_outcome` | Ca tử vong trẻ dưới 1 tuổi của NCHS Linked, period 2023 và 2024 (mục 5.7) | 0.3.0 |
+| `silver.signal_record`, `silver.signal_sample` | Bản ghi EHG PhysioNet TPEHG và mẫu tín hiệu streaming đã khử trùng (mục 5.8) | 0.3.0 |
 
 Bảng nội bộ, **không thuộc giao diện** (bên tiếp nhận không đọc, có thể đổi mà không cần ADR): `silver.stg_nchs_natality__hashed` (bảng duy nhất quét Bronze, một lần mỗi năm: mã gốc cần dùng + hash cả dòng) và `silver.stg_nchs_natality` (khoá, mã gốc và biến đã giải mã). Đây là nơi duy nhất chứa quy tắc giải mã, để `birth_event`, `maternal_factor` và `quarantine__birth_event` dùng chung.
 
 ### 1.2 Ngoài phạm vi (contract riêng, làm sau)
-- `silver.infant_outcome` (NCHS Linked), `silver.country_indicator` (WHO/UNICEF/World Bank), `silver.signal_record` (TPEHG).
+- ~~`silver.infant_outcome`, `silver.country_indicator`, `silver.signal_record`~~: đã đưa vào phạm vi từ 0.3.0 (mục 5.6–5.8).
+- Bảng chuẩn INTERGROWTH-21st cho SGA (chưa có nguồn Bronze), đặc trưng tín hiệu EHG (`.fvl`) cho mô hình.
 - Feature engineering, xử lý thiếu dữ liệu **riêng cho một mô hình**, chia train/valid/test (Member 5).
 - Fact/dimension, mart, ẩn ô nhỏ (Member 3). Silver chứa dữ liệu cá thể, **không phải dữ liệu công bố**.
 
@@ -119,6 +125,7 @@ Mỗi biến lõi có một cột giá trị và một cột trạng thái `<tê
 
 Quy tắc:
 - **`NULL` ở cột giá trị không bao giờ đứng một mình**: lý do luôn nằm ở `*_status`.
+- **Ngược lại cũng bắt buộc:** khi `*_status` là `not_in_layout`, `not_reported`, `not_applicable`, `unknown` hoặc `invalid` thì cột giá trị **phải** `NULL`, kể cả khi file NCHS vẫn có mã ở khu vực không báo cáo (giá trị gốc còn ở Bronze). Test `assert_missing_value_is_null` kiểm mọi cặp cột. Bản ≤ 0.2.1 vi phạm quy tắc này với các biến có cờ `F_*` (mục 12, lịch sử 0.3.0).
 - Thứ tự ưu tiên khi xác định trạng thái: `not_in_layout` → `not_reported` → `not_applicable` → `unknown` → `invalid` → `imputed` → `valid`.
 - Biến phụ (không có `_status` riêng) dùng chung quy tắc ánh xạ mã nhưng chỉ có cột giá trị; ghi rõ trong `schema.yml`.
 
@@ -237,7 +244,8 @@ Partition `data_year`, 1–1 với `birth_event`. Mỗi biến có cột trạng
 | Chi trả, WIC | `payment_source`, `wic` | `PAY_REC` + `F_PAY_REC`; `WIC` + `F_WIC` |
 | Tiền sử sinh | `prior_live_births` INTEGER, `live_birth_order`, `total_birth_order` | `PRIORLIVE` (0–98, `99` → NULL), `LBO_REC` / `TBO_REC` (1–8, `8` = từ 8 trở lên, `9` → NULL) |
 | Khám thai | `prenatal_care_start_month` INTEGER, `prenatal_visits` INTEGER (+ `_status`) | `PRECARE` + `F_MPCB`; `PREVIS` + `F_TPCV` |
-| Thể trạng | `height_in`, `prepregnancy_weight_lb`, `weight_gain_lb` INTEGER; `bmi` DOUBLE (+ `_status`) | `M_Ht_In` + `F_M_HT`; `PWgt_R` + `F_PWGT`; `WTGAIN` + `F_WTGAIN`; `BMI` |
+| Thể trạng | `height_in`, `prepregnancy_weight_lb`, `weight_gain_lb` INTEGER; `bmi` DOUBLE (+ `_status`) | `M_Ht_In` + `F_M_HT`; `PWgt_R` + `F_PWGT`; `WTGAIN` + `F_WTGAIN`; `BMI` + `F_M_HT` (UG2021 vị trí 287: "Use reporting flag in field 282") |
+| Recode nguồn (0.3.0) | `bmi_recode6` VARCHAR (`1`–`6`), `weight_gain_recode5` VARCHAR (`1`–`5`) (+ `_status`) | `BMI_R` (`9` không rõ) + `F_M_HT`; `WTGAIN_REC` (`9` không rõ) + `F_WTGAIN`. Nhãn ở `ref__nchs_code`. `WTGAIN_REC` là mức tăng cân tuyệt đối trên giấy khai sinh, **không** phải phân loại theo khuyến nghị BMI |
 | Hút thuốc | `cigarettes_prepregnancy`, `cigarettes_tri1`, `cigarettes_tri2`, `cigarettes_tri3` INTEGER; `smoked_during_pregnancy` BOOLEAN (+ `_status`) | `CIG_0`…`CIG_3` + `F_CIGS_0`…`F_CIGS_3`; `CIG_REC` + `F_TOBACO` |
 | Yếu tố nguy cơ (BOOLEAN + `_status`) | `prepregnancy_diabetes`, `gestational_diabetes`, `prepregnancy_hypertension`, `gestational_hypertension`, `eclampsia`, `prior_preterm_birth`, `infertility_treatment`, `fertility_drugs`, `assisted_reproduction`, `prior_cesarean` | `RF_*` + cờ `F_*` (mục 7.3) |
 | Lineage | mục 3.3 | |
@@ -281,6 +289,57 @@ Không partition. Mỗi lần chạy Silver **ghi thêm** (append), không ghi �
 | `silver_contract_version` | VARCHAR | |
 
 Đây là bảng tổng hợp, không có dữ liệu cá thể; số đếm có thể nhỏ (ví dụ `invalid` = 3). Nếu Member 6 công bố bảng này ra ngoài nhóm, Gold phải ẩn ô nhỏ hơn 10 trước (CLAUDE.md mục 6).
+
+### 5.6 `silver.country_indicator` và `silver.ref__country`
+Nguồn: `who_gho__observations` (+ `__countries`), `unicef__nutrition_observations`, `worldbank__wdi_observations` (+ `__countries`, `__indicators`). Chỉ lấy **`_source_version` mới nhất** của từng bảng (mỗi version là ảnh chụp đầy đủ). Không partition, dựng lại toàn bộ (`materialized = table`).
+
+**Grain:** một dòng = nguồn × mã chỉ số nguồn × khu vực (`source_area_type`, `area_code`) × năm (`data_year`).
+
+| Cột | Kiểu | Quy tắc |
+|---|---|---|
+| `indicator_key` | VARCHAR | SHA-256 của khoá grain |
+| `source_system` | VARCHAR | `who_gho` / `unicef` / `worldbank_wdi` |
+| `source_indicator_code`, `indicator_code`, `indicator_name` | VARCHAR | Mã chung: `ptb_rate_pct`, `ptb_births`, `lbw_prevalence_pct`; WDI giữ mã nguồn dạng `sh_dyn_nmrt` |
+| `area_type` | VARCHAR | `country` / `region` / `income_group` / `world` (WHO `SpatialDimType`, UNICEF `REPORTING_LVL`, WDI `region = Aggregates`) |
+| `area_code`, `country_iso3`, `area_name` | VARCHAR | `country_iso3` chỉ có khi `area_type = country`: khoá nối giữa các nguồn |
+| `data_year` | INTEGER | Năm tham chiếu (cùng tên với NCHS) |
+| `indicator_value`, `value_low`, `value_high` | DOUBLE | `value_status`: `valid` / `unknown` (nguồn để trống) / `invalid` (không phải số, % ngoài 0–100) |
+| `unit` | VARCHAR | `percent`, `births`; WDI: NULL (đơn vị nằm trong `indicator_name`) |
+| `estimate_type` | VARCHAR | `modelled` (WHO, UNICEF: ước tính mô hình) / `source_series` (WDI) |
+| `is_primary_source` | BOOLEAN | `FALSE` cho WHO `LBW_PREVALENCE`: cùng bộ UNICEF-WHO Joint LBW Estimates với UNICEF `NT_BW_LBW` (UNICEF giữ 4 chữ số và khoảng tin cậy). **Không cộng hay trung bình hai nguồn** |
+| lineage | | `_source_version`, `_source_file`, `_batch_id`, `silver_contract_version`, `_silver_loaded_at` |
+
+- WDI: dòng không có `value` là năm không có số liệu, **không** đưa vào Silver (167.016 dòng).
+- `ref__country`: `iso3`, `iso2`, `country_name`, `who_region_code`, `who_region`, `wb_region`, `wb_income_group` (`LIC`/`LMC`/`UMC`/`HIC`), `is_aggregate`.
+- Test: khoá grain duy nhất; (`indicator_code`, `area_type`, `area_code`, `data_year`) duy nhất trên `is_primary_source`; đối soát số dòng với Bronze; mốc Việt Nam 2020 (UNICEF LBW 6,3112 %, WHO PTB 8,59 %).
+
+### 5.7 `silver.infant_outcome`
+Nguồn: `nchs__linked_num_us`, `nchs__linked_num_territories` (file numerator: ca tử vong trẻ < 1 tuổi đã nối với giấy khai sinh; period 2023 và 2024; lãnh thổ chỉ có PR, GU). **Không UNION với `birth_event`**: file denominator của Linked chính là các ca sinh Natality (`docs/handoff.md` bẫy 2), nên mẫu số lấy từ `silver.birth_event` cùng năm.
+
+| Cột | Kiểu | Quy tắc |
+|---|---|---|
+| `record_key` | VARCHAR | Như mục 4.1 phương án B, `source_system = nchs_linked` |
+| `data_year` | INTEGER | Năm period của file (năm tử vong) |
+| `gestational_age_weeks` (+ `_status`), `is_preterm`, `gestational_age_category`, `ga_method` | | `OEGest_Comb`, như `birth_event` |
+| `birth_weight_g` (+ `_status`), `bw_method`, `is_lbw`/`is_vlbw`/`is_elbw` | | `BRTHWGT` (tên khác Natality). `BWTIMP = 1` → `imputed`, `bw_method = unknown`, cờ `bw_imputed` |
+| `death_year`, `death_month`, `age_at_death_days` (+ `_status`) | INTEGER | `DOD_YY`, `DOD_MM`, `AGEDX` 0–364 |
+| `age_at_death_group`, `is_neonatal_death` | | `early_neonatal` < 7 ngày, `late_neonatal` 7–27, `postneonatal` 28–364 |
+| `underlying_cause_icd10`, `cause_recode_130` | VARCHAR | `UCOD`, `UCODR130` |
+| `sample_weight` | DOUBLE | `RECWT`: **chỉ dùng cho tỷ suất period**, không dùng cho cohort |
+| `cohort_seqnum`, `cohort_death_year` | | `CO_SEQNUM`, `CO_YOD`: khoá cohort nội bộ NCHS Linked |
+| `in_us_total`, `in_cohort_resident`, `quality_flags`, lineage | | |
+
+- **Tỷ suất tử vong trẻ dưới 1 tuổi (period)** = `1000 × sum(sample_weight) / count(birth_event)` cùng năm, cùng cohort. 2024 US: 20.081 / 3.638.436 = **5,52 ‰** (khớp User Guide).
+- Test: đối soát số dòng với Bronze theo năm và file; tổng trọng số 2024 US = 20.081.
+
+### 5.8 `silver.signal_record` và `silver.signal_sample`
+Nguồn: `physionet__tpehg_records`, `physionet__tpehg_signals`, `stream__tpehg_signal`. Bộ PhysioNet TPEHG (Slovenia, 300 bản ghi) là **mẫu nghiên cứu có chọn lọc**: không dùng để ước tính tỷ lệ PTB.
+
+- `signal_record`: một dòng một bản ghi. `gestational_age_at_birth_weeks`, `is_preterm` (`< 37`, đúng 38/300), `gestational_age_at_recording_weeks`, `recording_group` (`early` < 26 tuần / `late`), trường lâm sàng (`None` → NULL, `_status = unknown`), thông số tín hiệu, `streamed_seconds`, `is_stream_complete`. `ga_method = unknown`.
+- `signal_sample`: một dòng = bản ghi × giây (`second_index`) × tín hiệu (20 mẫu ADC + mV = `(adc − adc_zero) / adc_gain`). Mỗi lần replayer khởi động lại phát lại với `session` mới: **giữ bản nhận đầu tiên** của (bản ghi, giây), số lần nhận ở `n_deliveries`. `in_filter_transient` đánh dấu 180 giây đầu/cuối của kênh đã lọc (cần bỏ, theo PhysioNet).
+- Test: 300 bản ghi, 38 sinh non; (bản ghi, giây, tín hiệu) duy nhất; bản ghi đã stream phải đủ số giây.
+
+**Dựng lại mục 5.6–5.8:** `docker compose exec airflow dbt build -s silver_multisource --threads 1` (vài chục giây). DAG `silver_multisource` chạy theo Asset của các bảng Bronze batch trên (tạo ở trạng thái tạm dừng).
 
 ---
 
@@ -444,6 +503,7 @@ Mục tiêu: chứng minh tích hợp đa nguồn và đo hiệu quả quality g
 - **Member 3, 4:** lọc cohort bằng cờ ở mục 6.3; dùng `*_status` để tách "không rõ" và "không báo cáo" khi tính mẫu số; không tự giải mã lại Bronze.
 - **Member 5:** Silver **không** điền giá trị thiếu, không chia tập train/test; giá trị `imputed` là của NCHS (xem `*_status`, `quality_flags`). Năm 2025 theo mục 1.3.
 - **Member 6:** dữ liệu chất lượng lấy từ `silver.dq_metrics` qua mart DQ của Member 3; không đọc `quarantine__*`.
+- **Bảng đa nguồn (0.3.0):** `country_indicator` nối giữa các nguồn bằng `country_iso3` + `data_year`, lọc `is_primary_source` khi một chỉ số có hai nguồn; `infant_outcome` không UNION với `birth_event`, mẫu số tỷ suất tử vong lấy từ `birth_event`; `signal_record`/`signal_sample` là mẫu nghiên cứu, không dùng cho tỷ lệ quần thể. Dựng: `dbt build -s silver_multisource --threads 1`; DAG `silver_multisource`.
 
 ---
 
@@ -476,6 +536,7 @@ Mục tiêu: chứng minh tích hợp đa nguồn và đo hiệu quả quality g
 | Phiên bản | Ngày | Nội dung |
 |---|---|---|
 | 0.1.0 | 07/12/2026 | Bản nháp đầu tiên để nhóm review |
+| 0.3.0 | 15/12/2026 | **Sửa lỗi:** biến có cờ báo cáo `F_*` vẫn giữ giá trị khi `*_status = not_reported` (macro giá trị không xét cờ; Member 3 phát hiện, `docs/gold/silver-compatibility.md`). 2021: khoảng 5.200–5.500 dòng mỗi biến (học vấn 5.240, hút thuốc 5.381, tiểu đường 5.473…); `DMETH_REC` của `birth_event` cũng vậy. Nay `not_reported` → NULL; thêm test `assert_missing_value_is_null`. `BMI` dùng cờ `F_M_HT` theo UG2021. **Thêm cột** `bmi_recode6`, `weight_gain_recode5` (BMI_R, WTGAIN_REC, Member 3 Phase 3G) và 13 mã vào `ref__nchs_code`. **Thêm bảng** đa nguồn: `country_indicator`, `ref__country`, `infant_outcome`, `signal_record`, `signal_sample` (mục 5.6–5.8, thư mục dbt `silver_multisource`, DAG `silver_multisource`). Dựng lại 2021–2024. Thay đổi giá trị ở các dòng `not_reported` là sửa lỗi theo đúng mục 3.2, không đổi định nghĩa |
 | 0.2.1 | 07/12/2026 | `ref__nchs_code` đối chiếu toàn bộ với User Guide 2021 (107 mã, `verified_against = UG2021`), thêm nhãn `mrace6`, `mraceimp`, `mhisp_r`, `mracehisp`, `bfacil3`, `dmar`; User Guide xác nhận ô trống = "not on certificate" (khu vực không báo cáo). Thêm `docs/silver/gold-handoff.md` |
 | 0.2.0 | 07/12/2026 | Bổ sung bộ giả lập cấy lỗi có kiểm soát trên mẫu 2021 (`silver.sim__birth_event`, `sim__maternal_factor`, `sim__quarantine`, `sim__fault_manifest`, `sim__gate_metrics` + DAG `silver_sim_validation`), ghi recall/precision từng gate vào `dq_metrics` (`source_system = sim_nchs_2021`, đạt 100 % recall & precision cho G03–G07, G09, G11–G13 và D6); thêm test G00, G13 cho Bronze; đưa fixture 16 dòng vào `tests/fixtures/` kèm unit/integration test; viết `docs/silver/birth_event.md` và `docs/silver/maternal_factor.md` |
 | 0.1.5 | 07/12/2026 | Silver 2022–2024 chạy thật với cùng quy tắc (không sửa quy tắc; kiểm drift mã so với 2021: chỉ có thay đổi đã dự kiến `F_FACILITY` → `F_BFACIL`, lãnh thổ `AS` từ 2024). PTB 10,379 / 10,400 / 10,401 %, LBW 8,601 / 8,577 / 8,517 %, G10 đạt mọi năm; 125/125 test mỗi năm; khoảng 8–10 phút/năm |
