@@ -137,8 +137,8 @@ Bảng dưới trích xuất trực tiếp từ `silver.dq_metrics` trên năm 2
 | **Tỷ lệ mẹ chưa kết hôn (`unmarried_rate`)** | 35,5089 % (`1.303.150 / 3.669.928`) | **40,1112 %** (`1.303.150 / 3.248.840`) | **+4,60 điểm %**: 420.015 ca thuộc bang không thu thập tình trạng hôn nhân (`F_MAR_P = 0`, điển hình California) và 1.073 ca không rõ nếu để trong mẫu số sẽ đánh giá thấp nghiêm trọng tỷ lệ thực |
 | **Cân nặng sơ sinh TB (`birth_weight_g` mean)** | 3.256,09 g | **3.249,79 g** | **−6,30 g**: 3.423 ca mang mã không rõ `'9999'` bị cộng như trẻ nặng ~10 kg làm phồng trung bình quần thể |
 | **Tuổi thai TB (`gestational_age_weeks` mean)** | 38,3832 tuần | **38,3315 tuần** | **−0,052 tuần**: 3.126 ca mang mã `'99'` kéo lệch trung bình lên phía thai già tháng |
-| **Tỷ lệ cử nhân trở lên (`bachelor_or_higher_rate`)** | 35,0373 % | **35,5900 %** | **+0,55 điểm %**: loại 5.594 ca `not_reported` và 56.608 ca `unknown` khỏi mẫu số |
-| **Tỷ lệ hút thuốc thai kỳ (`smoking_rate`)** | 4,5816 % | **4,6013 %** | **+0,02 điểm %**: loại 5.594 ca `not_reported` và 15.541 ca `unknown` |
+| **Tỷ lệ cử nhân trở lên (`bachelor_or_higher_rate`)** | 35,0373 % | **35,5717 %** | **+0,53 điểm %**: loại 5.594 ca `not_reported` và 56.608 ca `unknown` khỏi mẫu số (3.607.726). Bản ≤ 0.2.1 ghi 35,5900 % vì lỗi `not_reported` còn giá trị (sửa ở 0.3.0) |
+| **Tỷ lệ hút thuốc thai kỳ (`smoking_rate`)** | 4,5816 % | **4,6066 %** | **+0,025 điểm %**: loại 5.594 ca `not_reported` và 15.541 ca `unknown` (mẫu số 3.648.793). Bản ≤ 0.2.1 ghi 4,6013 % (cùng lỗi trên) |
 | **Tỷ lệ sinh non (`ptb_rate`)** | 10,4759 % | **10,4848 %** | **+0,0089 điểm %**: khớp chính xác số CDC công bố (`10,48 %`) sau khi bỏ 3.126 ca không rõ tuổi thai khỏi mẫu số |
 | **Tỷ lệ nhẹ cân (`lbw_rate`)** | 8,5114 % | **8,5194 %** | **+0,0080 điểm %**: khớp số chuẩn `8,52 %` sau khi bỏ 3.423 ca không rõ cân nặng |
 

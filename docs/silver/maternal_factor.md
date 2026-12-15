@@ -62,3 +62,9 @@ WHERE
 GROUP BY m.prior_preterm_birth
 ORDER BY m.prior_preterm_birth DESC;
 ```
+
+## 5. Thay đổi ở 0.3.0 (15/12/2026)
+
+- **Sửa lỗi:** trước 0.3.0, các biến có cờ báo cáo `F_*` vẫn giữ giá trị NCHS khi `*_status = 'not_reported'` (năm 2021 khoảng 5.200–5.500 dòng mỗi biến; Member 3 phát hiện). Nay cột giá trị là NULL đúng như contract mục 3.2; test `assert_missing_value_is_null` kiểm mọi cặp `<cột>`/`<cột>_status`.
+- `bmi` và `bmi_recode6` dùng cờ `F_M_HT` (User Guide 2021, vị trí 287: "Use reporting flag in field 282").
+- **Cột mới:** `bmi_recode6` (`BMI_R`: 1 thiếu cân < 18,5 … 6 béo phì độ III ≥ 40) và `weight_gain_recode5` (`WTGAIN_REC`: 1 dưới 11 lb … 5 từ 41 đến 98 lb), mỗi cột có `_status`, nhãn trong `ref__nchs_code`. 2021: 3.613.664 ca có `bmi_recode6` hợp lệ, 5.638 ca `not_reported`.

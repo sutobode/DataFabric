@@ -436,11 +436,49 @@ models:
               arguments:
                 values: *missing_states
       - name: bmi
-        description: "BMI (13.0-69.9, 99.9 unknown)."
+        description: "BMI (13.0-69.9, 99.9 unknown); not_reported when F_M_HT = 0 (UG2021 field 287 note)."
       - name: bmi_status
         description: Missing state of bmi.
         data_tests:
           - not_null
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: bmi_recode6
+        description: >
+          BMI_R source recode, code kept (1 underweight <18.5, 2 normal, 3 overweight,
+          4 obesity I, 5 obesity II, 6 obesity III >= 40; labels in ref__nchs_code).
+          9 -> unknown; not_reported when F_M_HT = 0.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['1', '2', '3', '4', '5', '6']
+      - name: bmi_recode6_status
+        description: Missing state of bmi_recode6.
+        data_tests:
+          - not_null:
+              config:
+                # column added in 0.3.0: years not rebuilt yet are NULL until their run
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
+          - accepted_values:
+              arguments:
+                values: *missing_states
+      - name: weight_gain_recode5
+        description: >
+          WTGAIN_REC source recode, code kept (1 <11 lb, 2 11-20, 3 21-30, 4 31-40, 5 41-98;
+          labels in ref__nchs_code). Absolute gain from the certificate, not a guideline
+          category. 9 -> unknown; not_reported when F_WTGAIN = 0.
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['1', '2', '3', '4', '5']
+      - name: weight_gain_recode5_status
+        description: Missing state of weight_gain_recode5.
+        data_tests:
+          - not_null:
+              config:
+                # column added in 0.3.0: years not rebuilt yet are NULL until their run
+                where: "data_year IN ({{ var('data_years') | join(', ') }})"
           - accepted_values:
               arguments:
                 values: *missing_states

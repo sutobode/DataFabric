@@ -106,3 +106,16 @@ _yn_item,Y,Yes,Có,valid,2016,2025,UG2021
 _yn_item,N,No,Không,valid,2016,2025,UG2021
 _yn_item,U,Unknown or not stated,Không rõ,unknown,2016,2025,UG2021
 _yn_item,X,Not applicable,Không áp dụng,not_applicable,2016,2025,UG2021
+bmi_r,1,Underweight <18.5,Thiếu cân (<18.5),valid,2016,2025,UG2021
+bmi_r,2,Normal 18.5-24.9,Bình thường (18.5-24.9),valid,2016,2025,UG2021
+bmi_r,3,Overweight 25.0-29.9,Thừa cân (25.0-29.9),valid,2016,2025,UG2021
+bmi_r,4,Obesity I 30.0-34.9,Béo phì độ I (30.0-34.9),valid,2016,2025,UG2021
+bmi_r,5,Obesity II 35.0-39.9,Béo phì độ II (35.0-39.9),valid,2016,2025,UG2021
+bmi_r,6,Extreme Obesity III >= 40.0,Béo phì độ III (>= 40.0),valid,2016,2025,UG2021
+bmi_r,9,Unknown or not stated,Không rõ,unknown,2016,2025,UG2021
+wtgain_rec,1,Less than 11 pounds,Dưới 11 pound,valid,2016,2025,UG2021
+wtgain_rec,2,11 to 20 pounds,11-20 pound,valid,2016,2025,UG2021
+wtgain_rec,3,21 to 30 pounds,21-30 pound,valid,2016,2025,UG2021
+wtgain_rec,4,31 to 40 pounds,31-40 pound,valid,2016,2025,UG2021
+wtgain_rec,5,41 to 98 pounds,41-98 pound,valid,2016,2025,UG2021
+wtgain_rec,9,Unknown or not stated,Không rõ,unknown,2016,2025,UG2021

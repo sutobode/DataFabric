@@ -12,9 +12,13 @@
     {%- for v in values -%}'{{ v }}'{%- if not loop.last %}, {% endif -%}{%- endfor -%}
 {%- endmacro %}
 
-{#- Integer in [lo, hi]; special codes in `unknown` and anything else -> NULL. -#}
-{% macro nchs_int(col, lo, hi, unknown=[]) -%}
+{#- Integer in [lo, hi]; special codes in `unknown` and anything else -> NULL.
+    With a reporting `flag`, F_* = '0' (not_reported) also gives NULL (contract 3.2, 7.3). -#}
+{% macro nchs_int(col, lo, hi, unknown=[], flag=none) -%}
     CASE
+        {%- if flag %}
+        WHEN trim({{ flag }}) = '0' THEN NULL
+        {%- endif %}
         {%- if unknown %}
         WHEN trim({{ col }}) IN ({{ sql_list(unknown) }}) THEN NULL
         {%- endif %}
@@ -41,8 +45,13 @@
 {%- endmacro %}
 
 {#- Categorical code kept as the trimmed original code when it is in `valid`. -#}
-{% macro nchs_code(col, valid) -%}
-    CASE WHEN trim({{ col }}) IN ({{ sql_list(valid) }}) THEN trim({{ col }}) END
+{% macro nchs_code(col, valid, flag=none) -%}
+    CASE
+        {%- if flag %}
+        WHEN trim({{ flag }}) = '0' THEN NULL
+        {%- endif %}
+        WHEN trim({{ col }}) IN ({{ sql_list(valid) }}) THEN trim({{ col }})
+    END
 {%- endmacro %}
 
 {% macro nchs_code_status(col, valid, unknown=[], not_applicable=[], flag=none, imputed=none) -%}
@@ -66,8 +75,14 @@
 
 {#- Y/N/U/X item -> BOOLEAN. U = unknown, X = not applicable; blank with the reporting flag
     on is invalid (contract 7.1). -#}
-{% macro nchs_yn(col) -%}
-    CASE trim({{ col }}) WHEN 'Y' THEN TRUE WHEN 'N' THEN FALSE END
+{% macro nchs_yn(col, flag=none) -%}
+    CASE
+        {%- if flag %}
+        WHEN trim({{ flag }}) = '0' THEN NULL
+        {%- endif %}
+        WHEN trim({{ col }}) = 'Y' THEN TRUE
+        WHEN trim({{ col }}) = 'N' THEN FALSE
+    END
 {%- endmacro %}
 
 {% macro nchs_yn_status(col, flag=none) -%}
@@ -128,7 +143,7 @@
     'mager', 'mager9', 'mage_impflg', 'mrace6', 'mhisp_r', 'f_mhisp', 'mracehisp', 'mraceimp',
     'dmar', 'mar_imp', 'f_mar_p', 'meduc', 'f_meduc', 'pay_rec', 'f_pay_rec', 'wic', 'f_wic',
     'priorlive', 'lbo_rec', 'tbo_rec', 'precare', 'f_mpcb', 'previs', 'f_tpcv',
-    'm_ht_in', 'f_m_ht', 'bmi', 'pwgt_r', 'f_pwgt', 'wtgain', 'f_wtgain',
+    'm_ht_in', 'f_m_ht', 'bmi', 'bmi_r', 'pwgt_r', 'f_pwgt', 'wtgain', 'wtgain_rec', 'f_wtgain',
     'cig_0', 'cig_1', 'cig_2', 'cig_3', 'f_cigs_0', 'f_cigs_1', 'f_cigs_2', 'f_cigs_3',
     'cig_rec', 'f_tobaco',
     'rf_pdiab', 'rf_gdiab', 'rf_phype', 'rf_ghype', 'rf_ehype', 'rf_ppterm',
