@@ -41,6 +41,9 @@ Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do c�
 | [`gold/phase6c2-core-marts-030.md`](gold/phase6c2-core-marts-030.md) | **Gold Phase 6C.2**: five core marts 0.3.0, exact acceptance, legacy differences và preservation heads |
 | [`gold/phase6c3-extension-marts-030.md`](gold/phase6c3-extension-marts-030.md) | **Gold Phase 6C.3**: Phase 3E/3F/3H/3I trên Silver 0.3.0, exact acceptance, suppression profiling và preservation heads |
 | [`gold/phase6d-country-health-030.md`](gold/phase6d-country-health-030.md) | **Gold Phase 6D**: warehouse WHO/UNICEF/WDI trên Silver 0.3.0, provenance, source reconciliation, OLAP mẫu và handoff M4/M6 |
+| [`gold/phase6e-infant-mortality-030.md`](gold/phase6e-infant-mortality-030.md) | **Gold Phase 6E**: NCHS Linked period death warehouse/marts, denominator-compatible US rates, exact acceptance và preservation |
+| [`gold/phase6e-infant-mortality-olap.md`](gold/phase6e-infant-mortality-olap.md) | Truy vấn OLAP mẫu cho counts, weighted estimates, mortality rates và profiles Phase 6E |
+| [`gold/phase6e-infant-mortality-m4-m6-handoff.md`](gold/phase6e-infant-mortality-m4-m6-handoff.md) | Điểm OPEN về methodology, cause labels, suppression và serving cho M4/M6 |
 | [`gold/phase3g-results.md`](gold/phase3g-results.md) | **Gold Phase 3G**: mart mô tả BMI/absolute weight gain theo source recodes, exact reconciliation, limitations và M4/M6 handoff |
 | [`bronze-catalog.md`](bronze-catalog.md) | **Danh mục Bronze sinh tự động**: 18 bảng, số dòng, partition, kỳ nạp, mô tả từng cột (xem được trên GitHub, không cần bật stack) |
 | [`sources/`](sources/) | Từng nguồn: từ điển cột, bảng mã, số dòng đối chiếu, bẫy, **gợi ý ánh xạ Silver** |

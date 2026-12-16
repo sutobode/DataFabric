@@ -1,0 +1,197 @@
+version: 2
+
+sources:
+  - name: silver_infant_mortality
+    description: Reviewed Silver 0.3.0 NCHS linked period numerator.
+    database: lakehouse
+    schema: silver_030
+    tables:
+      - name: infant_outcome
+
+  - name: infant_mortality_foundation
+    description: Pinned Natality Foundation fact used only as an aggregate live-birth denominator.
+    database: lakehouse
+    schema: gold_test_history_2021_2024_030_01
+    tables:
+      - name: fact_birth_outcome
+
+models:
+  - name: dim_death_age_group
+    description: Non-overlapping NCHS death-age groups; unknown is retained defensively.
+    columns:
+      - name: death_age_group_key
+        data_tests: [not_null, unique]
+      - name: death_age_group
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [early_neonatal, late_neonatal, postneonatal, unknown]
+      - name: source_snapshot_id
+        data_tests: [not_null]
+      - name: is_overlapping_category
+        data_tests: [not_null]
+
+  - name: dim_infant_cause_group
+    description: Source UCODR130 codes without invented labels or clinical groupings.
+    columns:
+      - name: infant_cause_group_key
+        data_tests: [not_null, unique]
+      - name: cause_recode_130
+        data_tests: [not_null, unique]
+      - name: label_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [label_not_available_in_local_contract]
+      - name: source_snapshot_id
+        data_tests: [not_null]
+
+  - name: fact_infant_death
+    description: One row per linked infant-death numerator record; observed and RECWT measures remain separate.
+    columns:
+      - name: record_key
+        data_tests: [not_null, unique]
+      - name: death_age_group_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_death_age_group')
+                field: death_age_group_key
+      - name: infant_cause_group_key
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_infant_cause_group')
+                field: infant_cause_group_key
+      - name: observed_death_count
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1]
+                quote: false
+      - name: weighted_period_death_estimate
+        data_tests: [not_null]
+      - name: mortality_methodology
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [period_linked_numerator]
+      - name: source_snapshot_id
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [false]
+                quote: false
+
+  - name: mart_infant_death_trend
+    description: Period death counts and weighted estimates by year and source population scope; not rates.
+    columns:
+      - name: infant_death_trend_key
+        data_tests: [not_null, unique]
+      - name: observed_linked_deaths
+        data_tests: [not_null]
+      - name: weighted_period_death_estimate
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [false]
+                quote: false
+
+  - name: mart_infant_death_profile
+    description: Mutually exclusive source-supported categories within each profile type.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [data_year, population_scope, profile_type, category_code, category_status]
+    columns:
+      - name: infant_death_profile_key
+        data_tests: [not_null, unique]
+      - name: profile_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [death_age_group, gestational_age_category, birth_weight_group, infant_sex, plurality, residence_status, cause_recode_130]
+      - name: category_code
+        data_tests: [not_null]
+      - name: observed_linked_deaths
+        data_tests: [not_null]
+      - name: weighted_period_death_estimate
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [false]
+                quote: false
+
+  - name: mart_infant_mortality_rate
+    description: >
+      US period rates per 1,000 same-calendar-year live births. RECWT is the rate numerator;
+      observed linked records per 1,000 are retained only as a distinctly named diagnostic.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [data_year, population_scope, rate_type, category_code]
+    columns:
+      - name: infant_mortality_rate_key
+        data_tests: [not_null, unique]
+      - name: data_year
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [2023, 2024]
+                quote: false
+      - name: population_scope
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [US_PERIOD]
+      - name: weighted_period_death_estimate
+        data_tests: [not_null]
+      - name: live_birth_denominator
+        data_tests: [not_null]
+      - name: mortality_rate_per_1000
+        data_tests: [not_null]
+      - name: denominator_compatibility_status
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [verified_us_period_aggregate]
+      - name: mortality_methodology
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [period_not_birth_cohort]
+      - name: infant_outcome_snapshot_id
+        data_tests: [not_null]
+      - name: natality_fact_snapshot_id
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [false]
+                quote: false
