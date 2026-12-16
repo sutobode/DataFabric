@@ -36,6 +36,26 @@ SILVER_DQ_SNAPSHOTS = {
     "silver": 7233051387058410841,
     "silver_030": 5515455704722143908,
 }
+SILVER_REF_SNAPSHOTS = {"silver_030": 4587950446424666102}
+ANTHROPOMETRY_FIELDS = {
+    "record_key": "varchar",
+    "data_year": "integer",
+    "bmi_recode6": "varchar",
+    "bmi_recode6_status": "varchar",
+    "weight_gain_recode5": "varchar",
+    "weight_gain_recode5_status": "varchar",
+    "silver_contract_version": "varchar",
+}
+ANTHROPOMETRY_REF_FIELDS = {
+    "variable": "varchar",
+    "code": "varchar",
+    "label_en": "varchar",
+    "label_vi": "varchar",
+    "missing_state": "varchar",
+    "valid_from_year": "integer",
+    "valid_to_year": "integer",
+    "verified_against": "varchar",
+}
 EXTENDED_FACTOR_FIELDS = {
     name: typ
     for name, typ in (
@@ -181,7 +201,7 @@ def required_fields(mart_set: str) -> dict[str, dict[str, str]]:
                 "is_elbw": "boolean",
             }
         )
-    elif mart_set not in ("core", "extended"):
+    elif mart_set not in ("core", "extended", "anthropometry"):
         raise ValueError("Unsupported mart set")
     return fields
 
@@ -200,7 +220,7 @@ def validate_extended_inputs(
     silver_namespace: str = "silver",
 ) -> None:
     validate_silver_namespace(silver_namespace)
-    if mart_set in ("extended", "cross_tab") and (
+    if mart_set in ("extended", "cross_tab", "anthropometry") and (
         mode != "foundation"
         or maternal_snapshot != SILVER_MATERNAL_SNAPSHOTS[silver_namespace]
         or release_manifest is None
@@ -208,6 +228,28 @@ def validate_extended_inputs(
         raise ValueError(
             "Extended/cross-tab factors require Foundation mode, the reviewed maternal snapshot, "
             "and the immutable release manifest"
+        )
+
+
+def validate_anthropometry_inputs(
+    mart_set: str,
+    mode: str,
+    silver_namespace: str,
+    maternal_snapshot: int | None,
+    ref_snapshot: int | None,
+    core_kpi_snapshot: int | None,
+) -> None:
+    if mart_set != "anthropometry":
+        return
+    if (
+        mode != "foundation"
+        or silver_namespace != "silver_030"
+        or maternal_snapshot != SILVER_MATERNAL_SNAPSHOTS["silver_030"]
+        or ref_snapshot != SILVER_REF_SNAPSHOTS["silver_030"]
+        or core_kpi_snapshot != 6650065257414936580
+    ):
+        raise ValueError(
+            "Anthropometry requires reviewed Silver 0.3.0 maternal/reference and core KPI snapshots"
         )
 
 
@@ -316,11 +358,15 @@ def main() -> None:
             "infant",
             "cross_tab",
             "outcomes",
+            "anthropometry",
         ),
         default="core",
     )
     parser.add_argument("--silver-dq-snapshot", type=int)
     parser.add_argument("--silver-maternal-snapshot", type=int)
+    parser.add_argument("--silver-ref-snapshot", type=int)
+    parser.add_argument("--core-kpi-snapshot", type=int)
+    parser.add_argument("--core-trend-snapshot", type=int)
     parser.add_argument("--silver-namespace", default="silver")
     parser.add_argument("--release-manifest", type=Path)
     parser.add_argument("--validate-built-manifest", type=Path)
@@ -348,6 +394,11 @@ def main() -> None:
             ("mart_birth_weight_outcome",),
             "outcomes_schema.yml",
             "extended_outcome_acceptance",
+        ),
+        "anthropometry": (
+            ("int_maternal_anthropometry_partial", "mart_maternal_anthropometry_outcome"),
+            "anthropometry_schema.yml",
+            "anthropometry_acceptance",
         ),
     }
     models, schema_file, acceptance = profiles[args.mart_set]
@@ -387,7 +438,20 @@ def main() -> None:
         args.release_manifest,
         args.silver_namespace,
     )
+    validate_anthropometry_inputs(
+        args.mart_set,
+        args.mode,
+        args.silver_namespace,
+        args.silver_maternal_snapshot,
+        args.silver_ref_snapshot,
+        args.core_kpi_snapshot,
+    )
     validate_infant_inputs(args.mart_set, args.mode, args.release_manifest)
+    if args.mart_set in ("infant", "cross_tab", "outcomes") and (
+        args.core_kpi_snapshot != 6650065257414936580
+        or args.core_trend_snapshot != 7096396949359525120
+    ):
+        raise ValueError("Phase 3I requires the reviewed 0.3.0 core KPI and trend snapshots")
     conn = connect(
         host=os.environ.get("TRINO_HOST", "trino"),
         port=8080,
@@ -399,7 +463,13 @@ def main() -> None:
         return conn.cursor().execute(sql).fetchall()
 
     def capture_release_heads() -> dict[str, int]:
-        if args.mart_set not in ("extended", "infant", "cross_tab", "outcomes"):
+        if args.mart_set not in (
+            "extended",
+            "infant",
+            "cross_tab",
+            "outcomes",
+            "anthropometry",
+        ):
             return {}
         release = json.loads(args.release_manifest.read_text(encoding="utf-8"))
         if (
@@ -433,7 +503,7 @@ def main() -> None:
             "Build requires a fresh namespace; read-only validation requires an existing one"
         )
     if validation_only and (
-        args.mart_set not in ("statistical", "extended", "cross_tab", "outcomes")
+        args.mart_set not in ("statistical", "extended", "cross_tab", "outcomes", "anthropometry")
         or args.mode != "foundation"
     ):
         raise ValueError("Read-only retry is limited to completed real products")
@@ -458,7 +528,7 @@ def main() -> None:
                 "columns": cols,
                 "schema_sha256": hashlib.sha256(json.dumps(cols).encode()).hexdigest(),
             }
-        if args.mart_set in ("extended", "cross_tab"):
+        if args.mart_set in ("extended", "cross_tab", "anthropometry"):
             relation = f'lakehouse."{args.silver_namespace}"."maternal_factor"'
             refs = query(
                 f'SELECT snapshot_id FROM "{args.silver_namespace}".'
@@ -471,7 +541,10 @@ def main() -> None:
                 f"WHERE table_schema='{args.silver_namespace}' AND table_name='maternal_factor' "
                 "ORDER BY ordinal_position"
             )
-            validate_fields(dict(columns), EXTENDED_FACTOR_FIELDS, relation)
+            required = (
+                ANTHROPOMETRY_FIELDS if args.mart_set == "anthropometry" else EXTENDED_FACTOR_FIELDS
+            )
+            validate_fields(dict(columns), required, relation)
             result["silver.maternal_factor"] = {
                 "snapshot_id": args.silver_maternal_snapshot,
                 "columns": columns,
@@ -484,6 +557,28 @@ def main() -> None:
                     f"FOR VERSION AS OF {args.silver_maternal_snapshot} "
                     "ORDER BY silver_contract_version"
                 ),
+            }
+        if args.mart_set == "anthropometry":
+            relation = f'lakehouse."{args.silver_namespace}"."ref__nchs_code"'
+            refs = query(
+                f'SELECT snapshot_id FROM "{args.silver_namespace}".'
+                "\"ref__nchs_code$refs\" WHERE name='main'"
+            )
+            if refs != [[args.silver_ref_snapshot]]:
+                raise RuntimeError("Silver reference snapshot differs from the reviewed input")
+            columns = query(
+                "SELECT column_name,data_type FROM information_schema.columns "
+                f"WHERE table_schema='{args.silver_namespace}' AND table_name='ref__nchs_code' "
+                "ORDER BY ordinal_position"
+            )
+            validate_fields(dict(columns), ANTHROPOMETRY_REF_FIELDS, relation)
+            result["silver.ref__nchs_code"] = {
+                "snapshot_id": args.silver_ref_snapshot,
+                "columns": columns,
+                "schema_sha256": hashlib.sha256(json.dumps(columns).encode()).hexdigest(),
+                "catalog": "lakehouse",
+                "namespace": args.silver_namespace,
+                "relation": relation,
             }
         if args.mart_set == "dq":
             relation = f'lakehouse."{args.silver_namespace}"."dq_metrics"'
@@ -534,8 +629,14 @@ def main() -> None:
         "mart_set": args.mart_set,
         "gold_silver_namespace": args.silver_namespace,
     }
-    if args.mart_set in ("extended", "cross_tab"):
+    if args.mart_set in ("extended", "cross_tab", "anthropometry"):
         variables["extended_maternal_snapshot"] = args.silver_maternal_snapshot
+    if args.mart_set == "anthropometry":
+        variables["anthropometry_ref_snapshot"] = args.silver_ref_snapshot
+        variables["core_kpi_snapshot"] = args.core_kpi_snapshot
+    if args.mart_set in ("infant", "cross_tab", "outcomes"):
+        variables["core_kpi_snapshot"] = args.core_kpi_snapshot
+        variables["core_trend_snapshot"] = args.core_trend_snapshot
     if args.mart_set == "statistical":
         variables["data_years"] = YEARS  # canonical fixtures use the Foundation year variable
     candidate_snapshot_before = None
@@ -797,6 +898,7 @@ def main() -> None:
             "dq": "dq_preflight",
             "statistical": "stat_preflight",
             "extended": "extended_preflight",
+            "anthropometry": "anthropometry_preflight",
             "cross_tab": "cross_tab_preflight",
             "outcomes": "extended_outcome_preflight",
         }.get(args.mart_set, "mart_preflight")
@@ -927,6 +1029,48 @@ def main() -> None:
                 flush=True,
             )
             return
+        if args.mart_set == "anthropometry":
+            manifest["coverage_by_year_factor"] = query(
+                "SELECT data_year,factor_name,SUM(n_births),SUM(n_factor_eligible),"
+                "SUM(n_factor_ineligible),SUM(n_factor_unknown),SUM(n_factor_not_reported),"
+                "SUM(n_factor_invalid),SUM(n_factor_not_in_layout) "
+                f"FROM {args.schema}.{models[-1]} WHERE cohort_id='us_all_exploratory_v1' "
+                "GROUP BY 1,2 ORDER BY 1,2"
+            )
+            reconciliation_sql = (
+                "WITH candidate AS (SELECT data_year,cohort_id,factor_name,"
+                "SUM(n_births) n_births,SUM(n_preterm) n_preterm,"
+                "SUM(n_known_ga) n_known_ga,SUM(n_lbw) n_lbw,SUM(n_known_bw) n_known_bw "
+                f"FROM {args.schema}.{models[-1]} GROUP BY 1,2,3), baseline AS ("
+                "SELECT data_year,cohort_id,n_births,n_preterm,n_known_ga,n_lbw,n_known_bw "
+                "FROM gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate "
+                "FOR VERSION AS OF {{ core_kpi_snapshot }} WHERE stratum_type='all') "
+                "SELECT COUNT(*) FROM candidate c JOIN baseline b USING(data_year,cohort_id) "
+                "WHERE c.n_births IS DISTINCT FROM b.n_births "
+                "OR c.n_preterm IS DISTINCT FROM b.n_preterm "
+                "OR c.n_known_ga IS DISTINCT FROM b.n_known_ga "
+                "OR c.n_lbw IS DISTINCT FROM b.n_lbw "
+                "OR c.n_known_bw IS DISTINCT FROM b.n_known_bw"
+            ).replace("{{ core_kpi_snapshot }}", str(args.core_kpi_snapshot))
+            mismatches = query(reconciliation_sql)[0][0]
+            if mismatches:
+                raise RuntimeError(f"Anthropometry KPI reconciliation mismatches: {mismatches}")
+            manifest["kpi_reconciliation_mismatches"] = mismatches
+            manifest["suppression_profile"] = query(
+                "SELECT COUNT(*),COUNT_IF(n_births BETWEEN 1 AND 9),"
+                "COUNT_IF(n_preterm BETWEEN 1 AND 9),"
+                "COUNT_IF((n_known_ga-n_preterm) BETWEEN 1 AND 9),"
+                "COUNT_IF(n_lbw BETWEEN 1 AND 9),"
+                "COUNT_IF((n_known_bw-n_lbw) BETWEEN 1 AND 9),"
+                "COUNT_IF(is_suppressed IS NOT NULL) "
+                f"FROM {args.schema}.{models[-1]}"
+            )[0]
+            manifest["state"] = "candidate_validated_not_published"
+            print(
+                json.dumps({"state": manifest["state"], "counts": manifest["counts"]}),
+                flush=True,
+            )
+            return
         if args.mart_set == "infant":
             manifest["coverage_by_year_factor"] = query(
                 "SELECT data_year,factor_name,SUM(n_births),SUM(n_factor_eligible),"
@@ -934,20 +1078,24 @@ def main() -> None:
                 f"FROM {args.schema}.{models[-1]} WHERE cohort_id='us_all_exploratory_v1' "
                 "GROUP BY 1,2 ORDER BY 1,2"
             )
-            mismatches = query(
+            reconciliation_sql = (
                 "WITH infant AS (SELECT data_year,cohort_id,factor_name,SUM(n_births) n_births,"
                 "SUM(n_preterm) n_preterm,SUM(n_known_ga) n_known_ga,SUM(n_lbw) n_lbw,"
                 "SUM(n_known_bw) n_known_bw "
                 f"FROM {args.schema}.{models[-1]} GROUP BY 1,2,3), baseline AS ("
                 "SELECT data_year,cohort_id,n_births,n_preterm,n_known_ga,n_lbw,n_known_bw "
-                "FROM gold_test_marts_2021_2024_01.mart_ptb_lbw_rate "
-                "FOR VERSION AS OF 9065534424054956328 WHERE stratum_type='all') "
+                "FROM gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate "
+                "FOR VERSION AS OF {{ core_kpi_snapshot }} WHERE stratum_type='all') "
                 "SELECT COUNT(*) FROM infant i JOIN baseline b USING(data_year,cohort_id) WHERE "
                 "i.n_births IS DISTINCT FROM b.n_births "
                 "OR i.n_preterm IS DISTINCT FROM b.n_preterm "
                 "OR i.n_known_ga IS DISTINCT FROM b.n_known_ga OR i.n_lbw IS DISTINCT FROM b.n_lbw "
                 "OR i.n_known_bw IS DISTINCT FROM b.n_known_bw"
-            )[0][0]
+            )
+            reconciliation_sql = reconciliation_sql.replace(
+                "{{ core_kpi_snapshot }}", str(args.core_kpi_snapshot)
+            )
+            mismatches = query(reconciliation_sql)[0][0]
             if mismatches:
                 raise RuntimeError(f"Infant KPI reconciliation mismatches: {mismatches}")
             manifest["kpi_reconciliation_mismatches"] = mismatches
@@ -967,21 +1115,25 @@ def main() -> None:
                 f"FROM {args.schema}.{models[-1]} WHERE cohort_id='us_all_exploratory_v1' "
                 "GROUP BY 1,2 ORDER BY 1,2"
             )
-            mismatches = query(
+            reconciliation_sql = (
                 "WITH cross_tabs AS (SELECT data_year,cohort_id,pair_name,SUM(n_births) n_births,"
                 "SUM(n_preterm) n_preterm,SUM(n_known_ga) n_known_ga,SUM(n_lbw) n_lbw,"
                 "SUM(n_known_bw) n_known_bw "
                 f"FROM {args.schema}.{models[-1]} GROUP BY 1,2,3), baseline AS ("
                 "SELECT data_year,cohort_id,n_births,n_preterm,n_known_ga,n_lbw,n_known_bw "
-                "FROM gold_test_marts_2021_2024_01.mart_ptb_lbw_rate "
-                "FOR VERSION AS OF 9065534424054956328 WHERE stratum_type='all') "
+                "FROM gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate "
+                "FOR VERSION AS OF {{ core_kpi_snapshot }} WHERE stratum_type='all') "
                 "SELECT COUNT(*) FROM cross_tabs c JOIN baseline b "
                 "USING(data_year,cohort_id) WHERE "
                 "c.n_births IS DISTINCT FROM b.n_births "
                 "OR c.n_preterm IS DISTINCT FROM b.n_preterm "
                 "OR c.n_known_ga IS DISTINCT FROM b.n_known_ga OR c.n_lbw IS DISTINCT FROM b.n_lbw "
                 "OR c.n_known_bw IS DISTINCT FROM b.n_known_bw"
-            )[0][0]
+            )
+            reconciliation_sql = reconciliation_sql.replace(
+                "{{ core_kpi_snapshot }}", str(args.core_kpi_snapshot)
+            )
+            mismatches = query(reconciliation_sql)[0][0]
             if mismatches:
                 raise RuntimeError(f"Cross-tab KPI reconciliation mismatches: {mismatches}")
             manifest["kpi_reconciliation_mismatches"] = mismatches
@@ -998,18 +1150,18 @@ def main() -> None:
                 f"FROM {args.schema}.{models[-1]} WHERE period_type='annual' "
                 "ORDER BY 1,2"
             )
-            mismatches = query(
+            reconciliation_sql = (
                 "WITH candidate AS (SELECT data_year,cohort_id,period_type,period_key,"
                 "n_births,n_lbw,n_known_bw,n_missing_bw "
                 f"FROM {args.schema}.{models[-1]}), annual AS ("
                 "SELECT data_year,cohort_id,'annual' period_type,'ANNUAL' period_key,"
                 "n_births,n_lbw,n_known_bw,n_missing_bw "
-                "FROM gold_test_marts_2021_2024_01.mart_ptb_lbw_rate "
-                "FOR VERSION AS OF 9065534424054956328 WHERE stratum_type='all'), monthly AS ("
+                "FROM gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate "
+                "FOR VERSION AS OF {{ core_kpi_snapshot }} WHERE stratum_type='all'), monthly AS ("
                 "SELECT data_year,cohort_id,'monthly' period_type,CAST(birth_month_key AS VARCHAR) "
                 "period_key,n_births,n_lbw,n_known_bw,n_missing_bw "
-                "FROM gold_test_marts_2021_2024_01.mart_birth_trend "
-                "FOR VERSION AS OF 1577082761990391575), baseline AS ("
+                "FROM gold_test_marts_2021_2024_030_02.mart_birth_trend "
+                "FOR VERSION AS OF {{ core_trend_snapshot }}), baseline AS ("
                 "SELECT * FROM annual UNION ALL SELECT * FROM monthly) "
                 "SELECT COUNT(*) FROM candidate c FULL OUTER JOIN baseline b "
                 "USING(data_year,cohort_id,period_type,period_key) WHERE "
@@ -1018,7 +1170,11 @@ def main() -> None:
                 "OR c.n_lbw IS DISTINCT FROM b.n_lbw "
                 "OR c.n_known_bw IS DISTINCT FROM b.n_known_bw "
                 "OR c.n_missing_bw IS DISTINCT FROM b.n_missing_bw"
-            )[0][0]
+            )
+            reconciliation_sql = reconciliation_sql.replace(
+                "{{ core_kpi_snapshot }}", str(args.core_kpi_snapshot)
+            ).replace("{{ core_trend_snapshot }}", str(args.core_trend_snapshot))
+            mismatches = query(reconciliation_sql)[0][0]
             if mismatches:
                 raise RuntimeError(f"Extended outcome KPI reconciliation mismatches: {mismatches}")
             manifest["kpi_reconciliation_mismatches"] = mismatches
@@ -1041,12 +1197,12 @@ def main() -> None:
             "n_missing_bw",
             "lbw_pct",
         ]
-        if args.mart_set in ("maternal", "extended"):
+        if args.mart_set in ("maternal", "extended", "anthropometry"):
             manifest["kpi_columns"].append("factor_name")
         manifest["kpi_rows"] = query(
             "SELECT "
             + ",".join(manifest["kpi_columns"])
-            + f" FROM {args.schema}.{models[-1]} "
+            + f" FROM {args.schema}.{models[0] if args.mart_set == 'core' else models[-1]} "
             + (
                 "ORDER BY data_year,cohort_id,factor_name"
                 if args.mart_set == "extended"

@@ -2,7 +2,9 @@
 
 ## Trạng thái
 
-**BLOCKED trước build; không tạo candidate/snapshot/DDL.** NCHS có recode nguồn `BMI_R` (vị trí 287) và `WTGAIN_REC` (306), xuất hiện trong layout Bronze 2016-2025. Tuy nhiên Silver snapshot đã duyệt `4595227908151560540` chỉ expose `bmi`, `bmi_status`, `weight_gain_lb`, `weight_gain_lb_status`:
+**Lịch sử blocker đã đóng về kỹ thuật ngày 16/12/2026.** Silver 0.3.0 đã bổ sung recode, status và reference mapping; Phase 3G đã tạo candidate descriptive chưa publish. Contract/kết quả/handoff hiện hành: `phase3g-anthropometry-contract.md`, `phase3g-results.md`, `phase3g-m4-m6-handoff.md`.
+
+Blocker ban đầu: NCHS có recode nguồn `BMI_R` (vị trí 287) và `WTGAIN_REC` (306), xuất hiện trong layout Bronze 2016-2025. Tuy nhiên Silver snapshot đã duyệt `4595227908151560540` chỉ expose `bmi`, `bmi_status`, `weight_gain_lb`, `weight_gain_lb_status`:
 
 - `nchs_raw_columns()` không mang `bmi_r`/`wtgain_rec` vào staging.
 - `silver.maternal_factor` và schema contract không có hai recode.
@@ -15,7 +17,7 @@ Vì vậy Gold không thể dùng recode nguồn với lineage/status đã kiể
 
 BMI valid có 565-569 mức/năm (13,0-69,9), unknown 74.471-89.358. Weight gain valid có 99 mức (0-98 lb; 98 = >=98), unknown 101.583-109.109. `not_reported` có 5.638-9.474 rows/năm và vẫn giữ raw value ở phần lớn rows. Raw-value mart sẽ có cardinality cao và dễ diễn giải sai.
 
-## Quyết định cần có
+## Quyết định còn cần trước publication
 
 M4 phải duyệt:
 
@@ -24,4 +26,4 @@ M4 phải duyệt:
 3. Diễn giải `WTGAIN_REC` là tăng cân tuyệt đối nguồn, không phải khuyến nghị tăng cân theo BMI/tuổi thai.
 4. Cohort, suppression và dashboard use case; không causal/predictive/clinical claim.
 
-Trước build, M2/Silver cần thêm hai raw recode, status/reporting semantics, reference codebook và candidate snapshot mới, không sửa snapshot/candidate hiện hữu. Sau đó Gold mới có thể dùng pattern Phase 3E create-only và exact reconciliation.
+M2/Silver đã hoàn tất recode, status/reporting semantics, reference codebook và snapshot 0.3.0 mà không sửa snapshot cũ. Gold đã dùng pattern create-only và exact reconciliation; các quyết định M4 ở trên vẫn mở trước publication/serving.

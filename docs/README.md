@@ -37,6 +37,10 @@ Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do c�
 | [`../notebooks/ml/README.md`](../notebooks/ml/README.md) | **Model, 14/12/2026**: tuổi mẹ và học vấn với sinh non / nhẹ cân trên export `stat_birth_analysis` 2021–2024; OR, ROC-AUC, calibration; candidate vẫn unpublished |
 | [`viz/`](viz/) | **Dashboard M6 (Superset)**: tầng serving `viz_*`, 4 dashboard theo persona, kiểm chứng hiển thị, cách chạy lại |
 | [`gold/phase6b-silver-030-compatibility.md`](gold/phase6b-silver-030-compatibility.md) | **Gold Phase 6B**: cấu hình snapshot-pinned cho `silver_030`, compatibility gates, kết quả compile read-only và phạm vi Phase 6C |
+| [`gold/phase6c1-foundation-030.md`](gold/phase6c1-foundation-030.md) | **Gold Phase 6C.1**: Foundation 0.3.0 create-only, exact acceptance, so sánh legacy và preservation heads |
+| [`gold/phase6c2-core-marts-030.md`](gold/phase6c2-core-marts-030.md) | **Gold Phase 6C.2**: five core marts 0.3.0, exact acceptance, legacy differences và preservation heads |
+| [`gold/phase6c3-extension-marts-030.md`](gold/phase6c3-extension-marts-030.md) | **Gold Phase 6C.3**: Phase 3E/3F/3H/3I trên Silver 0.3.0, exact acceptance, suppression profiling và preservation heads |
+| [`gold/phase3g-results.md`](gold/phase3g-results.md) | **Gold Phase 3G**: mart mô tả BMI/absolute weight gain theo source recodes, exact reconciliation, limitations và M4/M6 handoff |
 | [`bronze-catalog.md`](bronze-catalog.md) | **Danh mục Bronze sinh tự động**: 18 bảng, số dòng, partition, kỳ nạp, mô tả từng cột (xem được trên GitHub, không cần bật stack) |
 | [`sources/`](sources/) | Từng nguồn: từ điển cột, bảng mã, số dòng đối chiếu, bẫy, **gợi ý ánh xạ Silver** |
 
