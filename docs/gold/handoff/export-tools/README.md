@@ -46,6 +46,16 @@ $venv = "C:\DataFabricPackages\gold-handoff-venv"
 
 `--extensions-only` chỉ xuất bốn aggregate marts Phase 3E/3F/3H/3I vào `C:\DataFabricPackages\gold-extension-handoff`; không đọc lại datasets cũ hoặc statistical microdata. `--finalize-extensions` kiểm integrity package rồi lưu bốn acceptance artifacts và README hợp nhất theo cơ chế no-overwrite.
 
+Gold Release R2 dùng registry và privacy policy riêng. Chạy từ **thư mục gốc repo**; output root phải tồn tại và package ID mới không được tồn tại:
+
+```powershell
+python .\docs\gold\handoff\export-tools\tools\export_gold.py --r2-internal `
+  --r2-release-manifest .\backups\gold-releases\gold_release_030_r2\manifest.json `
+  --r2-output-root C:\DataFabricPackages
+```
+
+Chế độ này ủy quyền cho `transform.jobs.gold_release_r2`, không dùng registry legacy ở đầu file. Nó chỉ export internal aggregates/reference theo release R2; statistical microdata và signal record/sample rows vẫn bị loại. Package hiện hành đã hoàn tất nên chạy lại cùng output root sẽ bị no-overwrite guard chặn; chỉ chạy lệnh khi tạo package ID mới trong code theo quy trình release.
+
 ## Kết quả
 
 Mặc định mọi đầu ra nằm ở `C:\DataFabricPackages\gold-handoff\`:

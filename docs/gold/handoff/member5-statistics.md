@@ -1,58 +1,56 @@
-# Member 5 — Statistical analysis product
+# Member 5 - statistics và ML cho Gold Release R2
 
-## Vị trí và schema
+## Access và product identity
 
-Candidate: **`lakehouse.gold_test_stat_2021_2024_01.stat_birth_analysis`**  
-Publication ID: `gold_test_stat_2021_2024_01` · contract: `birth_analysis_0.1.0`  
-Coverage: 2021–2024, **14.681.046 birth records**, 36 columns. Grain là một birth record × năm × `record_key`, không phải một người mẹ/người bệnh duy nhất.
+`stat_birth_analysis` thuộc release logic nhưng **không nằm trong package CSV**. Trạng thái export là `PENDING_AUTHORIZATION_NOT_EXPORTED`. Chỉ dùng live Iceberg table sau khi chủ dữ liệu cấp quyền record-level riêng:
 
-Schema đầy đủ, types, nullability và tests: [stat_schema.yml](../../../transform/dbt/models/gold/marts/stat_schema.yml). Cột gồm outcome flags (`is_preterm`, `is_lbw`) và observed masks; outcome ascertainment (`gestational_age_status`, `birth_weight_status`, `ga_method`, `bw_method`); exposures mô tả (`mother_age_years`, status/eligibility; education, status/eligibility); cohort flags, quality/provenance, lineage và readiness flags. Không có feature timestamps hoặc train/test assignment.
+```text
+lakehouse.gold_test_stat_2021_2024_030_01.stat_birth_analysis
+snapshot 6944030615284677996
+14.681.046 birth records
+contract birth_analysis_0.1.0
+```
 
-Kết quả validation/lineage: [Phase 3D results](../phase3d-results.md); handoff kỹ thuật chi tiết: [Phase 3D Member 5 handoff](../phase3d-member5-handoff.md).
+Package cũng không chứa `fact_birth_outcome`, `fact_infant_death`, TPEHG record/sample rows hoặc các partial tables. Không dùng aggregate CSV để tái tạo microdata, không xuất record-level data vào Git, shared dashboard hoặc kênh công khai.
 
-> **NOT prediction/ML-ready.** Candidate được validated về kỹ thuật nhưng chưa published; `prediction_ready=FALSE`, `prediction_timing_status='UNVERIFIED_OPEN_M5'`, `split_policy_status='OPEN_M5'`. Đây không phải feature set được phê duyệt cho clinical prediction.
+## Read-only access mẫu
 
-## Ví dụ Trino chỉ đọc
-
-Coverage và missing outcomes theo năm, không loại records:
+Chỉ kiểm coverage bằng aggregate query trước khi xin extract có giới hạn:
 
 ```sql
-SELECT data_year, COUNT(*) AS n_records,
+SELECT data_year,
+       COUNT(*) AS n_records,
        COUNT(is_preterm) AS n_ptb_observed,
        COUNT_IF(is_preterm IS NULL) AS n_ptb_missing,
        COUNT(is_lbw) AS n_lbw_observed,
-       COUNT_IF(is_lbw IS NULL) AS n_lbw_missing,
-       COUNT_IF(is_mother_age_eligible) AS n_age_eligible,
-       COUNT_IF(is_education_eligible) AS n_education_eligible
-FROM lakehouse.gold_test_stat_2021_2024_01.stat_birth_analysis
-WHERE publication_id = 'gold_test_stat_2021_2024_01'
+       COUNT_IF(is_lbw IS NULL) AS n_lbw_missing
+FROM lakehouse.gold_test_stat_2021_2024_030_01.stat_birth_analysis
+FOR VERSION AS OF 6944030615284677996
 GROUP BY data_year
 ORDER BY data_year;
 ```
 
-Kiểm tra phân bố status/eligibility trước khi quyết định estimand:
+Grain là birth record, không phải unique mother/patient. Không có mother identifier để điều chỉnh clustering hay liên kết và không được thử tái định danh.
 
-```sql
-SELECT data_year, mother_education_status, is_education_eligible,
-       COUNT(*) AS n_records,
-       COUNT(is_preterm) AS n_ptb_observed,
-       COUNT(is_lbw) AS n_lbw_observed
-FROM lakehouse.gold_test_stat_2021_2024_01.stat_birth_analysis
-WHERE publication_id = 'gold_test_stat_2021_2024_01'
-GROUP BY data_year, mother_education_status, is_education_eligible
-ORDER BY data_year, mother_education_status, is_education_eligible;
-```
+## Gate bắt buộc trước modelling
 
-Các ví dụ chỉ tổng hợp; nếu cần đọc dòng-level trong môi trường được phép, giới hạn truy vấn theo `data_year` và cột cần thiết. Không xuất/chia sẻ microdata qua Git hoặc kênh công khai.
+1. Chốt population, estimand, outcome, prediction index time và horizon.
+2. Lập feature allowlist dựa trên thời điểm sẵn có, không dùng `SELECT *` rồi bỏ target.
+3. Chốt policy cho NULL outcomes, eligibility, source-imputed values và quality flags.
+4. Chốt temporal partition trước preprocessing; mọi encoder/imputer/scaler/selection chỉ fit trên development partition.
+5. Ghi snapshot, contract, code version, random seed và cohort counts cho từng run.
+6. Đánh giá calibration, discrimination, subgroup performance và uncertainty; không chuyển association thành causal/clinical claim.
 
-## Cảnh báo trước phân tích
+## Leakage và temporal compatibility
 
-- **Outcomes thiếu:** PTB/LBW NULL không phải negative. Hai observed masks độc lập; không complete-case drop, điền 0 hoặc đổi NULL thành outcome âm tính nếu chưa định nghĩa và ghi nhận policy.
-- **Eligibility:** `mother_education IS NOT NULL` không có nghĩa eligible; retained codes có thể thuộc `not_reported`. Giữ status và eligibility khi mô tả missingness. Source-imputed là trạng thái nguồn, không phải preprocessing đã được M5 phê duyệt.
-- **Chọn predictors:** product không phải allowlist feature. Không dùng `SELECT *`/`dataframe.drop(target)` để tạo X. Tránh leakage từ outcome còn lại, label masks, GA/BW/method/status/flags và bất kỳ trường nào chỉ biết sau outcome. Product không xác nhận tuổi/học vấn được biết tại prediction index time.
-- **Thời gian:** `data_year` là năm birth record, không phải feature capture time. Snapshot pinning bảo đảm tái lập, không chứng minh point-in-time availability. Không có feature timestamp, prediction index date hoặc horizon đã được xác nhận.
-- **Temporal split:** split policy còn **OPEN M5**. Ví dụ trong handoff hiện hữu (development 2021–2022, validation 2023, evaluation 2024) chỉ là proposal; 2024 đã được EDA sử dụng và không phải blind holdout. Không có train/test labels trong bảng.
-- **Đơn vị quan sát:** birth records không đồng nghĩa mothers độc lập; không có mother/patient ID. Không suy diễn independence, không liên kết để tái định danh.
-- **Chưa có các yếu tố** smoking, diabetes, hypertension/eclampsia, prior PTB, BMI hoặc prenatal care trong candidate này.
+- `data_year` là năm birth record, không phải feature timestamp. Snapshot pinning hỗ trợ reproducibility nhưng không chứng minh point-in-time availability.
+- Không dùng gestational age, birth weight, outcome masks/status/methods, outcome còn lại hoặc field chỉ biết sau sinh làm predictor nếu index time trước sinh.
+- Không có feature timestamps, index date hoặc horizon đã xác nhận; `prediction_ready` vẫn FALSE và split policy vẫn OPEN M5.
+- Split 2021-2022 development, 2023 validation, 2024 evaluation đã được dùng trong phân tích hồi cứu hiện có nhưng chưa phải approval cho clinical prediction. Năm 2024 đã được EDA sử dụng nên không phải blind holdout.
+- Không refit preprocessing hoặc threshold trên validation/evaluation. Nếu đổi split hay estimand, tạo run mới; không ghi đè kết quả cũ.
 
-Trước modelling, M5 cần chốt prediction index/horizon, population/estimand, cohort, outcome/missingness policy, feature availability, temporal partitions và preprocessing chỉ fit trên training partition. Tham khảo [handoff chi tiết](../phase3d-member5-handoff.md) và [kết quả validation](../phase3d-results.md).
+## Quan hệ với kết quả hiện có
+
+Phân tích hồi cứu `logit_age_education_v1` chỉ dùng tuổi mẹ và học vấn, được mô tả tại `notebooks/ml/README.md`. Kết quả này không thay đổi trạng thái release: `prediction_ready=FALSE`, `split_policy_status=OPEN_M5`, public serving FALSE. Không xem AUC/OR hiện có là phê duyệt mô hình hoặc khuyến nghị lâm sàng.
+
+Schema chi tiết và cảnh báo cũ vẫn có tại [Phase 3D handoff](../phase3d-member5-handoff.md). Mọi export record-level mới cần authorization riêng, manifest/checksum mới và nơi lưu ngoài repo.

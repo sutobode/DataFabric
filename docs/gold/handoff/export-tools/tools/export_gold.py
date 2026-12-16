@@ -1290,6 +1290,13 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="archive acceptance evidence and install the consolidated extension README",
     )
+    mode.add_argument(
+        "--r2-internal",
+        action="store_true",
+        help="export consolidated unpublished r2 through transform.jobs.gold_release_r2",
+    )
+    parser.add_argument("--r2-release-manifest", type=Path)
+    parser.add_argument("--r2-output-root", type=Path)
     return parser
 
 
@@ -1407,6 +1414,25 @@ def run_preflight(
 
 def run_export(args: argparse.Namespace) -> int:
     global OUTPUT_ROOT
+    if args.r2_internal:
+        if args.r2_release_manifest is None or args.r2_output_root is None:
+            print(
+                "Export blocked: --r2-release-manifest and --r2-output-root are required.",
+                file=sys.stderr,
+            )
+            return 2
+        repository_root = str(Path(__file__).resolve().parents[5])
+        if repository_root not in sys.path:
+            sys.path.insert(0, repository_root)
+        from transform.jobs.gold_release_r2 import export_internal_package
+
+        try:
+            package = export_internal_package(args.r2_release_manifest, args.r2_output_root)
+        except Exception as exc:
+            print(f"R2 export blocked: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        print(f"R2 internal handoff complete: {package}")
+        return 0
     if args.finalize_extensions:
         return finalize_extensions()
     if args.dry_run:

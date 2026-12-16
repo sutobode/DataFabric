@@ -3,6 +3,7 @@ from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest.mock import patch
 
 import pyarrow as pa
 
@@ -222,6 +223,26 @@ class ExportGoldTests(unittest.TestCase):
                 self.assertEqual(connection.cursor_calls, 0)
             finally:
                 export_gold.OUTPUT_ROOT = original_root
+
+    def test_r2_export_requires_manifest_and_output_root(self) -> None:
+        args = export_gold.make_parser().parse_args(["--r2-internal"])
+        self.assertEqual(export_gold.run_export(args), 2)
+
+    @patch("transform.jobs.gold_release_r2.export_internal_package")
+    def test_r2_export_delegates_to_release_tool(self, export_package) -> None:
+        export_package.return_value = Path("package")
+        args = export_gold.make_parser().parse_args(
+            [
+                "--r2-internal",
+                "--r2-release-manifest",
+                "release.json",
+                "--r2-output-root",
+                "packages",
+            ]
+        )
+
+        self.assertEqual(export_gold.run_export(args), 0)
+        export_package.assert_called_once_with(Path("release.json"), Path("packages"))
 
 
 if __name__ == "__main__":

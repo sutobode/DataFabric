@@ -1,40 +1,52 @@
-# Gold handoff — Members 4, 5 và 6
+# Gold Release R2 - bàn giao nội bộ M4, M5 và M6
 
-## Trạng thái chung
+## Trạng thái và nguồn sự thật
 
-Member 3 đã hoàn tất kiểm chứng kỹ thuật Gold Foundation và các sản phẩm Phase 3A–3D. Các bảng dưới đây là **validated candidates, chưa được publish chính thức**. Tên `gold_test_*` là namespace candidate; không coi chúng là serving tables hoặc kết quả đã được business approval.
+Release logic `gold_release_030_r2` gồm đúng 30 sản phẩm Gold đã technical-validated trên Silver 0.3.0. Release vẫn là `PREPARED_UNPUBLISHED`; mọi approval M2-M6 còn `OPEN`, `publication_activated=false`, `public_serving_eligible=false` và `external_upload_authorized=false`.
 
-| Thành viên | Sản phẩm nên dùng | Catalog / schema / table | Grain và coverage |
-|---|---|---|---|
-| **M4 — EDA** | PTB/LBW rate | `lakehouse.gold_test_marts_2021_2024_01.mart_ptb_lbw_rate` | Năm × cohort × total/education stratum; 2021–2024, 132 rows |
-| **M4 — EDA** | Birth trend | `lakehouse.gold_test_marts_2021_2024_01.mart_birth_trend` | Năm × cohort × tháng; 2021–2024, 144 rows |
-| **M4 — EDA** | Maternal descriptive | `lakehouse.gold_test_maternal_2021_2024_01.mart_maternal_risk` | Năm × cohort × factor × total/value-status stratum; tuổi mẹ và học vấn; 2021–2024, 792 rows |
-| **M4/M6 — EDA/quality views** | DQ observations | `lakehouse.gold_test_dq_2021_2024_01.mart_data_quality` | Metric × năm × scope × run/stage; 2021–2024, 1.364 observations |
-| **M5 — Statistical modelling** | Statistical analysis product | `lakehouse.gold_test_stat_2021_2024_01.stat_birth_analysis` | Một birth record × năm × record key; 2021–2024, 14.681.046 rows |
+Gói bàn giao bất biến nằm ngoài repo tại:
 
-`lakehouse` là catalog Trino; tên sau catalog là schema và table. Product DQ có cả Gold analytical completeness và lịch sử Silver pipeline đã chọn lọc, không phải monitor realtime. Product M5 là dữ liệu cấp birth record và **không prediction/ML-ready**.
+```text
+C:\DataFabricPackages\gold_release_030_r2_handoff_02
+```
 
-## Báo cáo, contracts và hướng dẫn
+Thứ tự nguồn sự thật:
 
-- Marts PTB/LBW và trend: [contract Phase 3A](../phase3a-contract.md), [kết quả Phase 3A](../phase3a-results.md).
-- Maternal descriptive: [contract Phase 3B](../phase3b-contract.md), [kết quả Phase 3B](../phase3b-results.md).
-- DQ observations: [contract Phase 3C](../phase3c-contract.md), [kết quả Phase 3C](../phase3c-results.md).
-- Statistical product: [handoff Member 5](../phase3d-member5-handoff.md), [kết quả Phase 3D](../phase3d-results.md).
-- Visualization: [consumer guide Member 6](../member6-consumer-guide.md).
-- Hướng dẫn truy vấn Trino hiện có: [runbook truy cập dữ liệu](../../runbook/data-access.md).
+1. `manifest.json`: inventory 26 CSV đã export, snapshot, grain, privacy class, schema, row count, size và SHA-256.
+2. `release-manifest.json`: registry đầy đủ 30 sản phẩm, lineage/evidence và approval gates.
+3. `column-dictionary.json`: schema theo từng CSV.
+4. `SHA256SUMS`: checksum của 26 CSV và ba manifest/dictionary.
+5. `backups/gold-releases/gold_release_030_r2/package-validation.json`: kết quả validation độc lập.
 
-## Truy cập: repository khác với dữ liệu
+Không sửa hoặc thêm file vào package đã hoàn tất. Muốn thay đổi phải tạo package ID mới và chạy lại export/validation; tool từ chối ghi đè package hiện có.
 
-1. **Repository access** cho phép clone mã nguồn và tài liệu. Git không chứa Iceberg tables, Docker volumes hay Gold candidate data.
-2. **Data access** cần một Trino/Iceberg catalog đang chứa các schema trên và quyền kết nối tới host đó. Tài liệu hiện có chỉ xác nhận Trino `127.0.0.1:8080` trên **chính máy đang chạy Docker**; cổng bind localhost, không phải endpoint dùng chung. Không có URL máy chủ, credentials hay quyền truy cập nhóm nào được xác nhận trong handoff.
-3. Snapshot được ghi nhận trong hướng dẫn cài đặt là `datafabric-snapshot-20261204T033805Z.tar`; Gold candidates được kiểm chứng ngày 09/12/2026. **Không có tài liệu xác nhận snapshot này chứa Gold candidates.** Clone repo hoặc nhập snapshot đó không tự làm các bảng Gold xuất hiện.
-4. Trước khi truy vấn, Members 4–6 cần nhận hướng dẫn truy cập được chủ dữ liệu xác nhận: kết nối tới máy chứa candidate hoặc quy trình chia sẻ snapshot Gold đã được phê duyệt. Không tự mở cổng Docker, giả định có thể kết nối máy của người khác, hay tự xuất/chuyển dữ liệu cá thể.
+## Nội dung package
 
-Khi đã được cấp truy cập hợp lệ, các ví dụ trong guide thành viên là câu lệnh `SELECT` chỉ đọc qua Trino; dùng đúng catalog/schema/table và `publication_id` trong từng contract. Không dùng kết quả để public-serve: các products đang có `is_safe_for_public_serving=FALSE`, suppression chưa được quyết định và approvals nghiệp vụ còn mở.
+| Thư mục | Files | Mục đích | Quyền sử dụng hiện tại |
+|---|---:|---|---|
+| `dashboard-review/` | 9 | Aggregate không có small-cell row theo checks hiện tại | Chỉ review dashboard nội bộ; chưa public-safe |
+| `restricted-small-cell-review/` | 9 | Aggregate có small cells hoặc TPEHG aggregate cần hạn chế | Review nội bộ có kiểm soát; không public |
+| `methodology-review/` | 1 | Infant mortality rate còn câu hỏi denominator scope | Chỉ review phương pháp |
+| `reference/` | 7 | Dimensions/code metadata | Chỉ tham chiếu nội bộ |
 
-## Phân biệt validation và approval
+Tổng package: 26 CSV, 331.723 rows, 204.255.591 bytes. Trong đó có 22 sản phẩm được export trực tiếp và bốn aggregate TPEHG được dẫn xuất có giới hạn, không chứa `record_id`.
 
-- **Technical validation đạt** nghĩa là schema, lineage, reconciliation và các test nêu trong results đã đạt trên candidate tương ứng; không có nghĩa business approval hay publication đã diễn ra.
-- Các cohort Phase 3A–3C mang tính exploratory; cohort chính thức, diễn giải một số nhóm missing/ineligible và chính sách suppression còn **OPEN**.
-- Không cộng các cohort chồng lấn, rates hoặc strata sai grain. Không diễn giải mô tả/association thành quan hệ nhân quả hay nguy cơ lâm sàng.
-- Phase 4–5 đang được thực hiện riêng; handoff này chỉ mô tả products Phase 3 hiện có, không thay đổi hay xác nhận trạng thái Phase 4–5.
+Package chủ động không chứa `fact_birth_outcome`, `stat_birth_analysis`, `fact_infant_death`, TPEHG recording/sample/profile/coverage/window rows, hoặc bất kỳ bảng `int_*` nào. Export thống kê M5 vẫn `PENDING_AUTHORIZATION_NOT_EXPORTED`.
+
+## Handoff theo vai trò
+
+| Vai trò | Tài liệu | Điểm bắt buộc |
+|---|---|---|
+| M4 - EDA/business | [member4-eda.md](member4-eda.md) | Chốt cohort, estimand, denominator, units, missingness và diễn giải |
+| M5 - statistics/ML | [member5-statistics.md](member5-statistics.md) | Microdata không nằm trong package; chốt access, index time, leakage và temporal split |
+| M6 - visualization | [member6-visualization.md](member6-visualization.md) | Dùng đúng folder; suppression và public serving chưa được duyệt |
+
+Báo cáo kỹ thuật và giới hạn release: [Phase 6G consolidated release R2](../phase6g-consolidated-release-r2.md).
+
+## Quy tắc chung
+
+- Technical validation không phải business approval, quyền truy cập, publication hay public-serving authorization.
+- Không cộng cohort chồng lấn, total với strata, hoặc nhiều factor/cause/profile breakdown. Roll-up hợp lệ phải cộng numerator/denominator rồi tính lại rate, không lấy trung bình percentage/rate.
+- NULL outcome không phải outcome âm tính. `is_structural_zero` không phải suppression flag.
+- Small-cell check đếm row có ít nhất một cột count từ 1 đến 9; nó không thay thế complementary suppression hoặc review disclosure.
+- Không đưa package lên Git, cloud/SaaS hoặc kênh chia sẻ ngoài phạm vi được duyệt. Điều khoản NCHS cấm tái định danh và liên kết với dữ liệu định danh.

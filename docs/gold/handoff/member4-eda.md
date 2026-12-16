@@ -1,74 +1,69 @@
-# Member 4 — EDA trên Gold
+# Member 4 - EDA và business review cho Gold Release R2
 
-## Nên bắt đầu từ đâu
+## Điểm bắt đầu
 
-Ưu tiên các mart tổng hợp; không cần đọc product birth-record của M5 để làm EDA cơ bản.
+M4 dùng `manifest.json` trong package để chọn đúng file, grain và snapshot. Không bắt đầu từ facts cấp record. Các nhóm phân tích chính:
 
-| Câu hỏi | Bảng | Grain và chiều có sẵn |
+| Câu hỏi | File ưu tiên | Trạng thái |
 |---|---|---|
-| PTB/LBW theo năm | `lakehouse.gold_test_marts_2021_2024_01.mart_ptb_lbw_rate` | `data_year`, `cohort_id`, `stratum_type`, `stratum_key`; education fields khi là education stratum |
-| Xu hướng theo tháng | `lakehouse.gold_test_marts_2021_2024_01.mart_birth_trend` | `data_year`, `birth_month_key`, `birth_month`, `cohort_id` |
-| Mô tả theo yếu tố mẹ | `lakehouse.gold_test_maternal_2021_2024_01.mart_maternal_risk` | `data_year`, `cohort_id`, `factor_name`, `stratum_type`, `stratum_key`, `factor_value`, `factor_status`, `is_factor_eligible` |
-| Completeness / lịch sử DQ | `lakehouse.gold_test_dq_2021_2024_01.mart_data_quality` | `metric_family`, `source_layer`, `metric_id`, `data_year`, `scope_kind`, `scope_id`, `cohort_id`, `run_id`, `stage`, `measured_at` |
+| PTB/LBW theo năm và education | `dashboard-review/natality_core__mart_ptb_lbw_rate.csv` | Review nội bộ |
+| Xu hướng sinh/PTB/LBW theo tháng | `dashboard-review/natality_core__mart_birth_trend.csv` | Review nội bộ |
+| VLBW/ELBW theo năm/tháng | `dashboard-review/natality_extension__mart_birth_weight_outcome.csv` | Review nội bộ |
+| BMI và mức tăng cân tuyệt đối | `dashboard-review/natality_anthropometry__mart_maternal_anthropometry_outcome.csv` | Review nội bộ; không phải guideline adherence |
+| Yếu tố mẹ, trẻ và cross-tab | Ba file natality tương ứng trong `restricted-small-cell-review/` | Có small-cell rows |
+| Chỉ số quốc gia WHO/UNICEF/WDI | `dashboard-review/country_health__*.csv` | Giữ source series và unit riêng |
+| Tử vong sơ sinh | `dashboard-review/infant_mortality__mart_infant_death_trend.csv` | Descriptive numerator/trend |
+| Tỷ suất tử vong sơ sinh | `methodology-review/infant_mortality__mart_infant_mortality_rate.csv` | Chưa duyệt occurrence/residence scope |
+| TPEHG | Bốn summary CSV | Coverage exploratory rất hạn chế |
 
-Coverage của cả bốn products là 2021–2024. Các cohorts `us_all_exploratory_v1`, `us_resident_exploratory_v1`, `us_singleton_exploratory_v1` là lựa chọn exploratory, **OPEN M4**, chồng lấn nhau; không xem là định nghĩa cohort chính thức. Marts PTB/LBW có counts cho births, outcome-known/missing, numerators và rates (`n_births`, `n_preterm`, `n_known_ga`, `n_missing_ga`, `n_lbw`, `n_known_bw`, `n_missing_bw`, `ptb_pct`, `lbw_pct`). Maternal mart chỉ có tuổi mẹ theo mã nguồn và học vấn; không có smoking, diabetes, hypertension hay prior PTB.
+## Các quyết định M4 còn OPEN
 
-## Ví dụ Trino chỉ đọc
+1. Chọn cohort/estimand chính thức và quy tắc dùng resident, singleton hoặc population scope.
+2. Chốt denominator outcome-known, missingness, source-imputed handling, roll-up và rounding cho từng KPI.
+3. Duyệt semantics của source recodes, đặc biệt BMI và weight gain; weight gain hiện là mức tuyệt đối từ mã nguồn, không phải mức đạt khuyến nghị.
+4. Duyệt cách so sánh source-series quốc gia. WHO, UNICEF và WDI không tự động tương đương chỉ vì cùng chủ đề.
+5. Duyệt methodology infant mortality trước mọi diễn giải rate. Local codebooks xác nhận công thức US period total có trọng số nhưng chưa giải quyết occurrence-versus-residence denominator scope.
+6. Phối hợp M6 về primary/complementary suppression, structural zero và nhãn hiển thị.
 
-Tổng theo năm cho một cohort exploratory; rates đã được tính theo denominator outcome-known trong contract:
+## Cảnh báo theo domain
 
-```sql
-SELECT data_year, n_births,
-       n_preterm, n_known_ga, n_missing_ga, ptb_pct,
-       n_lbw, n_known_bw, n_missing_bw, lbw_pct
-FROM lakehouse.gold_test_marts_2021_2024_01.mart_ptb_lbw_rate
-WHERE publication_id = 'gold_test_marts_2021_2024_01'
-  AND cohort_id = 'us_all_exploratory_v1'
-  AND stratum_type = 'all'
-ORDER BY data_year;
-```
+- Natality 2021-2024 dùng các cohort exploratory chồng lấn. Không cộng cohort hoặc total với strata. Dùng `n_known_ga` cho PTB và `n_known_bw` cho LBW khi contract quy định như vậy.
+- `UCODR130` trong dimension infant cause là raw code, chưa có label mapping cục bộ. Không tự gán tên nguyên nhân.
+- World Bank WDI có 219.216/219.216 observations với `unit IS NULL`; WHO GHO và UNICEF không thiếu unit. Dùng metadata indicator/source và không tự suy đơn vị WDI.
+- Overlap WHO-UNICEF LBW là so sánh nguồn có điều kiện, không phải bằng chứng hai series thay thế nhau.
+- TPEHG chỉ có 3/300 recordings được stream, tương ứng 1.268.880/127.870.812 expected sample points (0,9923%). Không diễn giải summary như coverage toàn bộ cohort hoặc hiệu năng dự đoán.
+- Small-cell rows trong package chưa bị suppress. File nằm trong `dashboard-review/` cũng chưa được phép public.
 
-Xu hướng tháng:
+## Truy vấn snapshot-pinned mẫu
 
-```sql
-SELECT data_year, birth_month, n_births,
-       n_preterm, n_known_ga, ptb_pct,
-       n_lbw, n_known_bw, lbw_pct, is_structural_zero
-FROM lakehouse.gold_test_marts_2021_2024_01.mart_birth_trend
-WHERE publication_id = 'gold_test_marts_2021_2024_01'
-  AND cohort_id = 'us_all_exploratory_v1'
-ORDER BY data_year, birth_month;
-```
-
-Quan sát nhóm học vấn mà không gộp nhóm không đủ điều kiện thành trình độ học vấn:
+Khi dùng live catalog thay vì CSV, luôn ghim snapshot theo release manifest:
 
 ```sql
-SELECT data_year, factor_value, factor_status, is_factor_eligible,
-       n_births, n_factor_eligible, n_factor_ineligible,
-       n_preterm, n_known_ga, ptb_pct, n_lbw, n_known_bw, lbw_pct
-FROM lakehouse.gold_test_maternal_2021_2024_01.mart_maternal_risk
-WHERE publication_id = 'gold_test_maternal_2021_2024_01'
-  AND cohort_id = 'us_all_exploratory_v1'
-  AND factor_name = 'mother_education'
-  AND stratum_type = 'factor_value'
-ORDER BY data_year, factor_status, factor_value;
+SELECT data_year,
+       cohort_id,
+       n_births,
+       n_preterm,
+       n_known_ga,
+       ptb_pct,
+       n_lbw,
+       n_known_bw,
+       lbw_pct
+FROM lakehouse.gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate
+FOR VERSION AS OF 6650065257414936580
+WHERE stratum_type = 'all'
+ORDER BY cohort_id, data_year;
 ```
 
-## Cách đọc và các bẫy
+Roll-up đúng:
 
-- Dùng `n_known_ga` / `n_known_bw` làm denominator tương ứng; `n_births` không phải denominator mặc định. Missing outcome không phải outcome âm tính. Rate denominator bằng 0 là NULL; numerator 0 với denominator dương là rate 0.
-- Roll-up bằng **SUM numerator / SUM denominator**, rồi tính lại rate; không `AVG(ptb_pct)`/`AVG(lbw_pct)`. Không cộng annual total với education strata, factors lặp lại cùng total, hoặc các cohort chồng lấn.
-- `is_structural_zero` biểu thị không có births trong cell do spine/cohort; không đồng nghĩa suppression, không có outcome-known, hay privacy-safe.
-- Education/age ineligible groups vẫn được giữ; rate trong nhóm đó mô tả nhóm thiếu thông tin exposure, không phải một nhóm học vấn/tuổi có ý nghĩa chuyên môn. Source-imputed được giữ riêng, không tự đổi thành valid.
-- Tuổi 12 là `≤12`, 50 là `≥50` theo contract; không tự tạo nhóm tuổi hoặc nhãn nguy cơ. Không diễn giải maternal associations là causal.
-- DQ mart phân biệt Gold completeness với Silver run history. Không cộng qua runs, flags, variables hoặc scopes chồng lấn; `data_year` không phải `measured_at`. Không coi absent metric, status `info` hay selected Silver `pass` là chứng nhận toàn pipeline.
+```sql
+SELECT cohort_id,
+       100.0 * SUM(n_preterm) / NULLIF(SUM(n_known_ga), 0) AS ptb_pct,
+       100.0 * SUM(n_lbw) / NULLIF(SUM(n_known_bw), 0) AS lbw_pct
+FROM lakehouse.gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate
+FOR VERSION AS OF 6650065257414936580
+WHERE stratum_type = 'all'
+GROUP BY cohort_id;
+```
 
-## M4 cần chốt trước khi diễn giải như chỉ số chính thức
-
-1. Cohort nào là cohort phân tích chính thức; có dùng resident/singleton không và có thêm filter nào không.
-2. Có loại source-imputed/quality flags không; nếu có, định nghĩa và ảnh hưởng denominator ra sao.
-3. Cách ghi nhãn/diễn giải nhóm age/education ineligible và precision/rounding khi trình bày.
-4. Estimand, denominator và quy tắc roll-up cho từng KPI; không đổi công thức trong dashboard/EDA mà không ghi rõ.
-5. Phối hợp M6/M4 để quyết định suppression, complementary suppression và xử lý structural-zero trước mọi public serving.
-
-Hiện các lựa chọn trên còn **OPEN**. Đây là candidate exploratory đã technical-validated, chưa published hoặc business-approved.
+Các kết luận M4 phải ghi rõ product ID, snapshot, filters, numerator/denominator, unit và gate còn mở; không gọi candidate này là official/publication dataset.
