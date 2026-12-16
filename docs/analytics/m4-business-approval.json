@@ -1,69 +1,171 @@
 {
  "record_type": "business_approval",
- "record_version": "1.0.0",
+ "record_version": "2.0.0",
  "role": "M4",
  "approver": "Nguyễn Nam Hoàng — Member 4 (Business Analytics & EDA)",
- "authority": "Nhóm 5 ủy quyền M4 chốt các điểm OPEN M4 (2026-12-10)",
- "approved_at": "2026-12-10",
+ "authority": "Nhóm 5 ủy quyền M4 chốt các điểm OPEN M4",
+ "approved_at": "2026-12-16",
  "status": "APPROVED",
- "release_id": "gold_release_2021_2024_r1",
- "scope": [
-  {
-   "product_id": "core.mart_ptb_lbw_rate",
-   "publication_id": "gold_test_marts_2021_2024_01",
-   "snapshot_id": "9065534424054956328",
-   "contracts": {
-    "kpi_contract_version": "exploratory_0.1.0"
+ "scope": {
+  "package_id": "gold_release_030_r2",
+  "release_id": "gold_release_030_r2",
+  "manifest_sha256": "c8fbd99263c8f9f4e89d239030c9c5122898c4b1851ea83c96031dd5d02b210d",
+  "release_manifest_sha256": "6a76960a5ffb1665ec08bea2fd9da249b2034394d5d390f5d40a5a5d651e91ab",
+  "products": [
+   {
+    "product_id": "gold_test_history_2021_2024_030_01.dim_birth_month",
+    "file": "reference/natality_foundation__dim_birth_month.csv",
+    "snapshot_id": "1421173356593365936"
+   },
+   {
+    "product_id": "gold_test_history_2021_2024_030_01.dim_mother_education",
+    "file": "reference/natality_foundation__dim_mother_education.csv",
+    "snapshot_id": "5957309343372939743"
+   },
+   {
+    "product_id": "gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate",
+    "file": "dashboard-review/natality_core__mart_ptb_lbw_rate.csv",
+    "snapshot_id": "6650065257414936580"
+   },
+   {
+    "product_id": "gold_test_marts_2021_2024_030_02.mart_birth_trend",
+    "file": "dashboard-review/natality_core__mart_birth_trend.csv",
+    "snapshot_id": "7096396949359525120"
+   },
+   {
+    "product_id": "gold_test_maternal_2021_2024_030_01.mart_maternal_risk",
+    "file": "restricted-small-cell-review/natality_core__mart_maternal_risk.csv",
+    "snapshot_id": "2690479012092841956"
+   },
+   {
+    "product_id": "gold_test_dq_2021_2024_030_01.mart_data_quality",
+    "file": "restricted-small-cell-review/natality_core__mart_data_quality.csv",
+    "snapshot_id": "1244924754921289275"
+   },
+   {
+    "product_id": "gold_test_phase3e_2021_2024_030_01.mart_extended_factor_outcome",
+    "file": "restricted-small-cell-review/natality_extension__mart_extended_factor_outcome.csv",
+    "snapshot_id": "5857403600838053299"
+   },
+   {
+    "product_id": "gold_test_infant_2021_2024_030_02.mart_infant_factor_outcome",
+    "file": "restricted-small-cell-review/natality_extension__mart_infant_factor_outcome.csv",
+    "snapshot_id": "8811480541724303150"
+   },
+   {
+    "product_id": "gold_test_crosstab_2021_2024_030_01.mart_factor_cross_tab",
+    "file": "restricted-small-cell-review/natality_extension__mart_factor_cross_tab.csv",
+    "snapshot_id": "8830469233030689596"
+   },
+   {
+    "product_id": "gold_test_outcomes_2021_2024_030_01.mart_birth_weight_outcome",
+    "file": "dashboard-review/natality_extension__mart_birth_weight_outcome.csv",
+    "snapshot_id": "5147535669944620109"
+   },
+   {
+    "product_id": "gold_test_anthropometry_2021_2024_030_01.mart_maternal_anthropometry_outcome",
+    "file": "dashboard-review/natality_anthropometry__mart_maternal_anthropometry_outcome.csv",
+    "snapshot_id": "7105698562984080581"
+   },
+   {
+    "product_id": "gold_test_country_health_030_06.dim_country_area",
+    "file": "reference/country_health__dim_country_area.csv",
+    "snapshot_id": "4686650191838272985"
+   },
+   {
+    "product_id": "gold_test_country_health_030_06.dim_health_indicator",
+    "file": "reference/country_health__dim_health_indicator.csv",
+    "snapshot_id": "8226054482397951503"
+   },
+   {
+    "product_id": "gold_test_country_health_030_06.fact_country_indicator",
+    "file": "dashboard-review/country_health__fact_country_indicator.csv",
+    "snapshot_id": "1751994436743934841"
+   },
+   {
+    "product_id": "gold_test_country_health_030_06.mart_country_health_trend",
+    "file": "dashboard-review/country_health__mart_country_health_trend.csv",
+    "snapshot_id": "7619147672260826432"
+   },
+   {
+    "product_id": "gold_test_country_health_030_06.mart_country_indicator_coverage",
+    "file": "dashboard-review/country_health__mart_country_indicator_coverage.csv",
+    "snapshot_id": "5250814249065480695"
+   },
+   {
+    "product_id": "gold_test_infant_mortality_030_03.dim_death_age_group",
+    "file": "reference/infant_mortality__dim_death_age_group.csv",
+    "snapshot_id": "7275063730956118793"
+   },
+   {
+    "product_id": "gold_test_infant_mortality_030_03.dim_infant_cause_group",
+    "file": "reference/infant_mortality__dim_infant_cause_group.csv",
+    "snapshot_id": "6787791062033735806"
+   },
+   {
+    "product_id": "gold_test_infant_mortality_030_03.mart_infant_death_trend",
+    "file": "dashboard-review/infant_mortality__mart_infant_death_trend.csv",
+    "snapshot_id": "675419856554748871"
+   },
+   {
+    "product_id": "gold_test_infant_mortality_030_03.mart_infant_death_profile",
+    "file": "restricted-small-cell-review/infant_mortality__mart_infant_death_profile.csv",
+    "snapshot_id": "3728617678169022811"
+   },
+   {
+    "product_id": "gold_test_infant_mortality_030_03.mart_infant_mortality_rate",
+    "file": "methodology-review/infant_mortality__mart_infant_mortality_rate.csv",
+    "snapshot_id": "748865993776871663"
+   },
+   {
+    "product_id": "gold_test_tpehg_signal_030_03.dim_signal_channel",
+    "file": "reference/tpehg__dim_signal_channel.csv",
+    "snapshot_id": "4345657938555487332"
+   },
+   {
+    "product_id": "tpehg_recording_coverage_summary",
+    "file": "restricted-small-cell-review/tpehg_recording_coverage_summary.csv",
+    "snapshot_id": "derived"
+   },
+   {
+    "product_id": "tpehg_channel_coverage_summary",
+    "file": "restricted-small-cell-review/tpehg_channel_coverage_summary.csv",
+    "snapshot_id": "derived"
+   },
+   {
+    "product_id": "tpehg_window_coverage_summary",
+    "file": "restricted-small-cell-review/tpehg_window_coverage_summary.csv",
+    "snapshot_id": "derived"
+   },
+   {
+    "product_id": "tpehg_overall_coverage_summary",
+    "file": "dashboard-review/tpehg_overall_coverage_summary.csv",
+    "snapshot_id": "derived"
    }
-  },
-  {
-   "product_id": "core.mart_birth_trend",
-   "publication_id": "gold_test_marts_2021_2024_01",
-   "snapshot_id": "1577082761990391575",
-   "contracts": {
-    "kpi_contract_version": "exploratory_0.1.0"
-   }
-  },
-  {
-   "product_id": "maternal.mart_maternal_risk",
-   "publication_id": "gold_test_maternal_2021_2024_01",
-   "snapshot_id": "3066056493354283186",
-   "contracts": {
-    "kpi_contract_version": "exploratory_0.1.0",
-    "factor_contract_version": "maternal_descriptive_0.1.0"
-   }
-  },
-  {
-   "product_id": "dq.mart_data_quality",
-   "publication_id": "gold_test_dq_2021_2024_01",
-   "snapshot_id": "8869597602217907275",
-   "contracts": {
-    "metric_contract_version": "dq_exploratory_0.1.0"
-   }
-  }
- ],
+  ]
+ },
  "approves": [
-  "Cohort, KPI, estimand, mẫu số, roll-up, nhóm tuổi/học vấn, nhãn nhóm thiếu, làm tròn, tiêu chí đáng chú ý, dung sai đối chiếu: D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11",
-  "Diễn giải mô tả (không nhân quả) trong insights_gold.csv cho sử dụng nội bộ"
+  "Quyết định D-01, D-02, D-03, D-04, D-05, D-06, D-07, D-08, D-09, D-10, D-11, D-12, D-13, D-14, D-15, D-16",
+  "Diễn giải mô tả trong insights.csv cho sử dụng nội bộ"
  ],
  "does_not_approve": [
-  "Public serving hoặc activation (cần M3 governance + M6 serving/suppression)",
-  "Hiện thực suppression trên dashboard (M6)",
-  "Dùng cho kiểm định, mô hình, dự báo (M5)",
-  "Foundation fact và stat_birth_analysis",
-  "Cohort lãnh thổ",
-  "Yếu tố mẹ ngoài tuổi/học vấn (D-11)"
+  "Publication, public serving, external upload (M3 + M6)",
+  "Hiện thực suppression trên serving dataset (M6)",
+  "Truy cập và dùng stat_birth_analysis, kiểm định, mô hình (M5)",
+  "Nhãn nguyên nhân tử vong UCODR130",
+  "Tỷ suất tử vong cho lãnh thổ",
+  "Diễn giải TPEHG ngoài độ phủ"
  ],
  "conditions": [
-  "Chỉ áp dụng cho đúng snapshot và contract trong scope; khác đi thì chạy lại notebook và phê duyệt lại",
-  "Mọi kiểm tra trong test_results_gold.csv phải PASS"
+  "Chỉ áp dụng cho đúng gói trong scope (manifest sha256); khác đi thì chạy lại và phê duyệt lại",
+  "Mọi kiểm tra trong test_results.csv phải PASS"
  ],
+ "supersedes": "Bản ghi M4 ngày 2026-12-10 cho gold_release_2021_2024_r1",
  "evidence": {
   "notebook": "notebooks/analytics/m4_gold_eda.ipynb",
-  "engine_version": "gold-1.0.0",
+  "engine_version": "gold-r2-1.0.0",
   "checks": {
-   "PASS": 84
-  },
-  "decisions": "docs/analytics/m4-decisions.md"
+   "PASS": 169
+  }
  }
 }

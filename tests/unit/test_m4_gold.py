@@ -1,3 +1,4 @@
+import hashlib
 import json
 
 import numpy as np
@@ -6,13 +7,9 @@ import pytest
 
 from transform.analytics import m4_gold as g
 
-CNT = ["n_births", "n_preterm", "n_known_ga", "n_missing_ga", "n_lbw", "n_known_bw", "n_missing_bw"]
 
-
-def cell(year, cohort, births, ptb, kga, lbw, kbw, **kw):
+def cell(births, ptb, kga, lbw, kbw, **kw):
     d = dict(
-        data_year=year,
-        cohort_id=cohort,
         n_births=births,
         n_preterm=ptb,
         n_known_ga=kga,
@@ -29,87 +26,39 @@ def cell(year, cohort, births, ptb, kga, lbw, kbw, **kw):
     return d
 
 
-@pytest.fixture
-def marts():
-    c = "us_all_exploratory_v1"
-    strata = [
-        cell(2021, c, 100, 10, 98, 8, 99, stratum_type="education", stratum_key="eligible:valid:3"),
-        cell(2021, c, 50, 7, 50, 6, 50, stratum_type="education", stratum_key="status:unknown"),
-        cell(2021, c, 0, 0, 0, 0, 0, stratum_type="education", stratum_key="status:not_reported"),
-    ]
-    total = cell(2021, c, 150, 17, 148, 14, 149, stratum_type="all", stratum_key="ALL")
-    rate = pd.DataFrame([total] + strata)
-    months = [
-        cell(
-            2021,
-            c,
-            150 if m == 1 else 0,
-            17 if m == 1 else 0,
-            148 if m == 1 else 0,
-            14 if m == 1 else 0,
-            149 if m == 1 else 0,
-            birth_month=m,
-        )
-        for m in range(1, 13)
-    ]
-    trend = pd.DataFrame(months)
-    mat = [dict(r, factor_name="mother_education") for r in [total] + strata]
-    for r in mat:
-        if r["stratum_type"] == "education":
-            r["stratum_type"] = "factor_value"
-    ages = [
-        cell(
-            2021,
-            c,
-            120,
-            12,
-            118,
-            10,
-            119,
-            stratum_type="factor_value",
-            stratum_key="eligible:valid:30",
-        ),
-        cell(
-            2021, c, 30, 5, 30, 4, 30, stratum_type="factor_value", stratum_key="eligible:valid:41"
-        ),
-    ]
-    mat += [dict(total, factor_name="mother_age_years")] + [
-        dict(a, factor_name="mother_age_years") for a in ages
-    ]
-    return rate, trend, pd.DataFrame(mat)
+def test_count_checks_pass_and_catch_errors():
+    df = pd.DataFrame([cell(100, 10, 98, 8, 99), cell(0, 0, 0, 0, 0)])
+    assert all(r["ok"] for r in g.count_checks("x", df, ["ptb", "lbw"]))
+    df.loc[0, "ptb_pct"] = 50.0
+    df.loc[0, "n_missing_bw"] = 5
+    bad = {r["check_id"] for r in g.count_checks("x", df, ["ptb", "lbw"]) if not r["ok"]}
+    assert bad == {"CT-02", "CT-03"}
 
 
-def test_invariants_pass_on_consistent_fixture(marts):
-    res = g.invariants(*marts)
-    assert all(r["ok"] for r in res), [r for r in res if not r["ok"]]
-
-
-def test_invariants_catch_broken_rollup_and_rate(marts):
-    rate, trend, mat = marts
-    rate.loc[1, "n_preterm"] += 1  # strata khong con cong ra total, rate luu sai
-    trend.loc[0, "ptb_pct"] = 99.0
-    bad = {r["check_id"] for r in g.invariants(rate, trend, mat) if not r["ok"]}
-    assert {"CT-03", "CT-06"} <= bad
-
-
-def test_rate_null_when_no_known_and_zero_when_no_event():
-    df = pd.DataFrame([cell(2021, "x", 5, 0, 0, 0, 5)])
-    r = g.add_rate(df, "ptb").iloc[0]
-    assert np.isnan(r.rate_pct) and np.isnan(r.ci_low)
-    r = g.add_rate(df, "lbw").iloc[0]
-    assert r.rate_pct == 0 and r.ci_low == 0
+def test_totals_match():
+    total = pd.DataFrame([cell(150, 17, 148, 14, 149, data_year=2021)])
+    parts = pd.DataFrame(
+        [cell(100, 10, 98, 8, 99, data_year=2021), cell(50, 7, 50, 6, 50, data_year=2021)]
+    )
+    assert g.totals_match("t", total, parts, ["data_year"])["ok"]
+    parts.loc[1, "n_preterm"] = 8
+    assert not g.totals_match("t", total, parts, ["data_year"])["ok"]
 
 
 def test_rollup_is_sum_not_average():
-    df = pd.DataFrame(
-        [cell(2021, "x", 10, 1, 10, 0, 10, k="a"), cell(2021, "x", 1000, 300, 1000, 0, 1000, k="a")]
-    )
+    df = pd.DataFrame([cell(10, 1, 10, 0, 10, k="a"), cell(1000, 300, 1000, 0, 1000, k="a")])
     r = g.rollup(df, ["k"], "ptb").iloc[0]
-    assert r.numerator == 301 and r.denominator == 1010
-    assert r.rate_pct == pytest.approx(100 * 301 / 1010)  # AVG(rate) se ra 20%
+    assert (r.numerator, r.denominator) == (301, 1010)
+    assert r.rate_pct == pytest.approx(100 * 301 / 1010)
 
 
-def test_age_group_boundaries():
+def test_rate_null_when_no_known_and_zero_when_no_event():
+    df = pd.DataFrame([cell(5, 0, 0, 0, 5)])
+    assert np.isnan(g.add_rate(df, "ptb").iloc[0].rate_pct)
+    assert g.add_rate(df, "lbw").iloc[0].rate_pct == 0
+
+
+def test_group_mappings():
     assert [g.age_group(a) for a in (12, 19, 20, 24, 25, 39, 40, 50)] == [
         "<20",
         "<20",
@@ -120,7 +69,20 @@ def test_age_group_boundaries():
         "40+",
         "40+",
     ]
-    assert g.age_group(None) is None
+    assert [g.pnc_group(m) for m in (0, 1, 3, 4, 6, 7, 10)] == [
+        "Không khám",
+        "Quý 1",
+        "Quý 1",
+        "Quý 2",
+        "Quý 2",
+        "Quý 3",
+        "Quý 3",
+    ]
+    assert g.group_value("mother_education", "2") == "Dưới THPT"
+    assert g.group_value("plurality", "4") == "Sinh ba trở lên"
+    assert g.group_value("smoked_during_pregnancy", "true") == "Có"
+    assert g.group_value("prepregnancy_bmi_recode6", 2.0) == "2"
+    assert g.group_value("payment_source", None) is None
 
 
 def test_wilson_and_compare():
@@ -131,81 +93,86 @@ def test_wilson_and_compare():
     assert e["rr_low"] < 2 < e["rr_high"] and e["rd_low_pp"] < 10 < e["rd_high_pp"]
 
 
-def test_vs_reference_has_rr_one_for_reference():
-    df = g.add_rate(
-        pd.DataFrame(
-            [
-                cell(2021, "x", 100, 20, 100, 0, 100, grp="a"),
-                cell(2021, "x", 100, 10, 100, 0, 100, grp="ref"),
-            ]
-        ),
-        "ptb",
+def test_vs_reference_and_consistency():
+    rows = []
+    for y in (2021, 2022):
+        rows += [
+            cell(100, 20, 100, 0, 100, grp="a", data_year=y),
+            cell(100, 10, 100, 0, 100, grp="ref", data_year=y),
+        ]
+    df = g.add_rate(pd.DataFrame(rows), "ptb")
+    out = g.vs_reference(df, "grp", "ref")
+    assert out[out.grp == "ref"].rr.eq(1).all() and out[out.grp == "a"].excess_cases.eq(10).all()
+    big = out.assign(
+        rd_low_pp=np.where(out.grp == "a", 1.0, -1.0), rd_high_pp=np.where(out.grp == "a", 2.0, 1.0)
     )
-    out = g.vs_reference(df, "grp", "ref").set_index("grp")
-    assert out.loc["ref", "rr"] == pytest.approx(1) and out.loc[
-        "a", "excess_cases"
-    ] == pytest.approx(10)
+    assert g.consistency(big, ["grp"], 2022).to_dict() == {"a": 2, "ref": 0}
 
 
-def test_suppression_primary_and_complementary():
+def test_suppression_primary_complementary_and_mask():
     df = pd.DataFrame(
         [
-            cell(2021, "x", 500, 50, 500, 40, 500, k=1),
-            cell(2021, "x", 8, 1, 8, 1, 8, k=2),
-            cell(2021, "x", 300, 30, 300, 20, 300, k=3),
-            cell(2021, "x", 0, 0, 0, 0, 0, k=4),
+            cell(500, 50, 500, 40, 500, k=1),
+            cell(8, 1, 8, 1, 8, k=2),
+            cell(300, 30, 300, 20, 300, k=3),
+            cell(0, 0, 0, 0, 0, k=4),
         ]
     )
-    p = g.primary_suppression(df, 10)
-    assert p.tolist() == [False, True, False, False]  # structural zero khong bi che
-    c = g.complementary_suppression(df, p, ["data_year"])
-    assert c.tolist() == [False, False, True, False]  # che them o nho nhat con lai
+    p = g.primary_suppression(df, threshold=10)
+    assert p.tolist() == [False, True, False, False]
+    c = g.complementary_suppression(df.assign(s=1), p, ["s"])
+    assert c.tolist() == [False, False, True, False]
+    m = g.mask_small(df, p | c, ["n_births", "ptb_pct"])
+    assert m.n_births.isna().tolist() == [False, True, True, False] and m.suppressed.sum() == 2
+    vl = pd.DataFrame([cell(500, 50, 500, 40, 500, n_vlbw=3)])
+    assert g.primary_suppression(vl, pairs=[("n_vlbw", "n_known_bw")]).tolist() == [True]
 
 
-def test_load_gold_checks_hash_rows_columns(tmp_path):
-    csv = tmp_path / "aggregates" / "mart_birth_trend.csv"
-    csv.parent.mkdir()
-    csv.write_text("data_year,n_births,is_structural_zero,note\n2021,5,false,\\N\n")
-    spec = {
-        "row_count": 1,
-        "columns": ["data_year", "n_births", "is_structural_zero", "note"],
-        "sha256": g.sha256(csv),
-        "column_types": [
-            {"name": "data_year", "trino_type": "integer"},
-            {"name": "n_births", "trino_type": "bigint"},
-            {"name": "is_structural_zero", "trino_type": "boolean"},
-            {"name": "note", "trino_type": "varchar"},
-        ],
+def _package(tmp_path, rows):
+    root = tmp_path / "pkg"
+    (root / "dashboard-review").mkdir(parents=True)
+    csv = root / "dashboard-review" / "natality_core__mart_birth_trend.csv"
+    csv.write_text("data_year,n_births,is_structural_zero,note\n" + rows, encoding="utf-8")
+    cols = [
+        {"name": "data_year", "type": "integer"},
+        {"name": "n_births", "type": "bigint"},
+        {"name": "is_structural_zero", "type": "boolean"},
+        {"name": "note", "type": "varchar"},
+    ]
+    sha = hashlib.sha256(csv.read_bytes()).hexdigest()
+    path = "dashboard-review/natality_core__mart_birth_trend.csv"
+    (root / "release-manifest.json").write_text(json.dumps({"release_id": "r"}), encoding="utf-8")
+    rel_sha = hashlib.sha256((root / "release-manifest.json").read_bytes()).hexdigest()
+    man = {
+        "package_id": "p",
+        "file_count": 1,
+        "total_rows": 1,
+        "source_release_manifest_sha256": rel_sha,
+        "files": [{"path": path, "row_count": 1, "sha256": sha, "columns": cols}],
     }
-    (tmp_path / "manifest.json").write_text(
-        json.dumps({"files": {"aggregates/mart_birth_trend.csv": spec}})
+    (root / "manifest.json").write_text(json.dumps(man), encoding="utf-8")
+    (root / "column-dictionary.json").write_text(
+        json.dumps({path: {"columns": cols}}), encoding="utf-8"
     )
-    marts, _, checks = g.load_gold(tmp_path / "manifest.json")
+    (root / "SHA256SUMS").write_text(f"{sha}  {path}\n", encoding="utf-8")
+    return root, csv
+
+
+def test_verify_package_load_and_scope(tmp_path):
+    root, csv = _package(tmp_path, "2021,5,false,\\N\n")
+    manifest, release, checks = g.verify_package(root)
     assert all(c["ok"] for c in checks)
-    df = marts["mart_birth_trend"]
-    assert df.n_births.iloc[0] == 5 and not bool(df.is_structural_zero.iloc[0])
-    assert df.note.iloc[0] is None
-    csv.write_text(csv.read_text() + "2022,6,false,x\n")
-    _, _, checks = g.load_gold(tmp_path / "manifest.json")
-    assert {c["check_id"] for c in checks if not c["ok"]} == {"IN-02", "IN-03"}
-
-
-def test_scope_checks_flag_other_snapshot_or_contract():
-    files, marts = {}, {}
-    for name, sc in g.APPROVED_SCOPE.items():
-        files[f"aggregates/{name}.csv"] = {"snapshot_id": int(sc["snapshot_id"])}
-        marts[name] = pd.DataFrame(
-            {
-                "publication_id": [sc["publication_id"]],
-                **{c: [v] for c, v in sc["contracts"].items()},
-            }
-        )
-    assert all(r["ok"] for r in g.scope_checks({"files": files}, marts))
-    files["aggregates/mart_birth_trend.csv"]["snapshot_id"] = 1
-    marts["mart_maternal_risk"]["factor_contract_version"] = "maternal_descriptive_0.2.0"
-    bad = {
-        (r["check_id"], r["desc"].split(":")[0])
-        for r in g.scope_checks({"files": files}, marts)
-        if not r["ok"]
-    }
-    assert bad == {("SC-01", "mart_birth_trend"), ("SC-03", "mart_maternal_risk")}
+    df = g.load_table(root, manifest, "mart_birth_trend")
+    assert (
+        df.n_births.iloc[0] == 5
+        and not bool(df.is_structural_zero.iloc[0])
+        and df.note.iloc[0] is None
+    )
+    sc = g.scope_checks(root, manifest, release)
+    assert [c["ok"] for c in sc if c["check_id"] == "SC-01"] == [
+        False
+    ] * 4  # not the approved package
+    assert [c["ok"] for c in sc if c["check_id"] == "SC-02"] == [True]
+    csv.write_text(csv.read_text(encoding="utf-8") + "2022,6,false,x\n", encoding="utf-8")
+    _, _, checks = g.verify_package(root)
+    assert {c["check_id"] for c in checks if not c["ok"]} == {"IN-01", "IN-03", "IN-04"}
