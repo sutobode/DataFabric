@@ -2,7 +2,7 @@
 
 ## Access và product identity
 
-`stat_birth_analysis` thuộc release logic nhưng **không nằm trong package CSV**. Trạng thái export là `PENDING_AUTHORIZATION_NOT_EXPORTED`. Chỉ dùng live Iceberg table sau khi chủ dữ liệu cấp quyền record-level riêng:
+`stat_birth_analysis` không nằm trong package aggregate CSV. Data owner `Nguyễn Quốc Hùng` đã cấp scoped approval riêng cho Member 5, mục đích phân tích thống kê học thuật nội bộ, đúng release/product/snapshot dưới đây. Approval sidecar tham chiếu SHA-256 của immutable R2 manifest; frozen manifest không bị sửa và không sản phẩm nào khác được duyệt.
 
 ```text
 lakehouse.gold_test_stat_2021_2024_030_01.stat_birth_analysis
@@ -10,6 +10,24 @@ snapshot 6944030615284677996
 14.681.046 birth records
 contract birth_analysis_0.1.0
 ```
+
+Package đã export và validation PASS tại:
+
+```text
+C:\DataFabricPackages\gold_release_030_r2_statistics
+```
+
+| File | Rows | Size bytes |
+|---|---:|---:|
+| `stat_birth_analysis_2021.parquet` | 3.693.386 | 272.676.864 |
+| `stat_birth_analysis_2022.parquet` | 3.699.040 | 273.425.015 |
+| `stat_birth_analysis_2023.parquet` | 3.627.522 | 268.103.239 |
+| `stat_birth_analysis_2024.parquet` | 3.661.098 | 270.727.210 |
+| **Tổng** | **14.681.046** | **1.084.932.328** |
+
+Bốn file dùng Parquet Zstandard, giữ nguyên 36 cột/source types, NULL, statuses và lineage từ snapshot. `manifest.json` ghi schema/count/size/SHA-256; `SHA256SUMS` phủ bốn Parquet, README và manifest. Independent validation và no-overwrite retry đều PASS.
+
+Authorization hiện là **local-only**. Google Drive restricted distribution, external upload, public link, publication và public serving đều `NOT_APPROVED`; không tải package lên Drive cho tới khi có approval bổ sung rõ ràng. Release manifest vẫn `PREPARED_UNPUBLISHED`, product policy trong frozen manifest vẫn `PENDING_AUTHORIZATION` vì approval scoped được lưu sidecar, không mutation manifest.
 
 Package cũng không chứa `fact_birth_outcome`, `fact_infant_death`, TPEHG record/sample rows hoặc các partial tables. Không dùng aggregate CSV để tái tạo microdata, không xuất record-level data vào Git, shared dashboard hoặc kênh công khai.
 
@@ -53,4 +71,4 @@ Grain là birth record, không phải unique mother/patient. Không có mother i
 
 Phân tích hồi cứu `logit_age_education_v1` chỉ dùng tuổi mẹ và học vấn, được mô tả tại `notebooks/ml/README.md`. Kết quả này không thay đổi trạng thái release: `prediction_ready=FALSE`, `split_policy_status=OPEN_M5`, public serving FALSE. Không xem AUC/OR hiện có là phê duyệt mô hình hoặc khuyến nghị lâm sàng.
 
-Schema chi tiết và cảnh báo cũ vẫn có tại [Phase 3D handoff](../phase3d-member5-handoff.md). Mọi export record-level mới cần authorization riêng, manifest/checksum mới và nơi lưu ngoài repo.
+Schema chi tiết và cảnh báo cũ vẫn có tại [Phase 3D handoff](../phase3d-member5-handoff.md). Mọi export record-level mới, recipient mới hoặc quyền phân phối mới cần authorization riêng; package hiện tại không cấp quyền cho sản phẩm hay người nhận khác.

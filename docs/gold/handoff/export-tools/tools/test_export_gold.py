@@ -1,3 +1,5 @@
+import hashlib
+import json
 import unittest
 from datetime import datetime
 from decimal import Decimal
@@ -243,6 +245,66 @@ class ExportGoldTests(unittest.TestCase):
 
         self.assertEqual(export_gold.run_export(args), 0)
         export_package.assert_called_once_with(Path("release.json"), Path("packages"))
+
+    def test_r2_statistical_authorization_is_scoped_to_manifest_hash(self) -> None:
+        release = {
+            "release_id": export_gold.R2_RELEASE_ID,
+            "status": "PREPARED_UNPUBLISHED",
+            "products": [
+                {
+                    "product_id": export_gold.R2_STAT_PRODUCT_ID,
+                    "snapshot_id": export_gold.R2_STAT_SNAPSHOT_ID,
+                    "rows": 14_681_046,
+                    "contract": export_gold.R2_STAT_CONTRACT,
+                    "privacy_class": "M5_RESTRICTED_RECORD_LEVEL",
+                    "export_policy": "PENDING_AUTHORIZATION",
+                    "schema": [{"name": "data_year", "type": "integer"}],
+                }
+            ],
+        }
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            release_path = root / "release.json"
+            release_path.write_text(json.dumps(release), encoding="utf-8")
+            approval = {
+                "status": "APPROVED",
+                "approver": {"role": "data_owner", "identity": "owner"},
+                "scope": {
+                    "release_id": export_gold.R2_RELEASE_ID,
+                    "release_manifest_sha256": hashlib.sha256(
+                        release_path.read_bytes()
+                    ).hexdigest(),
+                    "product_id": export_gold.R2_STAT_PRODUCT_ID,
+                    "snapshot_id": export_gold.R2_STAT_SNAPSHOT_ID,
+                    "contract": export_gold.R2_STAT_CONTRACT,
+                    "recipient": "Member 5",
+                    "purpose": "internal academic statistical analysis",
+                    "allowed_years": [2021, 2022, 2023, 2024],
+                    "allowed_output": "local_restricted_package_only",
+                },
+                "distribution": {
+                    "local_package_creation": "APPROVED",
+                    "google_drive_restricted": "NOT_APPROVED",
+                    "external_upload": "NOT_APPROVED",
+                    "public_link": "PROHIBITED",
+                },
+            }
+            approval_path = root / "approval.json"
+            approval_path.write_text(json.dumps(approval), encoding="utf-8")
+
+            export_gold.load_r2_statistical_authorization(release_path, approval_path)
+            approval["scope"]["release_manifest_sha256"] = "0" * 64
+            approval_path.write_text(json.dumps(approval), encoding="utf-8")
+            with self.assertRaises(export_gold.ExportError):
+                export_gold.load_r2_statistical_authorization(release_path, approval_path)
+
+    def test_r2_statistical_export_refuses_existing_package(self) -> None:
+        with TemporaryDirectory() as directory:
+            output = Path(directory)
+            with self.assertRaises(export_gold.ExportError):
+                export_gold.export_r2_statistical_package(
+                    Path("release.json"), Path("approval.json"), output
+                )
 
 
 if __name__ == "__main__":

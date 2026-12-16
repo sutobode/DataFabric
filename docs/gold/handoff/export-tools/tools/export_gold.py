@@ -24,6 +24,16 @@ EXTENSION_README_SOURCE = Path(__file__).resolve().parent.parent / "extension-RE
 BATCH_SIZE = 5_000
 TRINO_CATALOG = "lakehouse"
 MANIFEST_VERSION = 1
+R2_RELEASE_ID = "gold_release_030_r2"
+R2_STAT_PRODUCT_ID = "gold_test_stat_2021_2024_030_01.stat_birth_analysis"
+R2_STAT_SNAPSHOT_ID = 6944030615284677996
+R2_STAT_CONTRACT = "birth_analysis_0.1.0"
+R2_STAT_YEAR_COUNTS = (
+    (2021, 3_693_386),
+    (2022, 3_699_040),
+    (2023, 3_627_522),
+    (2024, 3_661_098),
+)
 
 
 @dataclass(frozen=True)
@@ -928,6 +938,250 @@ def write_manifest(path: Path, manifest: dict[str, Any]) -> None:
             temp_path.unlink()
 
 
+def load_r2_statistical_authorization(
+    release_manifest_path: Path, approval_path: Path
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    release_bytes = release_manifest_path.read_bytes()
+    release = json.loads(release_bytes)
+    approval = json.loads(approval_path.read_text(encoding="utf-8"))
+    release_sha = hashlib.sha256(release_bytes).hexdigest()
+    products = {
+        item.get("product_id"): item
+        for item in release.get("products", [])
+        if isinstance(item, dict)
+    }
+    product = products.get(R2_STAT_PRODUCT_ID)
+    scope = approval.get("scope", {})
+    distribution = approval.get("distribution", {})
+    if (
+        release.get("release_id") != R2_RELEASE_ID
+        or release.get("status") != "PREPARED_UNPUBLISHED"
+        or not isinstance(product, dict)
+        or product.get("snapshot_id") != R2_STAT_SNAPSHOT_ID
+        or product.get("rows") != sum(count for _, count in R2_STAT_YEAR_COUNTS)
+        or product.get("contract") != R2_STAT_CONTRACT
+        or product.get("privacy_class") != "M5_RESTRICTED_RECORD_LEVEL"
+        or product.get("export_policy") != "PENDING_AUTHORIZATION"
+    ):
+        raise ExportError("R2 statistical release contract mismatch.")
+    if (
+        approval.get("status") != "APPROVED"
+        or approval.get("approver", {}).get("role") != "data_owner"
+        or not approval.get("approver", {}).get("identity")
+        or scope.get("release_id") != R2_RELEASE_ID
+        or scope.get("release_manifest_sha256") != release_sha
+        or scope.get("product_id") != R2_STAT_PRODUCT_ID
+        or scope.get("snapshot_id") != R2_STAT_SNAPSHOT_ID
+        or scope.get("contract") != R2_STAT_CONTRACT
+        or scope.get("recipient") != "Member 5"
+        or scope.get("purpose") != "internal academic statistical analysis"
+        or scope.get("allowed_years") != [2021, 2022, 2023, 2024]
+        or scope.get("allowed_output") != "local_restricted_package_only"
+        or distribution.get("local_package_creation") != "APPROVED"
+        or distribution.get("google_drive_restricted") != "NOT_APPROVED"
+        or distribution.get("external_upload") != "NOT_APPROVED"
+        or distribution.get("public_link") != "PROHIBITED"
+    ):
+        raise ExportError("Scoped data-owner authorization is missing or does not match R2.")
+    return release, product, approval
+
+
+def r2_statistical_spec(product: dict[str, Any]) -> TableSpec:
+    return TableSpec(
+        key="r2_stat_birth_analysis",
+        table="gold_test_stat_2021_2024_030_01.stat_birth_analysis",
+        snapshot_id=R2_STAT_SNAPSHOT_ID,
+        expected_rows=sum(count for _, count in R2_STAT_YEAR_COUNTS),
+        columns=tuple(column["name"] for column in product["schema"]),
+        output_directory="",
+        output_name="stat_birth_analysis",
+        format="parquet",
+        year_counts=R2_STAT_YEAR_COUNTS,
+    )
+
+
+def write_r2_statistical_support_files(
+    output_root: Path,
+    manifest: dict[str, Any],
+    approval: dict[str, Any],
+) -> None:
+    readme = f"""# Gold Release R2 statistical package - Member 5
+
+Status: restricted local package for internal academic statistical analysis only.
+
+- Release: `{R2_RELEASE_ID}`
+- Product: `{R2_STAT_PRODUCT_ID}`
+- Snapshot: `{R2_STAT_SNAPSHOT_ID}`
+- Contract: `{R2_STAT_CONTRACT}`
+- Recipient: Member 5
+- Approver: {approval['approver']['identity']} (data owner)
+- Years: 2021-2024 only; no 2025 data
+- Format: Parquet with Zstandard compression; source schema/types/nulls/statuses/lineage preserved
+
+## Restrictions
+
+Record-level NCHS public-use data. Internal authorized use only. Re-identification and linkage to identifiable data are prohibited. Google Drive distribution, external upload, public links, publication and public serving are not approved by this authorization. Do not use this package as a prediction-ready feature set.
+
+## Modelling limitations
+
+`prediction_ready` remains false; prediction timing and split policy remain open. `data_year` is not a feature timestamp. Define index time, horizon, estimand, missingness and a feature allowlist before modelling. Avoid leakage from gestational age, birth weight, outcome masks/status/methods and post-outcome fields. The 2024 data has already been used for EDA and is not a blind holdout.
+
+Verify `SHA256SUMS` before use. `manifest.json` contains the exact source schema, annual row counts, file sizes and checksums.
+"""
+    readme_path = output_root / "README.md"
+    with readme_path.open("x", encoding="utf-8", newline="\n") as stream:
+        stream.write(readme)
+    manifest_path = output_root / "manifest.json"
+    write_manifest(manifest_path, manifest)
+    checksum_paths = sorted(Path(path) for path in manifest["files"])
+    checksum_paths.extend([Path("README.md"), Path("manifest.json")])
+    lines = [
+        f"{sha256_file(output_root / path)}  {str(path).replace(chr(92), '/')}"
+        for path in checksum_paths
+    ]
+    with (output_root / "SHA256SUMS").open("x", encoding="ascii", newline="\n") as stream:
+        stream.write("\n".join(lines) + "\n")
+
+
+def validate_r2_statistical_package(output_root: Path) -> dict[str, Any]:
+    import pyarrow.parquet as parquet
+
+    manifest = json.loads((output_root / "manifest.json").read_text(encoding="utf-8"))
+    if (
+        manifest.get("status") != "COMPLETE_RESTRICTED_LOCAL"
+        or manifest.get("release_id") != R2_RELEASE_ID
+        or manifest.get("product_id") != R2_STAT_PRODUCT_ID
+        or len(manifest.get("files", {})) != 4
+    ):
+        raise ExportError("R2 statistical package manifest contract mismatch.")
+    expected_names = {
+        f"stat_birth_analysis_{year}.parquet" for year, _ in R2_STAT_YEAR_COUNTS
+    }
+    if set(manifest["files"]) != expected_names:
+        raise ExportError("R2 statistical package file set mismatch.")
+    total_rows = 0
+    total_size = 0
+    for relative, entry in manifest["files"].items():
+        path = output_root / relative
+        parquet_file = parquet.ParquetFile(path)
+        if (
+            parquet_file.metadata.num_rows != entry["row_count"]
+            or parquet_file.schema_arrow.names != entry["columns"]
+            or path.stat().st_size != entry["size_bytes"]
+            or sha256_file(path) != entry["sha256"]
+        ):
+            raise ExportError(f"R2 statistical file validation failed: {relative}.")
+        compressions = {
+            parquet_file.metadata.row_group(group).column(column).compression
+            for group in range(parquet_file.metadata.num_row_groups)
+            for column in range(parquet_file.metadata.num_columns)
+        }
+        if compressions != {"ZSTD"}:
+            raise ExportError(f"Unexpected Parquet compression: {relative}.")
+        total_rows += entry["row_count"]
+        total_size += entry["size_bytes"]
+    checksum_lines = (output_root / "SHA256SUMS").read_text(encoding="ascii").splitlines()
+    if len(checksum_lines) != 6:
+        raise ExportError("SHA256SUMS must cover four Parquet files, README and manifest.")
+    for line in checksum_lines:
+        digest, relative = line.split("  ", 1)
+        if sha256_file(output_root / relative) != digest:
+            raise ExportError(f"Package checksum mismatch: {relative}.")
+    if total_rows != 14_681_046:
+        raise ExportError("R2 statistical total row count mismatch.")
+    return {
+        "status": "PASS",
+        "files": 4,
+        "rows": total_rows,
+        "size_bytes": total_size,
+        "checksums": 6,
+        "compression": "ZSTD",
+    }
+
+
+def export_r2_statistical_package(
+    release_manifest_path: Path, approval_path: Path, output_root: Path
+) -> dict[str, Any]:
+    global OUTPUT_ROOT
+
+    if output_root.exists():
+        raise ExportError(f"R2 statistical package already exists: {output_root}")
+    release, product, approval = load_r2_statistical_authorization(
+        release_manifest_path, approval_path
+    )
+    spec = r2_statistical_spec(product)
+    config = trino_configuration()
+    connection = connect_trino(config)
+    try:
+        validated = validate_source(connection, spec)
+        release_schema = [
+            {"name": column["name"], "trino_type": column["type"]}
+            for column in product["schema"]
+        ]
+        if validated["columns"] != release_schema:
+            raise ExportError("Live R2 statistical schema differs from the release manifest.")
+        observed_years = {
+            int(year): int(count) for year, count in validated["year_counts"].items()
+        }
+        if observed_years != dict(R2_STAT_YEAR_COUNTS):
+            raise ExportError("R2 statistical annual source counts changed.")
+        output_root.mkdir(exist_ok=False)
+        OUTPUT_ROOT = output_root
+        manifest_path = output_root / "manifest.json"
+        manifest = {
+            "manifest_version": "1.0.0",
+            "package_id": "gold_release_030_r2_statistics",
+            "status": "EXPORTING_RESTRICTED_LOCAL",
+            "created_at_utc": utc_now(),
+            "release_id": R2_RELEASE_ID,
+            "release_manifest_sha256": sha256_file(release_manifest_path),
+            "product_id": R2_STAT_PRODUCT_ID,
+            "source_table": spec.qualified_name,
+            "snapshot_id": R2_STAT_SNAPSHOT_ID,
+            "contract": R2_STAT_CONTRACT,
+            "recipient": "Member 5",
+            "purpose": "internal academic statistical analysis",
+            "privacy_class": "M5_RESTRICTED_RECORD_LEVEL",
+            "distribution": "LOCAL_ONLY_GOOGLE_DRIVE_NOT_APPROVED",
+            "publication_activated": False,
+            "public_serving_approved": False,
+            "prediction_ready": False,
+            "authorization": {
+                "approval_id": approval["approval_id"],
+                "approval_sha256": sha256_file(approval_path),
+                "approver_identity": approval["approver"]["identity"],
+                "approver_role": approval["approver"]["role"],
+                "approved_at_utc": approval["approved_at_utc"],
+            },
+            "source_schema": validated["columns"],
+            "annual_row_counts": observed_years,
+            "total_rows": spec.expected_rows,
+            "compression": "zstd",
+            "files": {},
+        }
+        write_manifest(manifest_path, manifest)
+        for year, expected_rows in R2_STAT_YEAR_COUNTS:
+            add_verified_file(
+                connection,
+                manifest,
+                manifest_path,
+                spec,
+                year,
+                expected_rows,
+                f"stat_birth_analysis_{year}.parquet",
+                validated["columns"],
+            )
+        manifest["status"] = "COMPLETE_RESTRICTED_LOCAL"
+        manifest["completed_at_utc"] = utc_now()
+        manifest["total_size_bytes"] = sum(
+            entry["size_bytes"] for entry in manifest["files"].values()
+        )
+        write_r2_statistical_support_files(output_root, manifest, approval)
+    finally:
+        connection.close()
+    return validate_r2_statistical_package(output_root)
+
+
 def copy_file_exclusive(source: Path, target: Path) -> None:
     if not source.is_file():
         raise ExportError(f"Required source artifact is unavailable: {source.name}.")
@@ -1295,8 +1549,14 @@ def make_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="export consolidated unpublished r2 through transform.jobs.gold_release_r2",
     )
+    mode.add_argument(
+        "--r2-statistics",
+        action="store_true",
+        help="export the scoped R2 Member 5 statistical Parquet package",
+    )
     parser.add_argument("--r2-release-manifest", type=Path)
     parser.add_argument("--r2-output-root", type=Path)
+    parser.add_argument("--r2-approval", type=Path)
     return parser
 
 
@@ -1414,6 +1674,26 @@ def run_preflight(
 
 def run_export(args: argparse.Namespace) -> int:
     global OUTPUT_ROOT
+    if args.r2_statistics:
+        if (
+            args.r2_release_manifest is None
+            or args.r2_approval is None
+            or args.r2_output_root is None
+        ):
+            print(
+                "Export blocked: R2 statistics requires manifest, approval and output root.",
+                file=sys.stderr,
+            )
+            return 2
+        try:
+            result = export_r2_statistical_package(
+                args.r2_release_manifest, args.r2_approval, args.r2_output_root
+            )
+        except Exception as exc:
+            print(f"R2 statistics blocked: {type(exc).__name__}: {exc}", file=sys.stderr)
+            return 1
+        print(json.dumps(result, sort_keys=True))
+        return 0
     if args.r2_internal:
         if args.r2_release_manifest is None or args.r2_output_root is None:
             print(
