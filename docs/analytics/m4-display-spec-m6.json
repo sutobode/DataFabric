@@ -1,27 +1,10 @@
 {
- "source_publications": [
-  {
-   "mart": "mart_ptb_lbw_rate",
-   "publication_id": "gold_test_marts_2021_2024_01",
-   "snapshot_id": "9065534424054956328"
-  },
-  {
-   "mart": "mart_birth_trend",
-   "publication_id": "gold_test_marts_2021_2024_01",
-   "snapshot_id": "1577082761990391575"
-  },
-  {
-   "mart": "mart_maternal_risk",
-   "publication_id": "gold_test_maternal_2021_2024_01",
-   "snapshot_id": "3066056493354283186"
-  },
-  {
-   "mart": "mart_data_quality",
-   "publication_id": "gold_test_dq_2021_2024_01",
-   "snapshot_id": "8869597602217907275"
-  }
- ],
- "status": "internal only: is_safe_for_public_serving = FALSE; M4 business decisions APPROVED (M4, 2026-12-10); M6 serving/suppression và M3 publication vẫn OPEN",
+ "source": {
+  "package_id": "gold_release_030_r2",
+  "manifest_sha256": "c8fbd99263c8f9f4e89d239030c9c5122898c4b1851ea83c96031dd5d02b210d",
+  "release_id": "gold_release_030_r2"
+ },
+ "status": "internal only; M4 decisions APPROVED (M4, 2026-12-16); suppression (M6) and publication (M3) OPEN",
  "default_cohort": "us_all_exploratory_v1",
  "comparison_cohort": "us_singleton_exploratory_v1",
  "cohort_labels": {
@@ -31,7 +14,7 @@
  },
  "kpis": {
   "ptb": {
-   "label_vi": "Sinh non (<37 tuần, OE)",
+   "label_vi": "Sinh non (<37 tuần)",
    "numerator": "n_preterm",
    "denominator": "n_known_ga",
    "missing": "n_missing_ga",
@@ -39,127 +22,279 @@
    "decimals": 2
   },
   "lbw": {
-   "label_vi": "Nhẹ cân (<2500 g)",
+   "label_vi": "Nhẹ cân (<2.500 g)",
    "numerator": "n_lbw",
+   "denominator": "n_known_bw",
+   "missing": "n_missing_bw",
+   "unit": "%",
+   "decimals": 2
+  },
+  "vlbw": {
+   "label_vi": "Rất nhẹ cân (<1.500 g)",
+   "numerator": "n_vlbw",
+   "denominator": "n_known_bw",
+   "missing": "n_missing_bw",
+   "unit": "%",
+   "decimals": 2
+  },
+  "elbw": {
+   "label_vi": "Cực nhẹ cân (<1.000 g)",
+   "numerator": "n_elbw",
    "denominator": "n_known_bw",
    "missing": "n_missing_bw",
    "unit": "%",
    "decimals": 2
   }
  },
+ "infant_mortality": {
+  "unit": "‰ (per 1,000 live births)",
+  "decimals": 2,
+  "numerator": "weighted_period_death_estimate (RECWT)",
+  "denominator": "live_birth_denominator",
+  "label": "Tỷ suất giai đoạn (period), không phải theo đoàn hệ sinh",
+  "hide": [
+   "cause_recode_130 views",
+   "territory rates"
+  ]
+ },
+ "factors": {
+  "mother_age_years": {
+   "label": "Tuổi mẹ",
+   "ref": "25-29",
+   "order": [
+    "<20",
+    "20-24",
+    "25-29",
+    "30-34",
+    "35-39",
+    "40+"
+   ]
+  },
+  "mother_education": {
+   "label": "Học vấn mẹ",
+   "ref": "Cử nhân trở lên",
+   "order": [
+    "Dưới THPT",
+    "THPT / GED",
+    "CĐ/ĐH chưa bằng / associate",
+    "Cử nhân trở lên"
+   ],
+   "values": {
+    "1": "Dưới THPT",
+    "2": "Dưới THPT",
+    "3": "THPT / GED",
+    "4": "CĐ/ĐH chưa bằng / associate",
+    "5": "CĐ/ĐH chưa bằng / associate",
+    "6": "Cử nhân trở lên",
+    "7": "Cử nhân trở lên",
+    "8": "Cử nhân trở lên"
+   }
+  },
+  "smoked_during_pregnancy": {
+   "label": "Hút thuốc khi mang thai",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "prior_preterm_birth": {
+   "label": "Tiền sử sinh non",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "prepregnancy_diabetes": {
+   "label": "Tiểu đường trước thai kỳ",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "gestational_diabetes": {
+   "label": "Tiểu đường thai kỳ",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "prepregnancy_hypertension": {
+   "label": "Tăng huyết áp trước thai kỳ",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "gestational_hypertension": {
+   "label": "Tăng huyết áp thai kỳ",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "eclampsia": {
+   "label": "Sản giật",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "prior_cesarean": {
+   "label": "Từng mổ lấy thai",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "infertility_treatment": {
+   "label": "Điều trị vô sinh",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "wic": {
+   "label": "Nhận trợ cấp WIC",
+   "ref": "Không",
+   "values": {
+    "false": "Không",
+    "true": "Có"
+   }
+  },
+  "marital_status": {
+   "label": "Tình trạng hôn nhân",
+   "ref": "Đã kết hôn",
+   "values": {
+    "married": "Đã kết hôn",
+    "unmarried": "Chưa kết hôn"
+   }
+  },
+  "payment_source": {
+   "label": "Nguồn chi trả",
+   "ref": "Bảo hiểm tư",
+   "order": [
+    "Medicaid",
+    "Bảo hiểm tư",
+    "Tự chi trả",
+    "Khác"
+   ],
+   "values": {
+    "1": "Medicaid",
+    "2": "Bảo hiểm tư",
+    "3": "Tự chi trả",
+    "4": "Khác"
+   }
+  },
+  "mother_race_hispanic": {
+   "label": "Chủng tộc / gốc Hispanic của mẹ",
+   "ref": "Da trắng không Hispanic",
+   "order": [
+    "Da trắng không Hispanic",
+    "Da đen không Hispanic",
+    "Thổ dân Mỹ/Alaska không Hispanic",
+    "Châu Á không Hispanic",
+    "Hawaii/TBD không Hispanic",
+    "Đa chủng tộc không Hispanic",
+    "Hispanic"
+   ],
+   "values": {
+    "1": "Da trắng không Hispanic",
+    "2": "Da đen không Hispanic",
+    "3": "Thổ dân Mỹ/Alaska không Hispanic",
+    "4": "Châu Á không Hispanic",
+    "5": "Hawaii/TBD không Hispanic",
+    "6": "Đa chủng tộc không Hispanic",
+    "7": "Hispanic"
+   }
+  },
+  "prenatal_care_start_month": {
+   "label": "Thời điểm bắt đầu khám thai",
+   "ref": "Quý 1",
+   "order": [
+    "Không khám",
+    "Quý 1",
+    "Quý 2",
+    "Quý 3"
+   ]
+  },
+  "prepregnancy_bmi_recode6": {
+   "label": "BMI trước mang thai (BMI_R)",
+   "ref": "2",
+   "source_labels": true
+  },
+  "pregnancy_weight_gain_recode5": {
+   "label": "Tăng cân thai kỳ, tuyệt đối (WTGAIN_REC)",
+   "ref": "3",
+   "source_labels": true
+  },
+  "infant_sex": {
+   "label": "Giới tính trẻ",
+   "ref": "Nữ",
+   "values": {
+    "F": "Nữ",
+    "M": "Nam"
+   }
+  },
+  "plurality": {
+   "label": "Số con trong lần sinh",
+   "ref": "Sinh đơn",
+   "order": [
+    "Sinh đơn",
+    "Sinh đôi",
+    "Sinh ba trở lên"
+   ],
+   "values": {
+    "1": "Sinh đơn",
+    "2": "Sinh đôi",
+    "3": "Sinh ba trở lên",
+    "4": "Sinh ba trở lên"
+   }
+  }
+ },
+ "missing_block": {
+  "title": "Thiếu thông tin",
+  "statuses": [
+   "unknown",
+   "not_reported",
+   "not_applicable",
+   "invalid"
+  ],
+  "rule": "không xếp hạng, không so RR, không gộp vào \"Không\""
+ },
  "precision": {
   "rate_pct": 2,
-  "ci": 2,
+  "rate_per_1000": 2,
   "rr": 2,
   "rd_pp": 1,
   "counts": 0
  },
- "always_show_with_rate": [
-  "numerator",
-  "denominator",
-  "n_missing_outcome"
- ],
- "age_groups": {
-  "order": [
-   "<20",
-   "20-24",
-   "25-29",
-   "30-34",
-   "35-39",
-   "40+"
-  ],
-  "reference": "25-29",
-  "notes": "mã 12 = ≤12 thuộc <20; mã 50 = ≥50 thuộc 40+"
- },
- "education": {
-  "codes": {
-   "1": {
-    "en": "8th grade or less",
-    "vi": "Lớp 8 trở xuống"
-   },
-   "2": {
-    "en": "9th-12th grade, no diploma",
-    "vi": "Lớp 9–12, chưa tốt nghiệp"
-   },
-   "3": {
-    "en": "High school graduate / GED",
-    "vi": "Tốt nghiệp THPT / GED"
-   },
-   "4": {
-    "en": "Some college, no degree",
-    "vi": "Học CĐ/ĐH, chưa có bằng"
-   },
-   "5": {
-    "en": "Associate degree",
-    "vi": "Bằng cao đẳng (associate)"
-   },
-   "6": {
-    "en": "Bachelor's degree",
-    "vi": "Cử nhân"
-   },
-   "7": {
-    "en": "Master's degree",
-    "vi": "Thạc sĩ"
-   },
-   "8": {
-    "en": "Doctorate / professional degree",
-    "vi": "Tiến sĩ / bằng chuyên môn"
-   }
-  },
-  "groups": {
-   "1": "Dưới THPT",
-   "2": "Dưới THPT",
-   "3": "THPT / GED",
-   "4": "CĐ/ĐH chưa bằng / Associate",
-   "5": "CĐ/ĐH chưa bằng / Associate",
-   "6": "Cử nhân trở lên",
-   "7": "Cử nhân trở lên",
-   "8": "Cử nhân trở lên"
-  },
-  "group_order": [
-   "Dưới THPT",
-   "THPT / GED",
-   "CĐ/ĐH chưa bằng / Associate",
-   "Cử nhân trở lên"
-  ],
-  "reference": "Cử nhân trở lên"
- },
- "missing_groups": {
-  "block_title": "Thiếu thông tin",
-  "labels": {
-   "unknown": "Không rõ (unknown)",
-   "not_reported": "Không báo cáo (not_reported)",
-   "not_applicable": "Không áp dụng",
-   "invalid": "Không hợp lệ",
-   "not_in_layout": "Không có trong layout"
-  },
-  "rule": "không xếp hạng, không so RR với mức học vấn, không gộp vào nhóm nào"
- },
  "non_additive": [
-  "không cộng giữa các cohort",
-  "không cộng total với strata",
-  "không cộng factor tuổi với factor học vấn",
-  "không AVG(rate): roll-up = SUM tử số / SUM mẫu số",
-  "DQ: không cộng giữa run, flag, variable"
+  "cohort",
+  "total vs strata",
+  "factor vs factor",
+  "LBW/VLBW/ELBW (lồng nhau)",
+  "source series",
+  "countries (no averaging)",
+  "DQ runs/flags"
  ],
- "structural_zero": "hiện \"0 ca\" và rate trống; không phải suppression",
- "suppression_proposal": {
+ "suppression_rule": {
   "threshold": 10,
-  "primary": "births/PTB/non-PTB/LBW/non-LBW trong 1..threshold-1",
-  "complementary": "trong mỗi tập ô cộng ra total, nếu chỉ 1 ô bị che thì che thêm ô nhỏ nhất",
-  "public_grains": [
-   "năm",
-   "tháng",
-   "nhóm tuổi 6 mức",
-   "học vấn 4 nhóm / 8 mã"
-  ],
-  "internal_only": [
-   "từng mã tuổi"
-  ]
+  "counts": "births, mỗi sự kiện và phần bù; số tử vong",
+  "complementary": true,
+  "structural_zero": "hiển thị 0 ca, không che"
  },
- "footnotes": [
-  "Số liệu mô tả, chưa hiệu chỉnh; không diễn giải nhân quả.",
-  "Nguồn: CDC/NCHS Natality qua Gold candidate (chưa publish).",
-  "PTB theo tuổi thai ước tính sản khoa (OE); mẫu số = ca biết tuổi thai / cân nặng."
- ]
+ "country_health": {
+  "unit_rule": "dùng tên chỉ số nguồn; không tự thêm unit cho WDI",
+  "attribution": "luôn ghi WHO / UNICEF / World Bank"
+ },
+ "watermark": "Gold R2 — nội bộ, chưa publish"
 }
