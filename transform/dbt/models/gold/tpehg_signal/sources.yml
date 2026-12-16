@@ -1,0 +1,276 @@
+version: 2
+
+sources:
+  - name: silver_tpehg_signal
+    description: Pinned Silver 0.3.0 recording metadata and de-duplicated TPEHG sample frames.
+    database: lakehouse
+    schema: silver_030
+    tables:
+      - name: signal_record
+      - name: signal_sample
+
+models:
+  - name: fact_signal_record
+    description: One source recording, preserving labels, clinical missingness and recording metadata.
+    columns:
+      - name: record_id
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: is_preterm
+        data_type: boolean
+        data_tests: [not_null]
+      - name: gestational_age_at_birth_weeks
+        data_type: double
+        data_tests: [not_null]
+      - name: source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [accepted_values: {arguments: {values: ['0.3.0']}}]
+      - name: is_safe_for_public_serving
+        data_type: boolean
+        data_tests: [accepted_values: {arguments: {values: [false], quote: false}}]
+
+  - name: dim_signal_channel
+    description: The 12 source-described raw and DOCFILT channels.
+    columns:
+      - name: channel_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: signal_name
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: channel_number
+        data_type: integer
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1, 2, 3]
+                quote: false
+      - name: channel_label
+        data_type: varchar
+        data_tests: [not_null, accepted_values: {arguments: {values: [S1, S2, S3]}}]
+      - name: is_filtered
+        data_type: boolean
+        data_tests: [not_null]
+      - name: sampling_frequency_hz
+        data_type: double
+        data_tests: [not_null]
+      - name: physical_unit
+        data_type: varchar
+        data_tests: [not_null, accepted_values: {arguments: {values: [mV]}}]
+      - name: source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [accepted_values: {arguments: {values: ['0.3.0']}}]
+      - name: is_safe_for_public_serving
+        data_type: boolean
+        data_tests: [accepted_values: {arguments: {values: [false], quote: false}}]
+
+  - name: fact_signal_sample
+    description: One (record, second, channel) frame holding the original 20-value arrays and replay provenance.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [record_id, second_index, signal_name]
+    columns:
+      - name: sample_frame_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: record_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_signal_record')
+                field: record_id
+      - name: channel_key
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_signal_channel')
+                field: channel_key
+      - name: second_index
+        data_type: integer
+        data_tests: [not_null]
+      - name: adc_values
+        data_type: array(integer)
+        data_tests: [not_null]
+      - name: values_mv
+        data_type: array(double)
+        data_tests: [not_null]
+      - name: n_deliveries
+        data_type: bigint
+        data_tests: [not_null]
+      - name: replay_session
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [accepted_values: {arguments: {values: ['0.3.0']}}]
+      - name: is_safe_for_public_serving
+        data_type: boolean
+        data_tests: [accepted_values: {arguments: {values: [false], quote: false}}]
+
+  - name: mart_signal_record_profile
+    description: One row per recording with observed channel/sample coverage and replay counts.
+    columns:
+      - name: record_id
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: stream_coverage_status
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_streamed, partial, complete]
+      - name: expected_sample_points
+        data_type: bigint
+        data_tests: [not_null]
+      - name: observed_sample_points
+        data_type: bigint
+        data_tests: [not_null]
+      - name: n_duplicate_replay_deliveries
+        data_type: bigint
+        data_tests: [not_null]
+      - name: record_source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: record_source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: sample_source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: sample_source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_type: boolean
+        data_tests: [accepted_values: {arguments: {values: [false], quote: false}}]
+
+  - name: mart_signal_quality_coverage
+    description: One recording-channel cell, retaining zero-stream and partial-coverage cases.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [record_id, channel_key]
+    columns:
+      - name: record_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_signal_record')
+                field: record_id
+      - name: channel_key
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_signal_channel')
+                field: channel_key
+      - name: quality_status
+        data_type: varchar
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: [not_streamed, complete, partial_or_irregular]
+      - name: missing_second_count
+        data_type: bigint
+        data_tests: [not_null]
+      - name: record_source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: record_source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: sample_source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: sample_source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_type: boolean
+        data_tests: [accepted_values: {arguments: {values: [false], quote: false}}]
+
+  - name: mart_signal_window_summary
+    description: Deterministic complete 60-second windows; filtered-channel transients excluded.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [record_id, channel_key, window_start_second]
+    columns:
+      - name: record_id
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('fact_signal_record')
+                field: record_id
+      - name: channel_key
+        data_type: varchar
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_signal_channel')
+                field: channel_key
+      - name: signal_sample_count
+        data_type: bigint
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [1200]
+                quote: false
+      - name: sample_mean_mv
+        data_type: double
+        data_tests: [not_null]
+      - name: record_source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: record_source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: sample_source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: sample_source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [not_null]
+      - name: is_safe_for_public_serving
+        data_type: boolean
+        data_tests: [accepted_values: {arguments: {values: [false], quote: false}}]
