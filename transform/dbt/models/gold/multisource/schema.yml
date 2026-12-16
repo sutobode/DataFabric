@@ -1,0 +1,173 @@
+version: 2
+
+sources:
+  - name: silver_country_health
+    description: Silver 0.3.0 national and source-native aggregate country indicators.
+    database: lakehouse
+    schema: silver_030
+    tables:
+      - name: country_indicator
+      - name: ref__country
+
+models:
+  - name: dim_country_area
+    description: Countries use shared ISO3 keys; source-native regions/groups remain source-scoped.
+    columns:
+      - name: country_area_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: area_type
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [country, region, income_group, world]
+      - name: area_code
+        data_type: varchar
+        data_tests: [not_null]
+      - name: is_aggregate_area
+        data_type: boolean
+        data_tests: [not_null]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [not_null]
+      - name: country_indicator_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: ref_country_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+
+  - name: dim_health_indicator
+    description: Source-specific series definitions; similarly named indicators are not merged.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source_system, source_indicator_code]
+    columns:
+      - name: health_indicator_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: source_system
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_indicator_code
+        data_type: varchar
+        data_tests: [not_null]
+      - name: indicator_code
+        data_type: varchar
+        data_tests: [not_null]
+      - name: analytical_domain
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - perinatal_outcome
+                  - maternal_health
+                  - reproductive_health
+                  - child_survival
+                  - context_indicator
+      - name: is_in_analytical_scope
+        data_type: boolean
+        data_tests: [not_null]
+      - name: is_primary_source
+        data_type: boolean
+        data_tests: [not_null]
+      - name: country_indicator_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+
+  - name: fact_country_indicator
+    description: One Silver observation per source series, source area and year; all source rows retained.
+    columns:
+      - name: indicator_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: country_area_key
+        data_type: varchar
+        data_tests: [not_null]
+      - name: health_indicator_key
+        data_type: varchar
+        data_tests: [not_null]
+      - name: data_year
+        data_type: integer
+        data_tests: [not_null]
+      - name: value_status
+        data_type: varchar
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: [valid, unknown, invalid]
+      - name: silver_contract_version
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_relation
+        data_type: varchar
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+      - name: ref_country_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+
+  - name: mart_country_health_trend
+    description: Primary source observations in selected domains; deltas only across consecutive valid years.
+    columns:
+      - name: trend_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: country_area_key
+        data_type: varchar
+        data_tests: [not_null]
+      - name: health_indicator_key
+        data_type: varchar
+        data_tests: [not_null]
+      - name: data_year
+        data_type: integer
+        data_tests: [not_null]
+      - name: indicator_value
+        data_type: double
+      - name: value_status
+        data_type: varchar
+        data_tests: [not_null]
+      - name: has_consecutive_previous_year
+        data_type: boolean
+        data_tests: [not_null]
+      - name: source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
+
+  - name: mart_country_indicator_coverage
+    description: Observed coverage and the documented WHO-UNICEF LBW overlap; no assumed completeness denominator.
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [source_system, source_indicator_code, area_type, source_area_type]
+    columns:
+      - name: coverage_key
+        data_type: varchar
+        data_tests: [not_null, unique]
+      - name: n_observations
+        data_type: bigint
+        data_tests: [not_null]
+      - name: n_valid
+        data_type: bigint
+        data_tests: [not_null]
+      - name: n_unknown
+        data_type: bigint
+        data_tests: [not_null]
+      - name: n_invalid
+        data_type: bigint
+        data_tests: [not_null]
+      - name: n_comparable_country_years
+        data_type: bigint
+      - name: overlap_comparison_basis
+        data_type: varchar
+      - name: source_snapshot_id
+        data_type: bigint
+        data_tests: [not_null]
