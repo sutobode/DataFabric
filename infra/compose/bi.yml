@@ -49,7 +49,7 @@ services:
       SUPERSET_URL: http://superset:8088
       SUPERSET_ADMIN_PASSWORD: ${SUPERSET_ADMIN_PASSWORD:?}
       TRINO_URI: trino://superset@trino:8080/${POLARIS_CATALOG:-lakehouse}
-      VIZ_SCHEMA: gold_viz_2021_2024_r1
+      VIZ_SCHEMA: gold_viz_2021_2024_r2
     volumes:
       - ../config/superset:/app/datafabric:ro
     depends_on:

@@ -237,3 +237,256 @@ def test_months_add_up_to_year(tables):
     m = tables["viz_kpi_monthly"].groupby(["data_year", "outcome"]).numerator.sum()
     a = tables["viz_kpi_annual"].set_index(["data_year", "outcome"]).numerator
     assert m.sort_index().equals(a.sort_index())
+
+
+# ------------------------------------------------------------------ Gold R2 additions
+def bw_cell(year, month, births, lbw, vlbw, elbw, period="monthly"):
+    return dict(
+        data_year=year,
+        cohort_id=ALL,
+        period_type=period,
+        birth_month=month if period == "monthly" else None,
+        n_births=births,
+        n_lbw=lbw,
+        n_vlbw=vlbw,
+        n_elbw=elbw,
+        n_known_bw=births,
+        n_missing_bw=0,
+        is_structural_zero=births == 0,
+        is_safe_for_public_serving=False,
+    )
+
+
+def test_birth_weight_nested_and_hidden_when_small():
+    bw = pd.DataFrame(
+        [
+            bw_cell(2021, 1, 5000, 400, 70, 30),
+            bw_cell(2021, 2, 5000, 420, 60, 5),  # ELBW 5 -> primary suppression of the cell
+            bw_cell(2021, None, 10000, 820, 130, 35, "annual"),
+        ]
+    )
+    t = s.birth_weight(bw)
+    assert set(t.outcome) == {"lbw", "vlbw", "elbw"}
+    feb = row(t, outcome="elbw", period_type="monthly", birth_month=2)
+    assert feb.is_suppressed and feb.display_rate == s.SUPPRESSED_TEXT
+    assert feb.display_numerator == s.SUPPRESSED_TEXT
+    # One primary cell in the 12-month set -> the other month is hidden as well (D-08).
+    jan = row(t, outcome="vlbw", period_type="monthly", birth_month=1)
+    assert jan.suppression == "complementary" and jan.display_rate == s.SUPPRESSED_TEXT
+    ann = row(t, outcome="vlbw", period_type="annual")
+    assert ann.rate_pct == pytest.approx(1.3) and ann.display_rate == "1,30"
+    assert not ann.is_suppressed
+    assert s._nested(t) is True
+
+
+def factor_rows(year, value, status, eligible, births, ptb, lbw, factor="smoked_during_pregnancy"):
+    return cell(
+        year,
+        births,
+        ptb,
+        lbw,
+        factor_name=factor,
+        stratum_type="factor_value",
+        factor_value=value,
+        factor_status=status,
+        is_factor_eligible=eligible,
+        cohort_id="us_singleton_exploratory_v1",
+    )
+
+
+def test_factor_comparison_reference_missing_block_and_totals():
+    rows = []
+    for y in (2021, 2022):
+        rows += [
+            factor_rows(y, "false", "valid", True, 8000, 700, 560),
+            factor_rows(y, "true", "valid", True, 1500, 270, 230),
+            factor_rows(y, None, "unknown", False, 500, 80, 60),
+        ]
+    marts = {
+        "mart_maternal_risk": pd.DataFrame(),
+        "mart_extended_factor_outcome": pd.DataFrame(rows),
+    }
+    marts["mart_maternal_risk"] = pd.DataFrame(columns=pd.DataFrame(rows).columns)
+    marts["mart_maternal_anthropometry_outcome"] = pd.DataFrame(
+        columns=[
+            *pd.DataFrame(rows).columns,
+            "category_code",
+            "category_label_vi",
+            "category_order",
+        ]
+    )
+    marts["mart_infant_factor_outcome"] = pd.DataFrame(columns=pd.DataFrame(rows).columns)
+    t = s.factor_comparison(marts)
+    yes = row(t, factor="smoked_during_pregnancy", outcome="ptb", data_year=2021, group="Có")
+    no = row(t, factor="smoked_during_pregnancy", outcome="ptb", data_year=2021, group="Không")
+    assert no.is_reference and no.rr == pytest.approx(1.0)
+    assert yes.rr == pytest.approx((270 / 1500) / (700 / 8000))
+    assert yes.display_rr == "2,06" and yes.axis_label == "2. Có"
+    assert yes.is_notable and yes.cohort_id == "us_singleton_exploratory_v1"
+    miss = t[(t.group_kind == "missing") & (t.outcome == "ptb")]
+    assert miss[["rr", "rd_pp"]].isna().all().all() and len(miss) == 2
+    total = t[(t.outcome == "ptb") & (t.data_year == 2021)].n_births.sum()
+    assert total == 8000 + 1500 + 500  # groups add up to the cohort-year total
+    rank = s.factor_ranking(t)
+    assert list(rank.name) == ["Hút thuốc khi mang thai: Có"] * 2 and set(rank.data_year) == {2022}
+
+
+def test_crosstab_hides_pair_when_one_side_is_small():
+    def x(age, exposed, births, ptb):
+        return cell(
+            2021,
+            births,
+            ptb,
+            ptb,
+            cohort_id="us_singleton_exploratory_v1",
+            pair_name="mother_age_group6_x_smoked_during_pregnancy",
+            right_factor_name="smoked_during_pregnancy",
+            left_value=age,
+            right_value=exposed,
+            is_left_eligible=True,
+            is_right_eligible=True,
+        )
+
+    xt = pd.DataFrame(
+        [
+            x("20-24", "true", 1000, 200),
+            x("20-24", "false", 9000, 900),
+            x("25-29", "true", 4, 1),  # small -> hides the 25-29 comparison (both sides)
+            x("25-29", "false", 9000, 900),
+            x("30-34", "true", 3, 1),  # a 2nd primary cell: no complementary suppression needed
+            x("30-34", "false", 9000, 900),
+        ]
+    )
+    t = s.crosstab_age(xt)
+    ok = row(t, outcome="ptb", age_group="20–24")
+    assert not ok.is_suppressed and ok.display_rr == "2,00"
+    hid = row(t, outcome="ptb", age_group="25–29")
+    assert hid.is_suppressed and np.isnan(hid.rr) and hid.display_rr == s.SUPPRESSED_TEXT
+
+
+def imr_row(year, rtype, cat, observed, weighted, births):
+    return dict(
+        data_year=year,
+        population_scope="US_PERIOD",
+        rate_type=rtype,
+        category_code=cat,
+        observed_linked_deaths=observed,
+        weighted_period_death_estimate=weighted,
+        live_birth_denominator=births,
+    )
+
+
+def test_infant_mortality_rate_ratio_and_missing_block():
+    imr = pd.DataFrame(
+        [
+            imr_row(2024, "infant_total", "all", 100, 110.0, 20000),
+            imr_row(2024, "preterm_status", "term", 40, 44.0, 17000),
+            imr_row(2024, "preterm_status", "preterm", 55, 60.0, 2900),
+            imr_row(2024, "preterm_status", "unknown", 5, 6.0, 100),
+            imr_row(2024, "death_age_group", "early_neonatal", 60, 66.0, 20000),
+            imr_row(2024, "death_age_group", "late_neonatal", 20, 22.0, 20000),
+            imr_row(2024, "death_age_group", "postneonatal", 20, 22.0, 20000),
+            dict(
+                imr_row(2024, "infant_total", "all", 9, 9.0, 10), population_scope="TERRITORY"
+            ),  # never served
+        ]
+    )
+    t = s.infant_mortality(imr)
+    assert len(t) == 7
+    tot = row(t, rate_type="infant_total")
+    assert tot.rate_per_1000 == pytest.approx(5.5) and tot.display_rate == "5,50"
+    pre = row(t, category_code="preterm")
+    assert pre.rate_ratio == pytest.approx((60 / 2900) / (44 / 17000))
+    assert pre.display_ratio.endswith("lần")
+    unk = row(t, category_code="unknown")
+    assert unk.group_kind == "missing" and np.isnan(unk.rate_ratio)
+    assert row(t, category_code="early_neonatal").share_of_deaths_pct == pytest.approx(60.0)
+    assert not t.is_safe_for_public_serving.any()
+
+
+def test_country_trend_keeps_series_apart_and_ranks_within_series_year():
+    cols = dict(
+        indicator_code="lbw_prevalence_pct",
+        area_type="country",
+        area_code="X",
+        data_year=2020,
+        value_low=None,
+        value_high=None,
+        estimate_type="modelled",
+        has_consecutive_previous_year=False,
+        change_from_previous_year=None,
+    )
+    trend = pd.DataFrame(
+        [
+            dict(
+                cols,
+                source_system="who_gho",
+                source_indicator_code="LBW",
+                country_iso3="VNM",
+                area_name="Viet Nam",
+                indicator_value=6.3,
+            ),
+            dict(
+                cols,
+                source_system="unicef",
+                source_indicator_code="NT_BW_LBW",
+                country_iso3="VNM",
+                area_name="Viet Nam",
+                indicator_value=6.3,
+            ),
+            dict(
+                cols,
+                source_system="unicef",
+                source_indicator_code="NT_BW_LBW",
+                country_iso3="USA",
+                area_name="United States",
+                indicator_value=8.3,
+            ),
+            dict(
+                cols,
+                source_system="worldbank_wdi",
+                source_indicator_code="SP.DYN.IMRT.IN",
+                country_iso3="VNM",
+                area_name="Viet Nam",
+                indicator_value=12.0,
+            ),
+        ]
+    )
+    dim = pd.DataFrame(
+        [
+            ("who_gho", "LBW", "Low birthweight prevalence (%)", "percent"),
+            ("unicef", "NT_BW_LBW", "Low birthweight prevalence (%)", "percent"),
+            ("worldbank_wdi", "SP.DYN.IMRT.IN", "Mortality rate, infant", None),
+        ],
+        columns=["source_system", "source_indicator_code", "indicator_name", "silver_unit"],
+    )
+    t = s.country_trend(trend, dim)
+    assert t.series_id.nunique() == 3  # WHO and UNICEF LBW are different series
+    us = row(t, series_id="unicef:NT_BW_LBW", country_iso3="USA")
+    assert us.display_rank == "1/2" and us.highlight == "Mỹ"
+    vn = row(t, series_id="unicef:NT_BW_LBW", country_iso3="VNM")
+    assert vn.display_rank == "2/2" and vn.highlight == "Việt Nam"
+    wdi = row(t, series_id="worldbank_wdi:SP.DYN.IMRT.IN")
+    assert wdi.unit_label == s.WDI_UNIT_NOTE and wdi.display_value == "12,00"
+    assert row(t, series_id="who_gho:LBW").unit_label == "%"
+    assert row(t, series_id="unicef:NT_BW_LBW", country_iso3="USA").area_display == "Mỹ"
+    assert t.is_latest_year.all()  # one year per series in the fixture
+
+
+def test_tpehg_coverage_is_partial_and_labelled():
+    tp = pd.DataFrame(
+        [
+            dict(
+                recordings=300,
+                streamed_recordings=3,
+                not_streamed_recordings=297,
+                observed_points=1268880,
+                expected_points=127870812,
+            )
+        ]
+    )
+    t = s.tpehg_coverage(tp)
+    pts = row(t, metric="sample_points")
+    assert pts.display_pct == "0,99 %" and pts.display == "1.268.880 / 127.870.812"
+    assert row(t, metric="recordings").display == "3/300"
+    assert t.note.str.contains("không phải kết quả mô hình").all()

@@ -25,8 +25,9 @@ from pathlib import Path
 import pandas as pd
 
 CATALOG = "lakehouse"
-DEFAULT_SCHEMA = "gold_viz_2021_2024_r1"
-BATCH = 400
+DEFAULT_SCHEMA = "gold_viz_2021_2024_r2"
+BATCH = 400  # max rows per INSERT (Trino -Xmx1G: bigger VALUES exhaust the heap)
+MAX_SQL_CHARS = 100_000  # keep each INSERT small; Trino plans huge VALUES slowly
 INTEGER_COLUMNS = {"data_year", "birth_month", "year_first", "year_last", "suppression_threshold"}
 # Measures that are fractional by nature, even when a value happens to be whole.
 DOUBLE_HINTS = (
@@ -118,13 +119,16 @@ def load(cur: object, schema: str, table: str, df: pd.DataFrame) -> int:
     run(cur, f"CREATE TABLE {fq} (\n  {cols}\n) WITH (format_version = 2)")
     rows = df.astype(object).where(df.notna(), None).itertuples(index=False, name=None)
     batch: list[str] = []
+    size = 0
     for r in rows:
-        batch.append(
+        values = (
             "(" + ", ".join(literal(v, types[c]) for c, v in zip(df.columns, r, strict=True)) + ")"
         )
-        if len(batch) == BATCH:
+        batch.append(values)
+        size += len(values) + 2
+        if len(batch) == BATCH or size > MAX_SQL_CHARS:
             run(cur, insert + ",\n".join(batch))
-            batch = []
+            batch, size = [], 0
     if batch:
         run(cur, insert + ",\n".join(batch))
     return int(run(cur, f"SELECT count(*) FROM {fq}")[0][0])  # noqa: S608
@@ -144,15 +148,20 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap.add_argument("--port", type=int, default=int(os.environ.get("TRINO_PORT", "8080")))
     ap.add_argument("--user", default=os.environ.get("TRINO_USER", "m6_viz"))
     ap.add_argument("--schema", default=DEFAULT_SCHEMA)
+    ap.add_argument("--tables", nargs="*", help="load only these tables (default: all)")
     args = ap.parse_args(argv)
 
     manifest = check_files(args.serving)
-    conn = trino.dbapi.connect(host=args.host, port=args.port, user=args.user, catalog=CATALOG)
+    conn = trino.dbapi.connect(
+        host=args.host, port=args.port, user=args.user, catalog=CATALOG, request_timeout=900
+    )
     cur = conn.cursor()
     run(cur, f"CREATE SCHEMA IF NOT EXISTS {CATALOG}.{args.schema}")
     failed = 0
     for name, spec in manifest["files"].items():
         table = Path(name).stem
+        if args.tables and table not in args.tables:
+            continue
         df = read_serving_csv(args.serving / name)
         got = load(cur, args.schema, table, df)
         ok = got == spec["rows"]

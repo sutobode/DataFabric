@@ -2,7 +2,7 @@
 
 > **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`. Mục lục tài liệu: `docs/README.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
-> Cập nhật lần cuối: 16/12/2026.
+> Cập nhật lần cuối: 17/12/2026.
 
 ## 1. Mục tiêu và phạm vi (chủ dự án chốt)
 - **Chỉ làm:** dựng lakehouse MVP (Docker Compose, 100% OSS, RAM tối thiểu) + **nạp các nguồn lõi vào Bronze**, mỗi nguồn có tài liệu `docs/sources/<source>.md` đầy đủ cho nhóm Silver.
@@ -69,6 +69,7 @@
 
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
+| 17/12/2026 | M6 (Kiên) trên Gold R2 (`gold_release_030_r2_handoff_02`, từ Drive "Gold-new"): `m6_serving.py` chuyển sang API R2 của `m4_gold`, 16 bảng serving (thêm VLBW/ELBW, 21 yếu tố, cross-tab tuổi, tử vong sơ sinh, quốc gia 90.587 dòng, TPEHG), checks S-01..S-15 đạt, khớp số M4; nạp Iceberg `gold_viz_2021_2024_r2`; Superset 6 dashboard/38 biểu đồ (`provision.py`), `smoke_charts.py` 38/38 có dữ liệu; unit 28 đạt, ruff đạt. Tài liệu `docs/viz/m6-report.md`, `m6-storytelling.md`. Chưa kiểm hiển thị bằng mắt; chưa commit; approvals/publish vẫn OPEN. Máy này Docker chỉ 8 GB: Trino sập khi INSERT lớn (dùng lô ≤100 KB). |
 | 16/12/2026 | M4 EDA trên Gold R2 (`gold_release_030_r2_handoff_02`): notebook `notebooks/analytics/m4_gold_eda.ipynb` kiểm sha256/manifest/phạm vi, 169/169 kiểm tra PASS (contract, đối chiếu CDC/NCHS, tử vong sơ sinh, quốc gia, TPEHG). Use case UC1–UC6; quyết định D-01..D-16 chốt các điểm OPEN M4 (cohort, mẫu số, BMI/tăng cân, so sánh chuỗi quốc gia, phương pháp tỷ suất tử vong sơ sinh, che ô nhỏ); phê duyệt nghiệp vụ R2 thay bản R1. Không đọc `stat_birth_analysis`, không sửa gói, không publish. Tài liệu `docs/analytics/`. |
 | 16/12/2026 | R2 statistical export cho M5 hoàn tất sau scoped data-owner approval: sidecar ghim immutable manifest SHA/product/snapshot/recipient/purpose và chỉ cho local package; Drive/external distribution không được duyệt. Bốn Zstd Parquet 2021-2024 có 14.681.046 rows/1.084.932.328 bytes; source schema/count, footer compression, SHA256SUMS và independent validation PASS; retry bị no-overwrite chặn. Không rebuild/publish/upload hoặc sửa frozen manifest. |
 | 16/12/2026 | Phase 6G hoàn tất release R2 unpublished: registry 30 products/snapshots, package nội bộ 26 CSV/331.723 rows/204.255.591 bytes, 29 checksums và independent validation PASS; microdata/statistics/raw-signal bị loại, four TPEHG bounded aggregates không `record_id`, second export bị no-overwrite guard chặn. Handoff M4/M5/M6 và release report đã cập nhật; mọi approval/public serving/external upload vẫn OPEN/FALSE. |
