@@ -1440,6 +1440,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--package", type=Path, required=True, help="gold_release_030_r2_handoff_02")
     ap.add_argument("--out", type=Path, required=True, help="output folder (keep it out of Git)")
+    ap.add_argument(
+        "--m5-results",
+        type=Path,
+        default=None,
+        help="notebooks/ml/results: add the M5 statistical tables (viz_m5_*)",
+    )
     args = ap.parse_args(argv)
 
     marts, manifest, in_checks = load_package(args.package)
@@ -1451,6 +1457,13 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 1
     tables = build(marts)
     out_checks = checks(tables, marts=marts)
+    if args.m5_results is not None:
+        from transform.viz import m5_serving
+
+        tables |= m5_serving.build(args.m5_results)
+        out_checks += m5_serving.checks(
+            tables, tables["viz_kpi_annual"], MAIN_COHORT, COMPARE_COHORT
+        )
     path = write(tables, args.out, manifest, in_checks + out_checks)
     failed = [c for c in out_checks if not c["ok"]]
     for c in out_checks:

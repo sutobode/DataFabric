@@ -35,7 +35,7 @@ Tra cứu khi cần: `../CLAUDE.md` (quy ước bắt buộc), `adr/` (lý do c�
 | [`definitions.md`](definitions.md) | Định nghĩa PTB, LBW, SGA, tử vong sơ sinh |
 | [`analytics/`](analytics/) | **Phân tích M4 trên Gold**: báo cáo, KPI catalog, quyết định D-01..D-11, bản ghi phê duyệt nghiệp vụ, đặc tả hiển thị cho M6 |
 | [`../notebooks/ml/README.md`](../notebooks/ml/README.md) | **Model, 14/12/2026**: tuổi mẹ và học vấn với sinh non / nhẹ cân trên export `stat_birth_analysis` 2021–2024; OR, ROC-AUC, calibration; candidate vẫn unpublished |
-| [`viz/`](viz/) | **Dashboard M6 (Superset)**: tầng serving `viz_*`, 6 dashboard theo persona (Gold R2), kiểm chứng hiển thị, cách chạy lại |
+| [`viz/`](viz/) | **Dashboard M6 (Superset)**: tầng serving `viz_*`, 7 dashboard theo persona (Gold R2, gồm kết quả thống kê M5), kiểm chứng hiển thị, cách chạy lại |
 | [`gold/phase6b-silver-030-compatibility.md`](gold/phase6b-silver-030-compatibility.md) | **Gold Phase 6B**: cấu hình snapshot-pinned cho `silver_030`, compatibility gates, kết quả compile read-only và phạm vi Phase 6C |
 | [`gold/phase6c1-foundation-030.md`](gold/phase6c1-foundation-030.md) | **Gold Phase 6C.1**: Foundation 0.3.0 create-only, exact acceptance, so sánh legacy và preservation heads |
 | [`gold/phase6c2-core-marts-030.md`](gold/phase6c2-core-marts-030.md) | **Gold Phase 6C.2**: five core marts 0.3.0, exact acceptance, legacy differences và preservation heads |

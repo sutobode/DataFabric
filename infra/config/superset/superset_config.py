@@ -32,3 +32,8 @@ ROW_LIMIT = 5000
 SQLLAB_TIMEOUT = 120
 SUPERSET_WEBSERVER_TIMEOUT = 120
 FEATURE_FLAGS = {"DASHBOARD_RBAC": False, "ALERT_REPORTS": False}
+
+# Markdown/HTML blocks on dashboards: allow inline `style` (only) so the storytelling unit charts
+# render. Content is authored in infra/config/superset/provision.py; scripts stay blocked.
+HTML_SANITIZATION = True
+HTML_SANITIZATION_SCHEMA_EXTENSIONS = {"attributes": {"*": ["style"]}}

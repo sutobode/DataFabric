@@ -42,7 +42,7 @@ py -3.11 -m venv .venv\member5
 .venv\member5\Scripts\python -m notebooks.ml.run
 ```
 
-Lệnh `run` kiểm SHA-256 bốn file trong `backups/Data/gold-handoff/statistics/`, đọc từng năm, rồi ghi CSV vào `notebooks/ml/results/`. Notebook `01_association.ipynb` chỉ đọc các CSV đó.
+Lệnh `run` kiểm SHA-256 bốn file trong gói R2 (mặc định `data/gold-r2/statistics/Gold-new/gold_release_030_r2_statistics/`, đổi bằng `--data-dir`), đọc từng năm, rồi ghi CSV vào `notebooks/ml/results/`. Notebook `01_association.ipynb` chỉ đọc các CSV đó.
 
 Ô đếm người nhỏ hơn 10 (kể cả 0) được để trống và `suppressed=true`. Bảng lý do loại dòng giữ số 0, vì 0 nghĩa là không có dòng nào bị loại vì lý do đó. `is_safe_for_public_serving` luôn là false: bảng này cho nội bộ nhóm, chưa phải số công bố.
 
@@ -60,7 +60,7 @@ Lệnh `run` kiểm SHA-256 bốn file trong `backups/Data/gold-handoff/statisti
 
 Mỗi bảng có cohort, các năm, và SHA-256 của bốn file đầu vào.
 
-## Kết quả đã đo (14/12/2026)
+## Kết quả đã đo trên gói R1 (14/12/2026; bảng SHA-256 bên dưới là của gói R1, đã thay bằng gói R2, xem cuối file)
 
 **Đã fit, chưa commit.** Contract `birth_analysis_0.1.0`. Cohort `in_us_total`, tuổi và học vấn đều eligible. Mô hình `logit_age_education_v1` fit trên 2021–2022; 2023 và 2024 chỉ chấm, không fit lại. `is_safe_for_public_serving=false`.
 
@@ -109,3 +109,29 @@ Bỏ tuổi `mother_age_status=imputed` trong năm xây (210 ca sinh non) cho OR
 ## Phiên bản đã dùng để fit
 
 Thư viện pin trong `requirements.txt` (pandas 3.1.2, statsmodels 0.15.0, scikit-learn 1.9.1). Contract `birth_analysis_0.1.0`. Đầu vào: `backups/Data/gold-handoff/statistics/`. Unit test: `tests/unit/test_ml_member5.py`, 20/20.
+
+## Cập nhật trên gói Gold R2 (18/12/2026)
+
+Gói `gold_release_030_r2_statistics` (snapshot `6944030615284677996`, contract `birth_analysis_0.1.0`) được xuất lại nên SHA-256 khác gói R1; `policy.py` đã trỏ sang SHA-256 của R2 (`SHA256SUMS` của gói, kiểm đạt). **Chạy lại `notebooks.ml.run` cho đúng kết quả cũ**: 7.210.365 ca / 749.244 sinh non, 7.209.422 ca / 614.460 nhẹ cân; ROC-AUC 0,559 (sinh non) và 0,558 (nhẹ cân). Nội dung hai gói giống nhau; chỉ khác cách ghi file.
+
+### Phần mở rộng (`python -m notebooks.ml.extend`)
+
+Không đổi chính sách đã khóa; chạy riêng, ghi thêm 5 bảng vào `results/`. `is_singleton` chỉ dùng để chia nhóm, không phải biến dự đoán. Vẫn là mô tả, không nhân quả.
+
+| File | Nội dung |
+|---|---|
+| `year_trend.csv` | Tỷ lệ theo năm (khoảng Wilson) cho toàn bộ, sinh đơn, đa thai; OR xu hướng mỗi năm |
+| `singleton_sensitivity.csv` | Mô hình v1 fit lại riêng cho sinh đơn và riêng cho đa thai |
+| `model_comparison.csv` | v1 (tuổi tuyến tính) và v2 (tuổi bậc hai) trên 2021–2022, 2023, 2024 |
+| `age_shape.csv` | Tỷ lệ quan sát và tỷ lệ mô hình theo từng tuổi, v1 và v2 |
+| `quadratic_coefficients.csv` | Hệ số của v2 (tuổi tính theo chục năm, đã trừ 30) |
+
+**Điều rút ra**
+- **Xu hướng:** sinh non 10,49% (2021), 10,38%, 10,40%, 10,40% (2024). OR xu hướng mỗi năm 0,9975 (0,9960–0,9990); sự khác biệt chủ yếu từ 2021 so với ba năm sau, độ lớn dưới 0,1 điểm phần trăm. Chỉ 4 điểm, nên không nên đọc là xu hướng giảm. Nhẹ cân: OR 0,9996 (0,9980–1,0012), không khác 1.
+- **Sinh đơn và đa thai:** sinh non ở sinh đơn 8,75% (2021) và 8,75% (2024); ở đa thai 63,0% và 62,3%. Đa thai chiếm ~3% ca sinh nhưng tỷ lệ sinh non cao gấp 7 lần.
+- **Học vấn vẫn giữ hướng khi tách đa thai:** sinh non, cử nhân so với THPT OR 0,597 (sinh đơn) và 0,818 (đa thai). Tuổi (mỗi tuổi) OR 1,028 ở sinh đơn nhưng 0,989 ở đa thai: **hướng của tuổi đổi dấu**. Nên báo cáo kèm sinh đơn.
+- **Tuổi không tuyến tính:** tỷ lệ sinh non quan sát có dạng chữ U (12,5% ở 15 tuổi, 9,8% ở 30, 17,8% ở 45). Mô hình tuyến tính v1 dự báo 8,9% / 10,2% / 14,1% nên lệch ở hai đầu; v2 (bậc hai) dự báo 11,1% / 9,7% / 17,7%, sát hơn nhiều. ROC-AUC chỉ tăng 0,559 → 0,561 (sinh non) và 0,558 → 0,563 (nhẹ cân); calibration MAE nhỏ hơn. Với chỉ tuổi và học vấn, độ phân biệt vẫn thấp.
+
+Giới hạn: bốn năm; khoảng tin cậy giả định các ca độc lập; 2024 không phải holdout mù; v2 là phân tích hồi cứu mới, không thay v1 và không phải phê duyệt mô hình dự báo. `prediction_ready=FALSE`, `split_policy_status=OPEN_M5`, `is_safe_for_public_serving=false`.
+
+Dữ liệu cấp bản ghi chỉ có tuổi mẹ, học vấn và đơn/đa thai làm biến giải thích. Hút thuốc, tiểu đường, tiền sử sinh non, chăm sóc trước sinh chỉ có ở các bảng tổng hợp của M4 (RR), nên không thể đưa vào một mô hình hồi quy đa biến trên gói này.

@@ -65,12 +65,16 @@ EDUCATION_LABELS_VI: dict[str, str] = {
 
 TERM_INTERCEPT = "intercept"
 TERM_AGE = "age_centered"
+TERM_AGE_SQ = "age_centered_sq"
 
 SMALL_CELL_THRESHOLD = 10
 IS_SAFE_FOR_PUBLIC_SERVING = False
 
 MODEL_ADJUSTED = "logit_age_education_v1"
 MODEL_ADJUSTED_VALID_AGE = "logit_age_education_v1_valid_age"
+MODEL_ADJUSTED_QUADRATIC = "logit_age_quadratic_education_v2"
+MODEL_ADJUSTED_SINGLETON = "logit_age_education_v1_singleton"
+MODEL_ADJUSTED_MULTIPLE = "logit_age_education_v1_multiple"
 MODEL_CRUDE_AGE = "logit_age_crude_v1"
 MODEL_CRUDE_EDUCATION = "logit_education_crude_v1"
 
@@ -143,17 +147,20 @@ EXCLUSION_REASONS: tuple[str, ...] = (
 )
 
 INPUT_SHA256: dict[int, str] = {
-    2021: "58a26eb9eb1a095ad939b7e4617e363fd57020aec6f56fc412f18006aecbb2d3",
-    2022: "f51ac13f53ad5207cad125f43c4ce4f50a9d32076938e7ac39015140d3e79fb4",
-    2023: "483b995e523e30c58da3a44cd3bee78fcf6e07494492311d1e300d94625c41f6",
-    2024: "257af33e7f1904722e82ee32f207c2fabe01ec94448c18f735f153b2ef584cb2",
+    2021: "84d3c943d0d05f96cd4abeab5481ecca5c0072c44d6c7a77fdfd00743d555e5e",
+    2022: "01abd9cd3ba089ee681b3b0e3ad33163308130d8697811d946fecc5b71d2d2bf",
+    2023: "391887a168b63ee94161bd2cfc30612c6743a3df8b4eb4f91490ca09580e19ff",
+    2024: "32b05e8c7dd3eddbf97f6c31b116a2407fc76276765e3f1778bc29e800b74dfc",
 }
 INPUT_FILENAMES: dict[int, str] = {
     year: f"stat_birth_analysis_{year}.parquet" for year in INPUT_SHA256
 }
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_DATA_DIR = REPO_ROOT / "backups" / "Data" / "gold-handoff" / "statistics"
+# Gold R2 statistical package (snapshot 6944030615284677996), extracted from the Gold-new archive.
+DEFAULT_DATA_DIR = (
+    REPO_ROOT / "data" / "gold-r2" / "statistics" / "Gold-new" / "gold_release_030_r2_statistics"
+)
 RESULTS_DIR = Path(__file__).resolve().parent / "results"
 
 validate_temporal_plan(list(TRAIN_YEARS), list(VALIDATION_YEARS), list(EVALUATION_YEARS))
@@ -195,7 +202,7 @@ def assert_predictors_allowed(columns: Sequence[str]) -> None:
     if leaked:
         raise ValueError("Forbidden columns in the design matrix: " + ", ".join(leaked))
     for column in columns:
-        if column in {TERM_INTERCEPT, TERM_AGE}:
+        if column in {TERM_INTERCEPT, TERM_AGE, TERM_AGE_SQ}:
             continue
         prefix = "education_"
         if column.startswith(prefix):

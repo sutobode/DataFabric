@@ -75,8 +75,23 @@ TABLES = [
     "viz_country_coverage",
     "viz_data_quality",
     "viz_tpehg_coverage",
+    "viz_m5_year_trend",
+    "viz_m5_effects",
+    "viz_m5_age_shape",
+    "viz_m5_model_metrics",
 ]
 VERBOSE = {
+    "scope_label": "Nhóm ca sinh",
+    "series": "Đường",
+    "mother_age": "Tuổi mẹ",
+    "effect_label": "Yếu tố",
+    "reading": "Cách đọc",
+    "display_or": "OR (lần)",
+    "model_label": "Mô hình",
+    "partition_label": "Phần dữ liệu",
+    "display_auc": "ROC-AUC",
+    "display_ap": "Average precision",
+    "display_mae": "Sai số calibration",
     "data_year": "Năm",
     "birth_month": "Tháng sinh",
     "outcome_label": "Chỉ số",
@@ -545,6 +560,41 @@ def story(cur: Any) -> dict[str, str]:
             cur, f"SELECT metric, numerator, denominator, display_pct FROM {t}.viz_tpehg_coverage"
         )
     }
+    t6 = f"lakehouse.{SCHEMA}"
+    yr = {
+        (s, y): d
+        for s, y, d in q(
+            cur,
+            f"SELECT scope, data_year, display_rate FROM {t6}.viz_m5_year_trend "
+            f"WHERE outcome = 'is_preterm'",
+        )
+    }
+    ef = {
+        (s, k): (o, ci)
+        for s, k, o, ci in q(
+            cur,
+            f"SELECT scope, effect_label, display_or, display_ci FROM {t6}.viz_m5_effects "
+            f"WHERE outcome = 'is_preterm' AND effect_kind IN ('age', 'education')",
+        )
+    }
+    shape = {
+        (s, a): v
+        for s, a, v in q(
+            cur,
+            f"SELECT series, mother_age, display_rate FROM {t6}.viz_m5_age_shape "
+            f"WHERE outcome = 'is_preterm' AND mother_age IN (15, 30, 45)",
+        )
+    }
+    auc = {
+        (m, o): v
+        for m, o, v in q(
+            cur,
+            f"SELECT model_label, outcome, display_auc FROM {t6}.viz_m5_model_metrics "
+            f"WHERE partition = 'evaluation'",
+        )
+    }
+    edu6 = next(k for (s, k) in ef if s == "all" and "Cử nhân" in k)
+    ly = max(y for (_s, y) in yr)
     return {
         "uc1": (
             f"### Insight → Khuyến nghị ({last})\n"
@@ -634,7 +684,190 @@ def story(cur: Any) -> dict[str, str]:
             f"đo, không phải ngày sinh. Không cộng giữa run, flag hay biến; status `pass` đơn lẻ "
             f"không chứng nhận cả pipeline.*"
         ),
+        "uc6": (
+            f"### Insight → Khuyến nghị\n"
+            f"- **Tuổi mẹ và sinh non không đi theo đường thẳng mà theo chữ U:** quan sát "
+            f"{shape[('Quan sát', 15)]}% ở 15 tuổi, {shape[('Quan sát', 30)]}% ở 30, "
+            f"{shape[('Quan sát', 45)]}% ở 45. Mô hình tuyến tính dự báo "
+            f"{shape[('Mô hình tuyến tính (v1)', 15)]}% / {shape[('Mô hình tuyến tính (v1)', 30)]}% / "
+            f"{shape[('Mô hình tuyến tính (v1)', 45)]}% nên bỏ sót hai đầu; mô hình bậc hai "
+            f"({shape[('Mô hình bậc hai (v2)', 15)]}% / {shape[('Mô hình bậc hai (v2)', 30)]}% / "
+            f"{shape[('Mô hình bậc hai (v2)', 45)]}%) sát hơn. → Giám sát cả mẹ rất trẻ lẫn "
+            f'mẹ lớn tuổi, không chỉ "tuổi càng cao càng nguy cơ".\n'
+            f"- **Tách đa thai:** sinh non {yr[('singleton', ly)]}% ở sinh đơn so với "
+            f"{yr[('multiple', ly)]}% ở đa thai ({ly}). Học vấn (cử nhân so với tốt nghiệp THPT) "
+            f"giữ hướng ở cả hai nhóm (OR {ef[('singleton', edu6)][0]} ở sinh đơn, "
+            f"{ef[('multiple', edu6)][0]} ở đa thai) nhưng **hướng của tuổi đổi dấu** "
+            f"(OR mỗi tuổi {ef[('singleton', 'Mỗi tuổi thêm')][0]} ở sinh đơn, "
+            f"{ef[('multiple', 'Mỗi tuổi thêm')][0]} ở đa thai). → Báo cáo kèm sinh đơn.\n"
+            f"- **Xu hướng:** sinh non toàn quốc {yr[('all', ly - 3)]}% → {yr[('all', ly)]}%: đi "
+            f"ngang. Chỉ có 4 năm nên không nói là giảm.\n"
+            f"- **Không phải công cụ dự báo:** chỉ với tuổi và học vấn, ROC-AUC sinh non chỉ "
+            f"{auc[('Mô hình tuyến tính (v1)', 'is_preterm')]} (v1) và "
+            f"{auc[('Mô hình bậc hai (v2)', 'is_preterm')]} (v2) trên năm {ly}; 0,5 là tung đồng "
+            f"xu. → Dùng để **mô tả liên hệ**, không để gắn cờ từng thai phụ.\n\n"
+            f"*Đọc đúng:* số liệu mô tả, chưa hiệu chỉnh nhiễu, không nhân quả; khoảng tin cậy giả "
+            f"định các ca độc lập (không có mã mẹ; sinh đôi không độc lập). Chỉ hai biến "
+            f"(tuổi, học vấn) có trong dữ liệu cấp bản ghi; hút thuốc, tiểu đường… chỉ có ở "
+            f"dashboard 2 (tổng hợp, RR). 2024 không phải holdout mù. "
+            f"`prediction_ready = FALSE`.\n\n{WATERMARK}"
+        ),
     }
+
+
+# ---------------------------------------------------------------------------- HTML visuals
+# Emotional "unit charts" built from text glyphs + inline styles (needs the `style` attribute
+# allowed in superset_config.HTML_SANITIZATION_SCHEMA_EXTENSIONS). Numbers come from the
+# serving tables; one accent colour per block; areas are proportional to the data.
+_GREY, _RED, _INK = "#c3c8d0", "#c0392b", "#2b2f36"
+
+
+def _dots(total: int, hot: int, per_row: int, size: int = 11, seed: int = 7) -> str:
+    """``total`` dots in rows of ``per_row``; ``hot`` of them red, spread by a fixed seed."""
+    import random
+
+    rng = random.Random(seed)  # noqa: S311 - layout only, not security
+    marked = set(rng.sample(range(total), hot)) if hot else set()
+    out: list[str] = []
+    for i in range(total):
+        out.append(f'<span style="color:{_RED}">●</span>' if i in marked else "●")
+        if (i + 1) % per_row == 0 and i + 1 < total:
+            out.append("<br>")
+    return (
+        f'<div style="font-family:monospace;font-size:{size}px;line-height:1.05;'
+        f'color:{_GREY};letter-spacing:1px">{"".join(out)}</div>'
+    )
+
+
+def _panel(title: str, big: str, sub: str, dots: str) -> str:
+    return (
+        '<div style="flex:1;min-width:260px;padding:8px 14px">'
+        f'<div style="font-size:15px;font-weight:600;color:{_INK}">{title}</div>'
+        f'<div style="font-size:34px;font-weight:700;color:{_RED};margin:2px 0">{big}</div>'
+        f'<div style="font-size:12px;color:#5b6270;margin-bottom:8px">{sub}</div>{dots}</div>'
+    )
+
+
+def _wrap(heading: str, panels: str, note: str) -> str:
+    return (
+        '<div style="font-family:inherit;padding:4px 8px">'
+        f'<div style="font-size:18px;font-weight:700;color:{_INK};padding:4px 14px">{heading}</div>'
+        f'<div style="display:flex;flex-wrap:wrap">{panels}</div>'
+        f'<div style="font-size:12px;color:#5b6270;padding:6px 14px">{note}</div></div>'
+    )
+
+
+def visuals(cur: Any) -> dict[str, str]:
+    """HTML blocks for the storytelling dashboards (values read from the serving tables)."""
+    t = f"lakehouse.{SCHEMA}"
+    mort = {
+        c: r
+        for c, r in q(
+            cur,
+            f"SELECT category_code, rate_per_1000 FROM {t}.viz_infant_mortality "
+            f"WHERE rate_type = 'preterm_status' AND data_year = "
+            f"(SELECT max(data_year) FROM {t}.viz_infant_mortality)",
+        )
+    }
+    y3 = q(cur, f"SELECT max(data_year) FROM {t}.viz_infant_mortality")[0][0]
+    last = q(cur, f"SELECT max(data_year) FROM {t}.viz_kpi_annual")[0][0]
+    ptb = q(
+        cur,
+        f"SELECT rate_pct FROM {t}.viz_kpi_annual WHERE outcome = 'ptb' AND cohort_id = '{MAIN}' "
+        f"AND data_year = {last}",
+    )[0][0]
+    sc = {
+        s: r
+        for s, r in q(
+            cur,
+            f"SELECT scope, rate_pct FROM {t}.viz_m5_year_trend WHERE outcome = 'is_preterm' "
+            f"AND data_year = (SELECT max(data_year) FROM {t}.viz_m5_year_trend) "
+            f"AND scope IN ('singleton', 'multiple')",
+        )
+    }
+    auc = q(
+        cur,
+        f"SELECT roc_auc FROM {t}.viz_m5_model_metrics WHERE outcome = 'is_preterm' "
+        f"AND partition = 'evaluation' AND model_id LIKE '%v2' ",
+    )[0][0]
+    edu = q(
+        cur,
+        f"SELECT or_value FROM {t}.viz_m5_effects WHERE outcome = 'is_preterm' AND scope = 'all' "
+        f"AND effect_kind = 'education' AND effect_label LIKE '%Cử nhân%'",
+    )[0][0]
+
+    n_pre, n_term = round(mort["preterm"]), round(mort["term"])
+    babies = _wrap(
+        f"Trong 1.000 em bé sinh ra tại Mỹ ({y3}), mỗi chấm là một em",
+        _panel(
+            "Em bé sinh non",
+            f"{n_pre} em mất trước 1 tuổi",
+            f"tỷ suất {vn(mort['preterm'], 1)}‰, làm tròn {n_pre} trên 1.000",
+            _dots(1000, n_pre, 50),
+        )
+        + _panel(
+            "Em bé đủ tháng",
+            f"{n_term} em mất trước 1 tuổi",
+            f"tỷ suất {vn(mort['term'], 1)}‰, làm tròn {n_term} trên 1.000",
+            _dots(1000, n_term, 50, seed=11),
+        ),
+        "Chấm đỏ = em mất trong năm đầu đời. Vị trí các chấm là ngẫu nhiên, chỉ số lượng có "
+        "nghĩa. Tỷ suất giai đoạn (period) từ NCHS Linked Birth/Infant Death, mô tả, không nhân "
+        "quả. Nội bộ, chưa publish.",
+    )
+
+    one_in_ten = _wrap(
+        f"Cứ 10 em bé sinh ra tại Mỹ năm {last}, có khoảng 1 em sinh non",
+        _panel(
+            "Sinh non (dưới 37 tuần)",
+            f"{vn(ptb, 1)}%",
+            "10 chấm = 10 em bé; chấm đỏ = số em sinh non, làm tròn",
+            _dots(10, max(1, round(ptb / 10)), 10, size=34, seed=3),
+        ),
+        "Làm tròn để dễ hình dung; số chính xác nằm ở các biểu đồ bên dưới.",
+    )
+
+    s_n, m_n = round(sc["singleton"]), round(sc["multiple"])
+    twin = _wrap(
+        f"Trong 100 ca sinh ({last}): sinh đơn so với đa thai",
+        _panel(
+            "Sinh đơn",
+            f"{s_n} trong 100 sinh non",
+            f"{vn(sc['singleton'], 1)}%",
+            _dots(100, s_n, 10, size=20, seed=5),
+        )
+        + _panel(
+            "Đa thai (sinh đôi trở lên)",
+            f"{m_n} trong 100 sinh non",
+            f"{vn(sc['multiple'], 1)}%, gấp khoảng {vn(sc['multiple'] / sc['singleton'], 0)} lần",
+            _dots(100, m_n, 10, size=20, seed=9),
+        ),
+        "Mỗi chấm là một ca sinh trong nhóm đó; chấm đỏ = sinh non. Số liệu M5, nội bộ.",
+    )
+
+    pos = (auc - 0.5) / 0.5 * 100
+    gauge = (
+        '<div style="padding:8px 14px">'
+        f'<div style="font-size:18px;font-weight:700;color:{_INK}">'
+        f"Chỉ với tuổi và học vấn, mô hình đoán sinh non chỉ hơn tung đồng xu một chút</div>"
+        '<div style="position:relative;height:22px;margin:30px 6px 6px;border-radius:11px;'
+        f'background:linear-gradient(90deg,{_GREY} 0%,#e7eaee 100%)">'
+        f'<div style="position:absolute;left:{pos:.1f}%;top:-8px;width:4px;height:38px;'
+        f'background:{_RED};border-radius:2px"></div>'
+        f'<div style="position:absolute;left:{pos:.1f}%;top:-30px;transform:translateX(-50%);'
+        f'font-weight:700;color:{_RED}">AUC {vn(auc, 2)}</div></div>'
+        '<div style="display:flex;justify-content:space-between;font-size:12px;color:#5b6270;'
+        'margin:0 6px"><span>0,5 = tung đồng xu</span><span>1,0 = đoán đúng hoàn toàn</span></div>'
+        '<div style="font-size:12px;color:#5b6270;margin-top:8px">'
+        "Dùng để mô tả mối liên hệ ở mức nhóm, không để gắn cờ từng thai phụ. "
+        f"Đánh giá trên năm {last}.</div>"
+        f'<div style="font-size:15px;color:{_INK};margin-top:12px;padding:8px 12px;'
+        f'border-left:4px solid {_RED};background:#f6f7f9">Đọc thành lời: mẹ có bằng cử nhân so với '
+        f"mẹ tốt nghiệp THPT thì <b>tỷ số chênh sinh non thấp hơn khoảng "
+        f"{vn(100 * (1 - edu), 0)}%</b> (OR {vn(edu, 2)}). Đây là tỷ số chênh, không phải phần "
+        "trăm nguy cơ, và là liên hệ chứ không nhân quả.</div></div>"
+    )
+    return {"v_babies": babies, "v_tenth": one_in_ten, "v_twin": twin, "v_gauge": gauge}
 
 
 HUB = """# Bắt đầu: chọn câu hỏi của bạn
@@ -649,6 +882,7 @@ và độ phủ tín hiệu PhysioNet TPEHG.
 | Quản lý chương trình | Tử vong sơ sinh ở mức nào, tập trung ở tuổi nào, ở trẻ sinh non/nhẹ cân? | [3 · Tử vong sơ sinh](/superset/dashboard/m6-3-infant/) |
 | Chuyên viên y tế công cộng | Việt Nam và Mỹ ở đâu so với thế giới? | [4 · Bối cảnh quốc tế](/superset/dashboard/m6-4-country/) |
 | Chuyên viên chất lượng dữ liệu | Thiếu/imputed ở đâu, có làm lệch so sánh? TPEHG phủ đến đâu? | [5 · Chất lượng dữ liệu](/superset/dashboard/m6-5-quality/) |
+| Nhà phân tích thống kê | Tuổi và học vấn của mẹ liên quan thế nào đến sinh non/nhẹ cân, tách theo sinh đơn/đa thai, mô hình dự báo được đến đâu? | [6 · Mô hình thống kê (M5)](/superset/dashboard/m6-6-model/) |
 
 **Cách đọc mỗi dashboard:** tiêu đề biểu đồ nêu **kết luận**; cuối trang có khối
 *Insight → Khuyến nghị* (tính từ chính các bảng này). Muốn xem số chính xác: bảng chi tiết cuối trang.
@@ -711,6 +945,8 @@ def charts_spec(ds: dict[str, int]) -> list[dict]:
     im, idt = ds["viz_infant_mortality"], ds["viz_infant_deaths"]
     ct, cc = ds["viz_country_trend"], ds["viz_country_coverage"]
     dq, tp = ds["viz_data_quality"], ds["viz_tpehg_coverage"]
+    m5y, m5e = ds["viz_m5_year_trend"], ds["viz_m5_effects"]
+    m5a, m5m = ds["viz_m5_age_shape"], ds["viz_m5_model_metrics"]
     rr = metric("MAX(rr)", "RR so với tham chiếu (lần)")
     above = metric("MAX(100 * (rr - 1))", "Cao hơn nhóm tham chiếu (%)")
     excess = metric("MAX(excess_cases)", "Số ca sinh non vượt so với nhóm tham chiếu")
@@ -758,6 +994,7 @@ def charts_spec(ds: dict[str, int]) -> list[dict]:
                     "*Persona: quản lý chương trình. Cohort: mọi ca sinh tại Mỹ (khớp số CDC). "
                     "Gold R2, chỉ dùng nội bộ.*"
                 ),
+                [{"md": "STORY:v_tenth", "w": 12, "h": 36}],
                 tiles(
                     [
                         (
@@ -1055,6 +1292,7 @@ def charts_spec(ds: dict[str, int]) -> list[dict]:
                     "\n*Persona: quản lý chương trình. NCHS Linked Birth/Infant Death, Mỹ 2023–2024. "
                     "Tỷ suất **giai đoạn** (period), mô tả, không nhân quả.*"
                 ),
+                [{"md": "STORY:v_babies", "w": 12, "h": 74}],
                 tiles(
                     [
                         (
@@ -1400,6 +1638,160 @@ def charts_spec(ds: dict[str, int]) -> list[dict]:
                 [{"md": "STORY:uc5", "w": 12, "h": 52}],
             ],
         },
+        {
+            "slug": "m6-6-model",
+            "title": "M6 · 6. Tuổi, học vấn, đa thai: kết quả mô hình thống kê (M5)",
+            "rows": [
+                head(
+                    "## Tuổi và học vấn của mẹ liên quan thế nào đến sinh non / nhẹ cân? Mô hình "
+                    "chỉ có hai biến này dự báo được đến đâu?\n*Persona: nhà phân tích thống kê. "
+                    "Hồi quy logistic trên 14,68 triệu bản ghi 2021–2024 (xây mô hình 2021–2022, "
+                    "kiểm 2023, đánh giá 2024). Mô tả liên hệ, không nhân quả.*"
+                ),
+                [{"md": "STORY:v_twin", "w": 12, "h": 44}],
+                [{"md": "STORY:v_gauge", "w": 12, "h": 40}],
+                tiles(
+                    [
+                        (
+                            "Sinh non, sinh đơn 2024 (%)",
+                            m5y,
+                            big_number(
+                                metric("MAX(rate_pct)", "Tỷ lệ (%)"),
+                                where("scope = 'singleton'", "outcome = 'is_preterm'", y24),
+                                ",.2f",
+                                "Ca sinh đơn, Mỹ 2024",
+                            ),
+                            4,
+                        ),
+                        (
+                            "Sinh non, đa thai 2024 (%)",
+                            m5y,
+                            big_number(
+                                metric("MAX(rate_pct)", "Tỷ lệ (%)"),
+                                where("scope = 'multiple'", "outcome = 'is_preterm'", y24),
+                                ",.2f",
+                                "Ca đa thai chiếm ~3% số ca sinh",
+                            ),
+                            4,
+                        ),
+                        (
+                            "ROC-AUC sinh non, mô hình bậc hai, 2024",
+                            m5m,
+                            big_number(
+                                metric("MAX(roc_auc)", "ROC-AUC"),
+                                where(
+                                    "outcome = 'is_preterm'",
+                                    "partition = 'evaluation'",
+                                    "model_id = 'logit_age_quadratic_education_v2'",
+                                ),
+                                ",.3f",
+                                "0,5 = tung đồng xu; chỉ tuổi và học vấn",
+                            ),
+                            4,
+                        ),
+                    ]
+                ),
+                [
+                    c(
+                        "Sinh non đi ngang 4 năm; đa thai cao gấp 7 lần sinh đơn",
+                        m5y,
+                        line(
+                            "data_year",
+                            [metric("MAX(rate_pct)", "Tỷ lệ sinh non (%)")],
+                            ["scope_label"],
+                            where("outcome = 'is_preterm'"),
+                            "Năm",
+                            "Tỷ lệ sinh non (%)",
+                        ),
+                        6,
+                    ),
+                    c(
+                        "Sinh non theo tuổi mẹ có dạng chữ U; đường thẳng bỏ sót hai đầu",
+                        m5a,
+                        line(
+                            "mother_age",
+                            [metric("MAX(rate_pct)", "Tỷ lệ sinh non (%)")],
+                            ["series"],
+                            where("outcome = 'is_preterm'", "mother_age BETWEEN 15 AND 45"),
+                            "Tuổi mẹ (2021–2022)",
+                            "Tỷ lệ sinh non (%)",
+                            show_value=False,
+                        ),
+                        6,
+                    ),
+                ],
+                [
+                    c(
+                        "Nhẹ cân theo tuổi mẹ cũng có dạng chữ U",
+                        m5a,
+                        line(
+                            "mother_age",
+                            [metric("MAX(rate_pct)", "Tỷ lệ nhẹ cân (%)")],
+                            ["series"],
+                            where("outcome = 'is_lbw'", "mother_age BETWEEN 15 AND 45"),
+                            "Tuổi mẹ (2021–2022)",
+                            "Tỷ lệ nhẹ cân (%)",
+                            show_value=False,
+                        ),
+                        6,
+                    ),
+                    c(
+                        "Chỉ tuổi và học vấn: ROC-AUC khoảng 0,56, hơn tung đồng xu (0,5) rất ít",
+                        m5m,
+                        bar(
+                            "partition_label",
+                            [metric("MAX(roc_auc)", "ROC-AUC")],
+                            ["model_label"],
+                            where("outcome = 'is_preterm'"),
+                            "Phần dữ liệu",
+                            "ROC-AUC (trục từ 0 đến 1)",
+                            ",.3f",
+                        )
+                        | {"y_axis_bounds": [0, 1]},
+                        6,
+                    ),
+                ],
+                [
+                    c(
+                        "Học vấn cao đi kèm sinh non thấp hơn ở cả sinh đơn lẫn đa thai "
+                        "(OR sinh non, thang log; 1 = học vấn THPT/GED)",
+                        m5e,
+                        dots(
+                            "effect_label",
+                            [metric("MAX(or_value)", "OR so với tốt nghiệp THPT")],
+                            ["scope_label"],
+                            where("outcome = 'is_preterm'", "effect_kind = 'education'"),
+                            "Học vấn của mẹ (mã NCHS)",
+                        )
+                        | {"y_axis_title": "OR (lần, thang log; 1 = tham chiếu)"},
+                        12,
+                        60,
+                    ),
+                ],
+                [
+                    c(
+                        "Chi tiết OR (chọn kết cục và nhóm ở ô tìm kiếm)",
+                        m5e,
+                        table(
+                            [
+                                "outcome_label",
+                                "scope_label",
+                                "effect_label",
+                                "reading",
+                                "display_or",
+                                "display_ci",
+                                "display_births",
+                            ],
+                            where("effect_kind IN ('age', 'education', 'trend')"),
+                            [("outcome_label", True), ("effect_label", True)],
+                        ),
+                        12,
+                        70,
+                    ),
+                ],
+                [{"md": "STORY:uc6", "w": 12, "h": 70}],
+            ],
+        },
     ]
 
 
@@ -1484,7 +1876,7 @@ def main() -> int:
     ds = ensure_datasets(api, db_id)
     print(f"database {db_id}; datasets {ds}")
     with trino.dbapi.connect(host="trino", port=8080, user="superset", catalog="lakehouse") as c:
-        texts = story(c.cursor())
+        texts = story(c.cursor()) | visuals(c.cursor())
 
     existing = {d["slug"]: d["id"] for d in api.list("dashboard") if d.get("slug")}
     for spec in charts_spec(ds):

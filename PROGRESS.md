@@ -2,7 +2,7 @@
 
 > **Phiên Claude mới: đọc file này trước tiên**, rồi `CLAUDE.md`, rồi `TASKS.md`. Mục lục tài liệu: `docs/README.md`.
 > Cập nhật file này **mỗi khi** xong một bước, đổi kế hoạch, hoặc trước khi kết thúc phiên.
-> Cập nhật lần cuối: 17/12/2026.
+> Cập nhật lần cuối: 18/12/2026.
 
 ## 1. Mục tiêu và phạm vi (chủ dự án chốt)
 - **Chỉ làm:** dựng lakehouse MVP (Docker Compose, 100% OSS, RAM tối thiểu) + **nạp các nguồn lõi vào Bronze**, mỗi nguồn có tài liệu `docs/sources/<source>.md` đầy đủ cho nhóm Silver.
@@ -69,6 +69,8 @@
 
 ## 6. Lịch sử phiên
 | Ngày | Việc chính |
+| 18/12/2026 | M6 nối kết quả M5: `transform/viz/m5_serving.py` (4 bảng `viz_m5_*`, checks S-16…S-21, `--m5-results`), tỷ lệ theo năm của M5 khớp KPI M4 ±0,01 điểm % (hai nhánh tính độc lập); nạp Trino (24/54/234/12 dòng); dashboard mới `m6-6-model` (9 biểu đồ); tổng 20 bảng, 7 dashboard, 47 biểu đồ, smoke 47/47; 59 unit test M4/M5/M6 đạt, ruff đạt. Cập nhật `docs/viz/*` (kể chuyện + script). Chưa kiểm hiển thị trên trình duyệt; chưa commit. |
+| 18/12/2026 | M5 trên gói Gold R2 `gold_release_030_r2_statistics` (snapshot 6944030615284677996): `policy.py` trỏ SHA-256 của R2 (kiểm đạt); chạy lại `notebooks.ml.run` cho đúng số cũ (7.210.365 / 749.244 sinh non; AUC 0,559). Thêm `notebooks/ml/extend.py` (xu hướng theo năm, tách sinh đơn/đa thai, tuổi bậc hai v2) + 5 bảng trong `notebooks/ml/results/`, 26 unit test, ruff đạt. Tuổi có dạng chữ U (v2 sát hơn v1, AUC chỉ 0,559 → 0,561); hướng của tuổi đổi dấu giữa sinh đơn và đa thai. `prediction_ready=FALSE`, split OPEN_M5, serving FALSE; chưa commit. Chi tiết `notebooks/ml/README.md`. |
 | 17/12/2026 | M6 (Kiên) trên Gold R2 (`gold_release_030_r2_handoff_02`, từ Drive "Gold-new"): `m6_serving.py` chuyển sang API R2 của `m4_gold`, 16 bảng serving (thêm VLBW/ELBW, 21 yếu tố, cross-tab tuổi, tử vong sơ sinh, quốc gia 90.587 dòng, TPEHG), checks S-01..S-15 đạt, khớp số M4; nạp Iceberg `gold_viz_2021_2024_r2`; Superset 6 dashboard/38 biểu đồ (`provision.py`), `smoke_charts.py` 38/38 có dữ liệu; unit 28 đạt, ruff đạt. Tài liệu `docs/viz/m6-report.md`, `m6-storytelling.md`. Chưa kiểm hiển thị bằng mắt; chưa commit; approvals/publish vẫn OPEN. Máy này Docker chỉ 8 GB: Trino sập khi INSERT lớn (dùng lô ≤100 KB). |
 | 16/12/2026 | M4 EDA trên Gold R2 (`gold_release_030_r2_handoff_02`): notebook `notebooks/analytics/m4_gold_eda.ipynb` kiểm sha256/manifest/phạm vi, 169/169 kiểm tra PASS (contract, đối chiếu CDC/NCHS, tử vong sơ sinh, quốc gia, TPEHG). Use case UC1–UC6; quyết định D-01..D-16 chốt các điểm OPEN M4 (cohort, mẫu số, BMI/tăng cân, so sánh chuỗi quốc gia, phương pháp tỷ suất tử vong sơ sinh, che ô nhỏ); phê duyệt nghiệp vụ R2 thay bản R1. Không đọc `stat_birth_analysis`, không sửa gói, không publish. Tài liệu `docs/analytics/`. |
 | 16/12/2026 | R2 statistical export cho M5 hoàn tất sau scoped data-owner approval: sidecar ghim immutable manifest SHA/product/snapshot/recipient/purpose và chỉ cho local package; Drive/external distribution không được duyệt. Bốn Zstd Parquet 2021-2024 có 14.681.046 rows/1.084.932.328 bytes; source schema/count, footer compression, SHA256SUMS và independent validation PASS; retry bị no-overwrite chặn. Không rebuild/publish/upload hoặc sửa frozen manifest. |
