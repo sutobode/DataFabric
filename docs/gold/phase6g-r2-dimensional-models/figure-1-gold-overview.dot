@@ -1,0 +1,16 @@
+digraph G {
+  rankdir=TB; bgcolor="white"; graph [fontname="Arial"];
+  node [shape=box, style="rounded,filled", fontname="Arial"];
+  subgraph cluster_natality { label="Natality"; dim_birth_month [fillcolor="#A9BAC6"]; dim_mother_education [fillcolor="#A9BAC6"]; fact_birth_outcome [fillcolor="#0B4F5C", fontcolor="white"]; }
+  subgraph cluster_country { label="Country Health"; dim_country_area [fillcolor="#A9BAC6"]; dim_health_indicator [fillcolor="#A9BAC6"]; fact_country_indicator [fillcolor="#0B4F5C", fontcolor="white"]; }
+  subgraph cluster_infant { label="Infant Mortality"; dim_death_age_group [fillcolor="#A9BAC6"]; dim_infant_cause_group [fillcolor="#A9BAC6"]; fact_infant_death [fillcolor="#0B4F5C", fontcolor="white"]; }
+  subgraph cluster_tpehg { label="TPEHG"; dim_signal_channel [fillcolor="#A9BAC6"]; fact_signal_record [fillcolor="#0B4F5C", fontcolor="white"]; fact_signal_sample [fillcolor="#0B4F5C", fontcolor="white"]; }
+  dim_birth_month -> fact_birth_outcome [label="1 : 0..N; Gold acceptance", color="#6B7280"];
+  dim_mother_education -> fact_birth_outcome [label="1 : 0..N; Gold acceptance", color="#6B7280"];
+  dim_country_area -> fact_country_indicator [label="1 : 0..N", color="#6B7280"];
+  dim_health_indicator -> fact_country_indicator [label="1 : 0..N", color="#6B7280"];
+  dim_death_age_group -> fact_infant_death [label="1 : 0..N; dbt", color="#6B7280"];
+  dim_infant_cause_group -> fact_infant_death [label="1 : 0..N; dbt", color="#6B7280"];
+  fact_signal_record -> fact_signal_sample [label="0..N : 1; dbt", dir=back, color="#6B7280"];
+  dim_signal_channel -> fact_signal_sample [label="1 : 0..N; dbt", color="#6B7280"];
+}

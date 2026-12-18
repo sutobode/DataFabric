@@ -1,0 +1,17 @@
+flowchart TB
+  subgraph Natality
+    ND1["dim_birth_month<br/>PK (publication_id, birth_month_key)"] -->|"1 : 0..N"| NF["fact_birth_outcome<br/>14,681,046"]
+    ND2["dim_mother_education<br/>PK (publication_id, education_key)"] -->|"1 : 0..N"| NF
+  end
+  subgraph Country["Country Health"]
+    CD1["dim_country_area<br/>PK country_area_key"] -->|"1 : 0..N"| CF["fact_country_indicator<br/>232,973"]
+    CD2["dim_health_indicator<br/>PK health_indicator_key"] -->|"1 : 0..N"| CF
+  end
+  subgraph Infant["Infant Mortality"]
+    ID1["dim_death_age_group<br/>PK death_age_group_key"] -->|"1 : 0..N"| IF["fact_infant_death<br/>40,115"]
+    ID2["dim_infant_cause_group<br/>PK infant_cause_group_key"] -->|"1 : 0..N"| IF
+  end
+  subgraph TPEHG
+    TF["fact_signal_record<br/>300"] -->|"0..N : 1"| TS["fact_signal_sample<br/>63,444 frame rows"]
+    TD["dim_signal_channel<br/>PK channel_key"] -->|"1 : 0..N"| TS
+  end

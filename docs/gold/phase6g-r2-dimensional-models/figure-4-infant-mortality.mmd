@@ -1,0 +1,3 @@
+flowchart TB
+  ID1["dim_death_age_group<br/>PK death_age_group_key"] -->|"1 : 0..N; dbt relationship test"| IF["fact_infant_death<br/>grain: linked infant-death record<br/>40,115"]
+  ID2["dim_infant_cause_group<br/>PK infant_cause_group_key"] -->|"1 : 0..N; dbt relationship test"| IF

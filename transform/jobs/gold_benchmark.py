@@ -227,8 +227,43 @@ class BenchmarkTrino(ReadOnlyTrino):
 
 
 def load_references(
-    manifest_path: Path, report_path: Path
+    manifest_path: Path, report_path: Path | None
 ) -> tuple[dict[str, Any], dict[str, str]]:
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    if manifest.get("manifest_version") == "2.0.0":
+        checksum_path = manifest_path.with_name(manifest_path.name + ".sha256")
+        checksum = checksum_path.read_text(encoding="utf-8").split()[0]
+        if digest(manifest_path) != checksum:
+            raise BenchmarkError("Frozen R2 manifest hash differs")
+        if manifest.get("release_id") != "gold_release_030_r2":
+            raise BenchmarkError("Unexpected R2 release")
+        if (
+            manifest.get("status") != "PREPARED_UNPUBLISHED"
+            or manifest.get("publication_activated") is not False
+        ):
+            raise BenchmarkError("Only the accepted unpublished release is in scope")
+        products = {p["product_id"]: p for p in manifest["products"]}
+        selected, replacements = {}, {}
+        r2_aliases = {
+            "fact": "gold_test_history_2021_2024_030_01.fact_birth_outcome",
+            "education": "gold_test_history_2021_2024_030_01.dim_mother_education",
+            "annual": "gold_test_marts_2021_2024_030_02.mart_ptb_lbw_rate",
+            "trend": "gold_test_marts_2021_2024_030_02.mart_birth_trend",
+            "maternal": "gold_test_maternal_2021_2024_030_01.mart_maternal_risk",
+            "dq": "gold_test_dq_2021_2024_030_01.mart_data_quality",
+        }
+        for alias, product_id in r2_aliases.items():
+            p = products[product_id]
+            selected[alias] = p
+            replacements[alias] = (
+                f'lakehouse."{p["namespace"]}"."{p["table"]}" FOR VERSION AS OF {p["snapshot_id"]}'
+            )
+            replacements[alias + "_pub"] = p["namespace"]
+        return selected, replacements
+
+    if report_path is None:
+        raise BenchmarkError("R1 acceptance report required")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     # Reuse Phase 4A acceptance, not its broad historical artifact audit.
     if digest(manifest_path) != RELEASE_SHA:
         raise BenchmarkError("Frozen Phase 4A manifest hash differs")
@@ -322,9 +357,11 @@ def main() -> None:
             "Results must be outside release evidence, under backups/gold-benchmarks"
         )
     output.mkdir(parents=True, exist_ok=False)
-    products, replacements = load_references(
-        args.release_dir / "manifest.json", args.release_dir / "validation-01.json"
-    )
+    r2 = (json.loads((args.release_dir / "manifest.json").read_text(encoding="utf-8"))).get(
+        "manifest_version"
+    ) == "2.0.0"
+    report_path = None if r2 else args.release_dir / "validation-01.json"
+    products, replacements = load_references(args.release_dir / "manifest.json", report_path)
     sql_root = repo / "transform/sql/benchmarks"
     sql_names = [name for case in CASES.values() for name in case["variants"]] + list(DEMOS)
     rendered = {
@@ -343,10 +380,18 @@ def main() -> None:
         "suite_version": "1.0.0",
         "status": "RUNNING",
         "started_at": datetime.now(UTC).isoformat(),
-        "release_manifest_sha256": RELEASE_SHA,
-        "phase4_report_sha256": digest(args.release_dir / "validation-01.json"),
+        "release_manifest_sha256": digest(args.release_dir / "manifest.json"),
+        "acceptance_report_sha256": digest(
+            args.release_dir / ("package-validation.json" if r2 else "validation-01.json")
+        ),
         "products": {
-            name: {k: p[k] for k in ("id", "namespace", "table", "publication_id", "snapshot_id")}
+            name: {
+                "id": p.get("product_id", p.get("id")),
+                "namespace": p["namespace"],
+                "table": p["table"],
+                "publication_id": p.get("publication_id", p["namespace"]),
+                "snapshot_id": p["snapshot_id"],
+            }
             for name, p in products.items()
         },
         "git_head": subprocess.check_output([git, "rev-parse", "HEAD"], text=True).strip(),  # noqa: S603

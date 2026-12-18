@@ -1,0 +1,3 @@
+flowchart TB
+  CD1["dim_country_area<br/>PK country_area_key"] -->|"1 : 0..N"| CF["fact_country_indicator<br/>grain: source-series x area x year<br/>232,973"]
+  CD2["dim_health_indicator<br/>PK health_indicator_key"] -->|"1 : 0..N"| CF
